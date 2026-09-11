@@ -1,3 +1,3 @@
 [submodule "mxml"]
 	path = mxml
-url=git@gitea.psi.ch:ELOG/mxml.git
+	url = https://gitea.psi.ch/ELOG/mxml.git
