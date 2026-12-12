@@ -1,0 +1,48 @@
+# XcodeGen specification for the ELOG menu bar app.
+# Regenerate the Xcode project with:  cd macos && xcodegen generate
+name: ELOGMenu
+options:
+  bundleIdPrefix: ch.psi
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  # Source strings are English; translations (fr, de, ja, es) live in
+  # ELOGMenu/Localizable.xcstrings, from which XcodeGen derives the known regions.
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    MARKETING_VERSION: "3.1.6"
+    CURRENT_PROJECT_VERSION: "1"
+    # elogd is compiled for the build machine's architecture only, because the
+    # static OpenSSL libraries from Homebrew/MacPorts are single-architecture.
+    ONLY_ACTIVE_ARCH: YES
+
+targets:
+  ELOGMenu:
+    type: application
+    platform: macOS
+    sources:
+      - path: ELOGMenu
+    settings:
+      base:
+        PRODUCT_NAME: ELOG
+        PRODUCT_BUNDLE_IDENTIFIER: ch.psi.elog.menubar
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: YES
+        # The build script reads the elogd sources outside of the project folder.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_CFBundleDisplayName: ELOG
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSHumanReadableCopyright: "ELOG © Stefan Ritt, Paul Scherrer Institut — GPL v3"
+    postCompileScripts:
+      - name: Build elogd and copy resources
+        path: build-elogd.sh
+        basedOnDependencyAnalysis: false
+        shell: /bin/bash

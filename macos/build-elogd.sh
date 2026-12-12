@@ -1,0 +1,97 @@
+#!/bin/bash
+#
+# Xcode build phase: compiles elogd from the ELOG sources and copies it, together
+# with the web resources (themes, scripts, translations, SSL certificates, demo
+# logbook and example configuration), into the ELOG.app bundle.
+#
+# OpenSSL is linked statically so that the app does not depend on Homebrew or
+# MacPorts at runtime. Set ELOG_OPENSSL_DIR to use a specific OpenSSL install.
+#
+
+set -euo pipefail
+
+ELOG_SRC="$(cd "${SRCROOT}/.." && pwd)"
+WORK_DIR="${DERIVED_FILE_DIR}/elogd"
+CONTENTS_DIR="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}"
+RESOURCES_DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/elog"
+BINARY_DEST="${CONTENTS_DIR}/MacOS/elogd"
+
+mkdir -p "${WORK_DIR}" "${RESOURCES_DEST}" "${CONTENTS_DIR}/MacOS"
+
+# --- Locate a static OpenSSL ---------------------------------------------------
+
+OPENSSL_DIR=""
+for candidate in "${ELOG_OPENSSL_DIR:-}" /opt/homebrew/opt/openssl@3 /usr/local/opt/openssl@3 /opt/local; do
+    if [[ -n "${candidate}" && -f "${candidate}/lib/libssl.a" && -f "${candidate}/lib/libcrypto.a" ]]; then
+        OPENSSL_DIR="${candidate}"
+        break
+    fi
+done
+
+SSL_FLAGS=()
+SSL_LIBS=()
+if [[ -n "${OPENSSL_DIR}" ]]; then
+    SSL_FLAGS=(-DHAVE_SSL "-I${OPENSSL_DIR}/include")
+    SSL_LIBS=("${OPENSSL_DIR}/lib/libssl.a" "${OPENSSL_DIR}/lib/libcrypto.a")
+else
+    echo "warning: OpenSSL not found (brew install openssl@3) - elogd is built without HTTPS support"
+fi
+
+# --- Compile elogd (only when a source file changed) ---------------------------
+
+# git-revision.h is generated next to the objects so the source tree stays clean.
+if [[ -d "${ELOG_SRC}/.git" ]]; then
+    (cd "${ELOG_SRC}" && ./makegit) > "${WORK_DIR}/git-revision.h.tmp"
+else
+    echo '#define GIT_REVISION "unknown"' > "${WORK_DIR}/git-revision.h.tmp"
+fi
+if ! cmp -s "${WORK_DIR}/git-revision.h.tmp" "${WORK_DIR}/git-revision.h"; then
+    mv "${WORK_DIR}/git-revision.h.tmp" "${WORK_DIR}/git-revision.h"
+else
+    rm "${WORK_DIR}/git-revision.h.tmp"
+fi
+
+SOURCES=(
+    "${ELOG_SRC}/src/elogd.cxx"
+    "${ELOG_SRC}/src/auth.cxx"
+    "${ELOG_SRC}/src/crypt.cxx"
+    "${ELOG_SRC}/mxml/mxml.cxx"
+)
+
+needs_build=0
+[[ -f "${WORK_DIR}/elogd" ]] || needs_build=1
+for file in "${SOURCES[@]}" "${ELOG_SRC}/src/elogd.h" "${WORK_DIR}/git-revision.h" "$0"; do
+    [[ "${file}" -nt "${WORK_DIR}/elogd" ]] && needs_build=1
+done
+
+if [[ ${needs_build} -eq 1 ]]; then
+    slices=()
+    for arch in ${ARCHS}; do
+        echo "Compiling elogd for ${arch}"
+        xcrun clang++ -std=c++17 -O2 -w -arch "${arch}" \
+            -mmacosx-version-min="${MACOSX_DEPLOYMENT_TARGET}" \
+            -iquote "${WORK_DIR}" -I"${ELOG_SRC}/mxml" \
+            "${SSL_FLAGS[@]+"${SSL_FLAGS[@]}"}" \
+            "${SOURCES[@]}" \
+            "${SSL_LIBS[@]+"${SSL_LIBS[@]}"}" \
+            -o "${WORK_DIR}/elogd-${arch}"
+        slices+=("${WORK_DIR}/elogd-${arch}")
+    done
+    xcrun lipo -create "${slices[@]}" -output "${WORK_DIR}/elogd"
+fi
+
+# --- Copy into the bundle ------------------------------------------------------
+
+cp -f "${WORK_DIR}/elogd" "${BINARY_DEST}"
+
+for dir in resources themes scripts ssl; do
+    rsync -a --delete "${ELOG_SRC}/${dir}/" "${RESOURCES_DEST}/${dir}/"
+done
+rsync -a --delete "${ELOG_SRC}/logbooks/demo/" "${RESOURCES_DEST}/logbooks/demo/"
+cp -f "${ELOG_SRC}/elogd.cfg.example" "${RESOURCES_DEST}/elogd.cfg.example"
+
+# Nested executables must be signed before Xcode signs the app bundle.
+if [[ "${CODE_SIGNING_ALLOWED:-YES}" == "YES" ]]; then
+    codesign --force --options runtime --timestamp=none \
+        --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "${BINARY_DEST}"
+fi
