@@ -63,6 +63,19 @@ in the **`ssl`** subdirectory. One can replace this certificate and key
 with a real ceritficate to avoid browser pop-up windows warning about
 the self-signed certificate. The default for this option is **`0`**.
 
+### `SSL certificate = <file>`, `SSL key = <file>`, `SSL chain = <file>`
+Certificate, private key and certificate chain used when **`SSL = 1`**,
+all in PEM format. Relative file names are relative to the directory of
+the configuration file. Without these options, **`server.crt`**,
+**`server.key`** and, if it exists, **`chain.crt`** are taken from the
+**`ssl`** subdirectory of the resource directory. The chain file contains
+the server certificate followed by the intermediate certificates. If the
+key is encrypted, its passphrase is given with
+**`SSL Passphrase = <passphrase>`**. Note that the certificate shipped
+with ELOG is only meant for testing: its private key is public. These
+options have to be placed into the [global] section and the elogd server
+has to be restarted after a change.
+
 ### `Interface = <interface>`
 Specified network interface to listen at. Can be used if several network
 cards are in a computer, or if one wants to restrict access to the local
