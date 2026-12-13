@@ -99,6 +99,53 @@ done
 rsync -a --delete "${ELOG_SRC}/logbooks/demo/" "${RESOURCES_DEST}/logbooks/demo/"
 cp -f "${ELOG_SRC}/elogd.cfg.example" "${RESOURCES_DEST}/elogd.cfg.example"
 
+# --- Version information for the About window ----------------------------------
+#
+# BuildInfo.plist records the original ELOG version this build is based on (last
+# commit of the upstream repository contained in HEAD) and the version it was built
+# from. The upstream remote is "origin" (ELOG_UPSTREAM_REMOTE overrides it), the
+# repository of this version is the remote of the current branch.
+
+BUILD_INFO="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/BuildInfo.plist"
+rm -f "${BUILD_INFO}"
+/usr/bin/plutil -create xml1 "${BUILD_INFO}"
+
+info() {   # info <key> <value>; empty values are left out (no failure under set -e)
+    if [[ -n "$2" ]]; then
+        /usr/bin/plutil -replace "$1" -string "$2" "${BUILD_INFO}"
+    fi
+}
+
+# git@host:user/repo.git or https://host/user/repo.git -> https://host/user/repo
+web_url() {
+    sed -E -e 's#^git@([^:]+):#https://\1/#' -e 's#^ssh://git@#https://#' -e 's#\.git$##' <<< "$1"
+}
+
+info ELOGVersion "$(sed -n 's/^#define VERSION "\(.*\)"/\1/p' "${ELOG_SRC}/src/elog-version.h")"
+
+if git -C "${ELOG_SRC}" rev-parse --git-dir > /dev/null 2>&1; then
+    GIT=(git -C "${ELOG_SRC}")
+    upstream_remote="${ELOG_UPSTREAM_REMOTE:-origin}"
+    upstream_branch="$("${GIT[@]}" rev-parse --abbrev-ref "${upstream_remote}/HEAD" 2>/dev/null || echo "${upstream_remote}/master")"
+    base="$("${GIT[@]}" merge-base HEAD "${upstream_branch}" 2>/dev/null || true)"
+    if [[ -n "${base}" ]]; then
+        info UpstreamURL "$(web_url "$("${GIT[@]}" remote get-url "${upstream_remote}")")"
+        info UpstreamBranch "${upstream_branch#*/}"
+        info UpstreamCommit "${base}"
+        info UpstreamDate "$("${GIT[@]}" log -1 --format=%cs "${base}")"
+        info ChangeCount "$("${GIT[@]}" rev-list --count --no-merges "${base}..HEAD")"
+    fi
+
+    tracking="$("${GIT[@]}" rev-parse --abbrev-ref '@{u}' 2>/dev/null || true)"
+    fork_remote="${tracking%%/*}"
+    [[ -n "${fork_remote}" && "${fork_remote}" != "${upstream_remote}" ]] &&
+        info ForkURL "$(web_url "$("${GIT[@]}" remote get-url "${fork_remote}")")"
+    info ForkBranch "$("${GIT[@]}" rev-parse --abbrev-ref HEAD)"
+    info ForkCommit "$("${GIT[@]}" rev-parse HEAD)"
+    info ForkDate "$("${GIT[@]}" log -1 --format=%cs HEAD)"
+    [[ -n "$("${GIT[@]}" status --porcelain --untracked-files=no)" ]] && info ForkModified "1"
+fi
+
 # Nested executables must be signed before Xcode signs the app bundle.
 if [[ "${CODE_SIGNING_ALLOWED:-YES}" == "YES" ]]; then
     codesign --force --options runtime --timestamp=none \

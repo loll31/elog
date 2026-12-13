@@ -6,7 +6,9 @@
 
 `ELOG.app` bundles the `elogd` server and controls it from an icon in the menu bar:
 start / stop / restart the server, open ELOG in the browser, open the logbooks folder,
-edit the configuration, view the server log, open at login.
+edit the configuration, view the server log, open at login. The **About ELOG** window shows the
+original ELOG version the app is based on and the version (repository, branch, commit) it was
+built from, with links and a summary of the changes.
 
 The interface is available in English, French, German, Japanese and Spanish, and follows
 the language chosen in System Settings.
@@ -84,7 +86,9 @@ configuration guide). LDAP, Kerberos and PAM are part of macOS, so they add no d
 `ELOG.app` embarque le serveur `elogd` et le pilote depuis une icône dans la barre de menu :
 démarrer / arrêter / redémarrer le serveur, ouvrir ELOG dans le navigateur, ouvrir le dossier
 des logbooks, modifier la configuration, consulter le journal du serveur, lancement à
-l'ouverture de session.
+l'ouverture de session. La fenêtre **À propos d'ELOG** indique la version d'ELOG d'origine sur
+laquelle l'app est basée et la version (dépôt, branche, commit) à partir de laquelle elle a été
+compilée, avec les liens et un résumé des modifications.
 
 L'interface est disponible en anglais, français, allemand, japonais et espagnol, et suit la
 langue choisie dans Réglages Système.

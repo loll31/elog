@@ -22,12 +22,18 @@ struct ELOGMenuApp: App {
             SettingsView(server: appDelegate.server)
         }
         .windowResizability(.contentSize)
+
+        Window("About ELOG", id: WindowID.about) {
+            AboutView()
+        }
+        .windowResizability(.contentSize)
     }
 }
 
 enum WindowID {
     static let log = "log"
     static let settings = "settings"
+    static let about = "about"
 }
 
 @MainActor

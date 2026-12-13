@@ -1,6 +1,100 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld changes since the original version" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change since the original version"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes since the original version"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld modification depuis la version d’origine"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld modifications depuis la version d’origine"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderung seit der Originalversion"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderungen seit der Originalversion"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "オリジナル版から %lld 件の変更"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "オリジナル版から %lld 件の変更"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cambio desde la versión original"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cambios desde la versión original"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "=== elogd exited (code %d)" : {
       "localizations" : {
         "fr" : {
@@ -81,6 +175,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "=== opción ignorada: %@ (%@)"
+          }
+        }
+      }
+    },
+    "About ELOG" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos d’ELOG"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über ELOG"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ELOG について"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca de ELOG"
           }
         }
       }
@@ -197,6 +319,62 @@
         }
       }
     },
+    "Based on" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basée sur"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basiert auf"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベース"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basada en"
+          }
+        }
+      }
+    },
+    "Branch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branche"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブランチ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rama"
+          }
+        }
+      }
+    },
     "Browsers that trust the current certificate will warn again until the new one is trusted." : {
       "localizations" : {
         "fr" : {
@@ -253,6 +431,34 @@
         }
       }
     },
+    "Built with changes that are not committed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compilée avec des modifications non commitées."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit nicht committeten Änderungen erstellt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミットされていない変更を含めてビルドされています。"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compilada con cambios sin confirmar."
+          }
+        }
+      }
+    },
     "Certificate" : {
       "localizations" : {
         "fr" : {
@@ -305,6 +511,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Certificado creado y HTTPS activado."
+          }
+        }
+      }
+    },
+    "Changes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifications"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更点"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambios"
           }
         }
       }
@@ -445,6 +679,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Línea de comandos"
+          }
+        }
+      }
+    },
+    "Commit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コミット"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit"
+          }
+        }
+      }
+    },
+    "Configurable certificate files (SSL certificate, SSL key, SSL chain)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichiers de certificat configurables (SSL certificate, SSL key, SSL chain)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfigurierbare Zertifikatsdateien (SSL certificate, SSL key, SSL chain)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証明書ファイルを設定可能（SSL certificate、SSL key、SSL chain）"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos de certificado configurables (SSL certificate, SSL key, SSL chain)"
           }
         }
       }
@@ -869,6 +1159,62 @@
         }
       }
     },
+    "Fix of a crash in the Kerberos authentication" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction d’un plantage de l’authentification Kerberos"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behebung eines Absturzes der Kerberos-Anmeldung"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kerberos 認証のクラッシュを修正"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrección de un fallo de la autenticación Kerberos"
+          }
+        }
+      }
+    },
+    "Full description (README)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Description complète (README)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständige Beschreibung (README)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳しい説明（README）"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descripción completa (README)"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "fr" : {
@@ -953,6 +1299,34 @@
         }
       }
     },
+    "HTTPS settings and self-signed certificate generation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages HTTPS et génération d’un certificat auto-signé"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS-Einstellungen und Erstellung eines selbstsignierten Zertifikats"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS 設定と自己署名証明書の作成"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de HTTPS y generación de un certificado autofirmado"
+          }
+        }
+      }
+    },
     "Ignored: %@ (%@)" : {
       "localizations" : {
         "fr" : {
@@ -977,6 +1351,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ignorada: %@ (%@)"
+          }
+        }
+      }
+    },
+    "LDAP, Kerberos and PAM authentication on macOS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authentification LDAP, Kerberos et PAM sous macOS"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LDAP-, Kerberos- und PAM-Anmeldung unter macOS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS での LDAP、Kerberos、PAM 認証"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autenticación LDAP, Kerberos y PAM en macOS"
           }
         }
       }
@@ -1061,6 +1463,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuadernos"
+          }
+        }
+      }
+    },
+    "Menu bar app for macOS: start, stop, server log, settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App de barre de menu pour macOS : démarrage, arrêt, journal du serveur, réglages"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüleisten-App für macOS: Starten, Stoppen, Serverprotokoll, Einstellungen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 用メニューバー App：起動、停止、サーバログ、設定"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App de la barra de menús para macOS: inicio, parada, registro del servidor, ajustes"
           }
         }
       }
@@ -1261,6 +1691,34 @@
         }
       }
     },
+    "Original ELOG" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ELOG d’origine"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original-ELOG"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オリジナルの ELOG"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ELOG original"
+          }
+        }
+      }
+    },
     "Quit ELOG" : {
       "localizations" : {
         "fr" : {
@@ -1341,6 +1799,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Reemplazar el certificado generado anteriormente?"
+          }
+        }
+      }
+    },
+    "Repository" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépôt"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repository"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リポジトリ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repositorio"
           }
         }
       }
@@ -1905,6 +2391,34 @@
         }
       }
     },
+    "This Version" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョン"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión"
+          }
+        }
+      }
+    },
     "This is the test certificate shipped with ELOG: it has expired and its private key is public. Generate your own certificate before using HTTPS." : {
       "localizations" : {
         "fr" : {
@@ -2045,6 +2559,62 @@
         }
       }
     },
+    "Version %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョン %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión %@"
+          }
+        }
+      }
+    },
+    "Version history of the entries: compare, restore, deleted entries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historique des versions des entrées : comparaison, restauration, entrées supprimées"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versionsverlauf der Einträge: Vergleichen, Wiederherstellen, gelöschte Einträge"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記事の版履歴：比較、復元、削除された記事"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial de versiones de las entradas: comparar, restaurar, entradas eliminadas"
+          }
+        }
+      }
+    },
     "With 127.0.0.1, ELOG can only be reached from this Mac." : {
       "localizations" : {
         "fr" : {
@@ -2125,6 +2695,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opciones de elogd"
+          }
+        }
+      }
+    },
+    "elogd command line options in the settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options de ligne de commande d’elogd dans les réglages"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "elogd-Befehlszeilenoptionen in den Einstellungen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定で elogd のコマンドラインオプションを指定"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de línea de comandos de elogd en los ajustes"
           }
         }
       }
@@ -2293,6 +2891,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "la app ya no podría controlar el servidor"
+          }
+        }
+      }
+    },
+    "unknown" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inconnu"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unbekannt"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不明"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desconocido"
           }
         }
       }

@@ -11,6 +11,8 @@
 		23900EC1D29E7703FE822825 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5910B93040D9D4D1C3C9D8BE /* Localizable.xcstrings */; };
 		49BD539F061A9F30992B4A8B /* Certificates.swift in Sources */ = {isa = PBXBuildFile; fileRef = F955B5B4D0A3C132556D9CFB /* Certificates.swift */; };
 		5AA3140E668C681517604FC4 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024D3BCE7F5AF33956C29CC0 /* LogView.swift */; };
+		70FA0A286D159F126B167B26 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614AE445DF87616360AD66B2 /* AboutView.swift */; };
+		71F5B752359B0924AEF0D936 /* BuildInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2671D7B98651D415CCA3ED42 /* BuildInfo.swift */; };
 		7CDCAB8AFB5FD92AA4DFBF98 /* MenuContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83158C6D5C44D7E70A47542D /* MenuContent.swift */; };
 		94E4D9E3251A7ABA08634605 /* ServerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022FB4B7B91D3805C2A5134C /* ServerController.swift */; };
 		B9C417CFB6C8EBF576BB804E /* ElogConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5396CE700418689D69F3D71 /* ElogConfig.swift */; };
@@ -21,8 +23,10 @@
 /* Begin PBXFileReference section */
 		022FB4B7B91D3805C2A5134C /* ServerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerController.swift; sourceTree = "<group>"; };
 		024D3BCE7F5AF33956C29CC0 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
+		2671D7B98651D415CCA3ED42 /* BuildInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildInfo.swift; sourceTree = "<group>"; };
 		4582AFFF929B3547274F5BE3 /* ELOGMenu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ELOGMenu.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5910B93040D9D4D1C3C9D8BE /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		614AE445DF87616360AD66B2 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		801CE38172FEA42165525718 /* ELOGMenuApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ELOGMenuApp.swift; sourceTree = "<group>"; };
 		83158C6D5C44D7E70A47542D /* MenuContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuContent.swift; sourceTree = "<group>"; };
 		B5396CE700418689D69F3D71 /* ElogConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElogConfig.swift; sourceTree = "<group>"; };
@@ -43,6 +47,8 @@
 		C909CA1575D2F0EB28955C81 /* ELOGMenu */ = {
 			isa = PBXGroup;
 			children = (
+				614AE445DF87616360AD66B2 /* AboutView.swift */,
+				2671D7B98651D415CCA3ED42 /* BuildInfo.swift */,
 				F955B5B4D0A3C132556D9CFB /* Certificates.swift */,
 				CA53A58D956222DF4A277BAB /* DaemonOptions.swift */,
 				B5396CE700418689D69F3D71 /* ElogConfig.swift */,
@@ -161,6 +167,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				70FA0A286D159F126B167B26 /* AboutView.swift in Sources */,
+				71F5B752359B0924AEF0D936 /* BuildInfo.swift in Sources */,
 				49BD539F061A9F30992B4A8B /* Certificates.swift in Sources */,
 				1D3DFC367AB10E65C42F7A90 /* DaemonOptions.swift in Sources */,
 				FC60DD8D8B6EF40C71CBB1F7 /* ELOGMenuApp.swift in Sources */,

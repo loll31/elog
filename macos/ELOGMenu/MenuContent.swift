@@ -50,6 +50,10 @@ struct MenuContent: View {
 
         Divider()
 
+        Button("About ELOG", systemImage: "info.circle") {
+            show(WindowID.about)
+        }
+
         Button("Settings…", systemImage: "gearshape") {
             show(WindowID.settings)
         }
