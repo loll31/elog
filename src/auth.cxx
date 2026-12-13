@@ -55,145 +55,154 @@ extern LOGBOOK *lb_list;
 
 #ifdef HAVE_KRB5
 
-int auth_verify_password_krb5(LOGBOOK * lbs, const char *user, const char *password, char *error_str,
-                              int error_size)
+/* Writes a Kerberos error message into error_str; the context must still be valid */
+static void krb5_error_text(krb5_context context, krb5_error_code error, char *error_str, int error_size)
 {
-   char *princ_name, str[256], realm[256];
-   krb5_error_code error;
-   krb5_principal princ;
-   krb5_context context;
-   krb5_creds creds;
-   krb5_get_init_creds_opt options;
+   const char *message = krb5_get_error_message(context, error);
 
-   if (krb5_init_context(&context) < 0)
-      return FALSE;
+   snprintf(error_str, error_size, "<b>Kerberos error %d:</b><br>", (int) error);
+   strlcat(error_str, message, error_size);
+   strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+   krb5_free_error_message(context, message);
+}
+
+/* Appends a krb5_data string, which is not null-terminated */
+static void krb5_append_data(char *str, int size, const krb5_data *data)
+{
+   int len = (int) strlen(str);
+   int n = (int) data->length;
+
+   if (n > size - len - 1)
+      n = size - len - 1;
+   if (n > 0) {
+      memcpy(str + len, data->data, n);
+      str[len + n] = 0;
+   }
+}
+
+/* Principal of an ELOG user: "user", or "user@<Kerberos Realm>" if a realm is configured */
+static krb5_error_code krb5_user_principal(LOGBOOK * lbs, krb5_context context, const char *user,
+                                          krb5_principal * princ)
+{
+   char str[256], realm[256], *princ_name;
+   krb5_error_code error;
 
    strlcpy(str, user, sizeof(str));
    if (getcfg(lbs->name, "Kerberos Realm", realm, sizeof(realm))) {
       strlcat(str, "@", sizeof(str));
       strlcat(str, realm, sizeof(str));
    }
-   if ((error = krb5_parse_name(context, str, &princ)) != 0) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+   if ((error = krb5_parse_name(context, str, princ)) != 0)
+      return error;
+
+   if (krb5_unparse_name(context, *princ, &princ_name) == 0) {
+      snprintf(str, sizeof(str), "Using %s as server principal for authentication", princ_name);
+      write_logfile(lbs, str);
+      krb5_free_unparsed_name(context, princ_name);
+   }
+   return 0;
+}
+
+int auth_verify_password_krb5(LOGBOOK * lbs, const char *user, const char *password, char *error_str,
+                              int error_size)
+{
+   krb5_error_code error;
+   krb5_principal princ;
+   krb5_context context;
+   krb5_creds creds;
+   krb5_get_init_creds_opt *options;
+
+   if (krb5_init_context(&context) != 0)
+      return FALSE;
+
+   if ((error = krb5_user_principal(lbs, context, user, &princ)) != 0) {
+      krb5_error_text(context, error, error_str, error_size);
+      krb5_free_context(context);
       return FALSE;
    }
 
-   error = krb5_unparse_name(context, princ, &princ_name);
-   if (error) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
-      return FALSE;
+   error = krb5_get_init_creds_opt_alloc(context, &options);
+   if (error == 0) {
+      memset(&creds, 0, sizeof(creds));
+      error = krb5_get_init_creds_password(context, &creds, princ, (char *) password, NULL, NULL, 0, NULL,
+                                           options);
+      if (error == 0)
+         krb5_free_cred_contents(context, &creds);
+      krb5_get_init_creds_opt_free(context, options);
    }
 
-   sprintf(str, "Using %s as server principal for authentication", princ_name);
-   write_logfile(lbs, str);
+   /* a wrong password or an unknown user is not a configuration error */
+   if (error && error != KRB5KDC_ERR_PREAUTH_FAILED && error != KRB5KDC_ERR_C_PRINCIPAL_UNKNOWN)
+      krb5_error_text(context, error, error_str, error_size);
 
-   memset(&options, 0, sizeof(options));
-   krb5_get_init_creds_opt_init(&options);
-   memset(&creds, 0, sizeof(creds));
-   error = krb5_get_init_creds_password(context, &creds, princ,
-                                        (char *) password, NULL, NULL, 0, NULL, &options);
-
+   /* the context is freed last: error messages are read from it */
+   krb5_free_principal(context, princ);
    krb5_free_context(context);
 
-   if (error && error != KRB5KDC_ERR_PREAUTH_FAILED && error != KRB5KDC_ERR_C_PRINCIPAL_UNKNOWN) {
-      sprintf(error_str, "<b>Kerberos error %d:</b><br>", error);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
-      return FALSE;
-   }
-
-   if (error)
-      return FALSE;
-
-   return TRUE;
+   return error == 0;
 }
 
 int auth_change_password_krb5(LOGBOOK * lbs, const char *user, const char *old_pwd, const char *new_pwd,
                               char *error_str, int error_size)
 {
-   char *princ_name, str[256], realm[256];
-   int result_code, n;
+   int result_code = 0;
    krb5_error_code error;
    krb5_data result_code_string, result_string;
    krb5_principal princ;
    krb5_context context;
    krb5_creds creds;
-   krb5_get_init_creds_opt options;
+   krb5_get_init_creds_opt *options;
 
-   if (krb5_init_context(&context) < 0)
+   if (krb5_init_context(&context) != 0)
       return FALSE;
 
-   strlcpy(str, user, sizeof(str));
-   if (getcfg(lbs->name, "Kerberos Realm", realm, sizeof(realm))) {
-      strlcat(str, "@", sizeof(str));
-      strlcat(str, realm, sizeof(str));
-   }
-   if ((error = krb5_parse_name(context, str, &princ)) != 0) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+   if ((error = krb5_user_principal(lbs, context, user, &princ)) != 0) {
+      krb5_error_text(context, error, error_str, error_size);
+      krb5_free_context(context);
       return FALSE;
    }
 
-   error = krb5_unparse_name(context, princ, &princ_name);
+   error = krb5_get_init_creds_opt_alloc(context, &options);
+   if (error == 0) {
+      krb5_get_init_creds_opt_set_tkt_life(options, 300);
+      krb5_get_init_creds_opt_set_forwardable(options, FALSE);
+      krb5_get_init_creds_opt_set_proxiable(options, FALSE);
 
-   sprintf(str, "Using %s as server principal for authentication", princ_name);
-   write_logfile(lbs, str);
-
-   memset(&options, 0, sizeof(options));
-   krb5_get_init_creds_opt_init(&options);
-   krb5_get_init_creds_opt_set_tkt_life(&options, 300);
-   krb5_get_init_creds_opt_set_forwardable(&options, FALSE);
-   krb5_get_init_creds_opt_set_proxiable(&options, FALSE);
-
-   memset(&creds, 0, sizeof(creds));
-   error = krb5_get_init_creds_password(context, &creds, princ,
-                                        (char *) old_pwd, NULL, NULL, 0, "kadmin/changepw", &options);
-   if (error) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
-      return FALSE;
+      memset(&creds, 0, sizeof(creds));
+      error = krb5_get_init_creds_password(context, &creds, princ, (char *) old_pwd, NULL, NULL, 0,
+                                           (char *) "kadmin/changepw", options);
+      krb5_get_init_creds_opt_free(context, options);
    }
 
-   error = krb5_set_password(context, &creds, (char *) new_pwd, princ,
-                             &result_code, &result_code_string, &result_string);
-   if (error) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
-      return FALSE;
-   }
+   if (error == 0) {
+      memset(&result_code_string, 0, sizeof(result_code_string));
+      memset(&result_string, 0, sizeof(result_string));
+      error = krb5_set_password(context, &creds, (char *) new_pwd, princ, &result_code, &result_code_string,
+                                &result_string);
+      krb5_free_cred_contents(context, &creds);
 
-   if (result_code > 0) {
-      if (result_code_string.length > 0) {
-         strlcpy(error_str, result_code_string.data, error_size);
-         if ((int) result_code_string.length < error_size)
-            error_str[result_code_string.length] = 0;
-      }
-      if (result_string.length > 0) {
-         strlcat(error_str, ": ", error_size);
-         n = strlen(error_str) + result_string.length;
-         strlcat(error_str, result_string.data, error_size);
-         if (n < error_size)
-            error_str[n] = 0;
+      if (error == 0) {
+         /* the server explains why the new password was refused */
+         if (result_code > 0) {
+            error_str[0] = 0;
+            krb5_append_data(error_str, error_size, &result_code_string);
+            if (result_string.length > 0) {
+               strlcat(error_str, ": ", error_size);
+               krb5_append_data(error_str, error_size, &result_string);
+            }
+         }
+         krb5_free_data_contents(context, &result_code_string);
+         krb5_free_data_contents(context, &result_string);
       }
    }
 
-   krb5_free_data_contents(context, &result_code_string);
-   krb5_free_data_contents(context, &result_string);
-   krb5_free_cred_contents(context, &creds);
-   krb5_get_init_creds_opt_free(context, &options);
+   if (error)
+      krb5_error_text(context, error, error_str, error_size);
+
+   krb5_free_principal(context, princ);
    krb5_free_context(context);
 
-   if (result_code > 0)
-      return FALSE;
-
-   return TRUE;
+   return error == 0 && result_code == 0;
 }
 #endif
 
