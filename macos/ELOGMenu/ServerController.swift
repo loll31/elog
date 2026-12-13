@@ -63,18 +63,66 @@ final class ServerController {
 
     /// Directory containing the logbooks, resolved the same way elogd does it.
     var logbookDirectoryURL: URL {
-        let configDirectory = configFileURL.deletingLastPathComponent()
         guard let dir = config.logbookDir, !dir.isEmpty else {
-            return configDirectory.appending(path: "logbooks", directoryHint: .isDirectory)
+            return configFileURL.deletingLastPathComponent().appending(path: "logbooks", directoryHint: .isDirectory)
         }
-        let expanded = (dir as NSString).expandingTildeInPath
-        if expanded.hasPrefix("/") {
-            return URL(filePath: expanded, directoryHint: .isDirectory)
-        }
-        return configDirectory.appending(path: expanded, directoryHint: .isDirectory)
+        return resolve(dir, isDirectory: true)
     }
 
     var serverURL: URL { config.serverURL }
+
+    // MARK: - HTTPS
+
+    /// Certificate elogd uses with `SSL = 1`: the `SSL certificate` option, otherwise
+    /// `<resource dir>/ssl/server.crt` (see init_ssl in elogd.cxx).
+    var certificateURL: URL? {
+        if let file = config.sslCertificate {
+            return resolve(file, isDirectory: false)
+        }
+        let resources = config.resourceDir.map { resolve($0, isDirectory: true) } ?? bundledResourcesURL
+        return resources?.appending(path: "ssl/server.crt")
+    }
+
+    /// The test certificate shipped with ELOG: expired, and its private key is public.
+    var usesDemoCertificate: Bool {
+        guard let certificateURL, let bundled = bundledResourcesURL?.appending(path: "ssl/server.crt") else {
+            return false
+        }
+        return certificateURL.standardizedFileURL == bundled.standardizedFileURL
+    }
+
+    /// Where the app generates its self-signed certificate.
+    var generatedCertificateURL: URL { dataDirectory.appending(path: "ssl/server.crt") }
+
+    private var generatedKeyURL: URL { dataDirectory.appending(path: "ssl/server.key") }
+
+    /// Turns HTTPS on or off in the configuration file. Applies at the next start of the server.
+    func setHTTPS(_ enabled: Bool) throws {
+        try ElogConfig.setGlobalOptions(["SSL": enabled ? "1" : "0"], in: configFileURL)
+        reloadConfig()
+    }
+
+    /// Creates a self-signed certificate and configures elogd to use it with HTTPS turned on.
+    func generateCertificate() async throws {
+        try await Certificates.generateSelfSigned(certificate: generatedCertificateURL, key: generatedKeyURL)
+        try ElogConfig.setGlobalOptions([
+            "SSL": "1",
+            "SSL certificate": generatedCertificateURL.path(percentEncoded: false),
+            "SSL key": generatedKeyURL.path(percentEncoded: false),
+        ], in: configFileURL)
+        reloadConfig()
+    }
+
+    /// Absolute path for a file name from the configuration; elogd resolves relative names
+    /// against its working directory, which the app sets to the configuration directory.
+    private func resolve(_ path: String, isDirectory: Bool) -> URL {
+        let expanded = (path as NSString).expandingTildeInPath
+        let hint: URL.DirectoryHint = isDirectory ? .isDirectory : .notDirectory
+        if expanded.hasPrefix("/") {
+            return URL(filePath: expanded, directoryHint: hint)
+        }
+        return configFileURL.deletingLastPathComponent().appending(path: expanded, directoryHint: hint)
+    }
 
     var isActive: Bool { state == .running || state == .starting }
 

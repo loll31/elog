@@ -47,6 +47,16 @@ selected in the app settings.
 `elogd` runs with the user's privileges and stops when the app quits. For a permanent server
 independent of any login session, use the `elogd.plist` LaunchDaemon installed by CMake instead.
 
+### HTTPS
+
+The **HTTPS** section of the app settings turns HTTPS on or off (`SSL` option) and generates a
+self-signed certificate for this Mac in `~/Library/Application Support/ELOG/ssl/` (RSA 2048,
+valid 825 days, for `localhost`, `127.0.0.1` and the host name). The configuration then points
+to it with `SSL certificate` and `SSL key`. **Trust in Keychain…** adds the certificate to the
+login keychain (macOS asks for your password) so that Safari and Chrome accept it; Firefox has
+its own certificate list. The certificate shipped with ELOG is only meant for testing: it has
+expired and its private key is public.
+
 ## Français
 
 `ELOG.app` embarque le serveur `elogd` et le pilote depuis une icône dans la barre de menu :
@@ -93,3 +103,13 @@ règlent dans `elogd.cfg`. Un autre fichier de configuration (par exemple
 `elogd` tourne avec les droits de l'utilisateur et s'arrête quand on quitte l'app. Pour un
 serveur permanent indépendant de toute session, utiliser plutôt le LaunchDaemon
 `elogd.plist` installé par CMake.
+
+### HTTPS
+
+La section **HTTPS** des réglages de l'app active ou désactive le HTTPS (option `SSL`) et génère
+un certificat auto-signé pour ce Mac dans `~/Library/Application Support/ELOG/ssl/` (RSA 2048,
+valable 825 jours, pour `localhost`, `127.0.0.1` et le nom de la machine). La configuration y
+fait alors référence avec `SSL certificate` et `SSL key`. **Approuver dans le trousseau…**
+ajoute le certificat au trousseau de session (macOS demande ton mot de passe) pour que Safari et
+Chrome l'acceptent ; Firefox a sa propre liste de certificats. Le certificat fourni avec ELOG ne
+sert qu'aux tests : il a expiré et sa clé privée est publique.

@@ -9,6 +9,12 @@ struct SettingsView: View {
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginItemError: String?
     @State private var configChanged = false
+    @State private var httpsChanged = false
+    @State private var certificate: Certificates.Info?
+    @State private var httpsMessage: String?
+    @State private var httpsError: String?
+    @State private var working = false
+    @State private var confirmReplace = false
 
     var body: some View {
         Form {
@@ -61,6 +67,8 @@ struct SettingsView: View {
                 }
             }
 
+            httpsSection
+
             Section("Server") {
                 LabeledContent("Address", value: server.serverURL.absoluteString)
                 LabeledContent("Logbooks") {
@@ -69,7 +77,7 @@ struct SettingsView: View {
                         .truncationMode(.middle)
                         .lineLimit(1)
                 }
-                Text("The port, HTTPS and logbooks are set in the configuration file (see the ELOG documentation).")
+                Text("The port and the logbooks are set in the configuration file (see the ELOG documentation).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -80,6 +88,151 @@ struct SettingsView: View {
         .onAppear {
             server.reloadConfig()
             openAtLogin = SMAppService.mainApp.status == .enabled
+        }
+        .task(id: server.certificateURL) {
+            certificate = nil
+            if let url = server.certificateURL {
+                certificate = await Certificates.info(of: url)
+            }
+        }
+        .confirmationDialog("Replace the certificate generated earlier?", isPresented: $confirmReplace) {
+            Button("Replace", role: .destructive) { generateCertificate() }
+        } message: {
+            Text("Browsers that trust the current certificate will warn again until the new one is trusted.")
+        }
+    }
+
+    // MARK: - HTTPS
+
+    @ViewBuilder
+    private var httpsSection: some View {
+        Section("HTTPS") {
+            Toggle("Use HTTPS", isOn: Binding(
+                get: { server.config.usesSSL },
+                set: { setHTTPS($0) }
+            ))
+
+            LabeledContent("Certificate") {
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let certificate {
+                        Text(certificate.subject)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if let expiry = certificate.expiry {
+                            Text(certificate.isExpired
+                                 ? String(localized: "Expired on \(expiry.formatted(date: .abbreviated, time: .omitted))")
+                                 : String(localized: "Valid until \(expiry.formatted(date: .abbreviated, time: .omitted))"))
+                                .font(.caption)
+                                .foregroundStyle(certificate.isExpired ? .red : .secondary)
+                        }
+                    } else {
+                        Text("No certificate")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .help(server.certificateURL?.path(percentEncoded: false) ?? "")
+            }
+
+            if server.usesDemoCertificate {
+                Text("This is the test certificate shipped with ELOG: it has expired and its private key is public. Generate your own certificate before using HTTPS.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
+            HStack {
+                Button("Generate Self-Signed Certificate") {
+                    if FileManager.default.fileExists(atPath: server.generatedCertificateURL.path(percentEncoded: false)) {
+                        confirmReplace = true
+                    } else {
+                        generateCertificate()
+                    }
+                }
+                Button("Trust in Keychain…", action: trustCertificate)
+                    .disabled(certificate == nil || server.usesDemoCertificate)
+                Spacer()
+                if working {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+                Button("Show in Finder") {
+                    if let url = server.certificateURL {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }
+                }
+                .disabled(certificate == nil)
+            }
+            .disabled(working)
+
+            if let httpsError {
+                Text(httpsError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else if let httpsMessage {
+                Text(httpsMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if httpsChanged && server.isActive {
+                HStack {
+                    Text("Restart the server to apply the HTTPS settings.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Restart") {
+                        server.restart()
+                        httpsChanged = false
+                    }
+                }
+            }
+
+            Text("Browsers warn about a self-signed certificate until it is trusted. Firefox uses its own list of trusted certificates.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func setHTTPS(_ enabled: Bool) {
+        do {
+            try server.setHTTPS(enabled)
+            httpsError = nil
+            httpsMessage = nil
+            httpsChanged = true
+        } catch {
+            httpsError = error.localizedDescription
+        }
+    }
+
+    private func generateCertificate() {
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                try await server.generateCertificate()
+                httpsError = nil
+                httpsMessage = String(localized: "Certificate created and HTTPS turned on.")
+                httpsChanged = true
+                if let url = server.certificateURL {
+                    certificate = await Certificates.info(of: url)
+                }
+            } catch {
+                httpsError = error.localizedDescription
+            }
+        }
+    }
+
+    private func trustCertificate() {
+        guard let url = server.certificateURL else { return }
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                try await Certificates.trust(url)
+                httpsError = nil
+                httpsMessage = String(localized: "The certificate is now trusted by Safari and Chrome on this Mac.")
+            } catch {
+                httpsError = error.localizedDescription
+            }
         }
     }
 

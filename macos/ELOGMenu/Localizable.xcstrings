@@ -85,6 +85,118 @@
         }
       }
     },
+    "Browsers that trust the current certificate will warn again until the new one is trusted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les navigateurs qui font confiance au certificat actuel afficheront de nouveau un avertissement tant que le nouveau ne sera pas approuvé."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser, die dem aktuellen Zertifikat vertrauen, warnen erneut, bis das neue als vertrauenswürdig eingestuft ist."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在の証明書を信頼しているブラウザは、新しい証明書を信頼するまで再び警告を表示します。"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los navegadores que confían en el certificado actual volverán a mostrar una advertencia hasta que se confíe en el nuevo."
+          }
+        }
+      }
+    },
+    "Browsers warn about a self-signed certificate until it is trusted. Firefox uses its own list of trusted certificates." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les navigateurs affichent un avertissement pour un certificat auto-signé tant qu’il n’est pas approuvé. Firefox utilise sa propre liste de certificats de confiance."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser warnen vor einem selbstsignierten Zertifikat, bis es als vertrauenswürdig eingestuft ist. Firefox verwendet eine eigene Liste vertrauenswürdiger Zertifikate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己署名証明書は、信頼されるまでブラウザで警告が表示されます。Firefox は独自の信頼済み証明書リストを使用します。"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los navegadores muestran una advertencia con un certificado autofirmado hasta que se confía en él. Firefox usa su propia lista de certificados de confianza."
+          }
+        }
+      }
+    },
+    "Certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証明書"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificado"
+          }
+        }
+      }
+    },
+    "Certificate created and HTTPS turned on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat créé et HTTPS activé."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat erstellt und HTTPS aktiviert."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証明書を作成し、HTTPS をオンにしました。"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificado creado y HTTPS activado."
+          }
+        }
+      }
+    },
     "Choose an elogd configuration file (elogd.cfg)" : {
       "localizations" : {
         "fr" : {
@@ -477,6 +589,34 @@
         }
       }
     },
+    "Expired on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expiré le %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgelaufen am %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に期限切れ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caducó el %@"
+          }
+        }
+      }
+    },
     "File" : {
       "localizations" : {
         "fr" : {
@@ -505,6 +645,62 @@
         }
       }
     },
+    "Generate Self-Signed Certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générer un certificat auto-signé"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbstsigniertes Zertifikat erstellen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己署名証明書を作成"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generar certificado autofirmado"
+          }
+        }
+      }
+    },
+    "HTTPS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS"
+          }
+        }
+      }
+    },
     "Logbooks" : {
       "localizations" : {
         "fr" : {
@@ -529,6 +725,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuadernos"
+          }
+        }
+      }
+    },
+    "No certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Zertifikat"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "証明書なし"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin certificado"
           }
         }
       }
@@ -673,6 +897,62 @@
         }
       }
     },
+    "Replace" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置き換える"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar"
+          }
+        }
+      }
+    },
+    "Replace the certificate generated earlier?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le certificat généré précédemment ?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das zuvor erstellte Zertifikat ersetzen?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前に作成した証明書を置き換えますか?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Reemplazar el certificado generado anteriormente?"
+          }
+        }
+      }
+    },
     "Restart" : {
       "localizations" : {
         "fr" : {
@@ -725,6 +1005,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reiniciar el servidor"
+          }
+        }
+      }
+    },
+    "Restart the server to apply the HTTPS settings." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrez le serveur pour appliquer les réglages HTTPS."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten Sie den Server neu, um die HTTPS-Einstellungen anzuwenden."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS 設定を適用するにはサーバを再起動してください。"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicie el servidor para aplicar los ajustes de HTTPS."
           }
         }
       }
@@ -1009,30 +1317,114 @@
         }
       }
     },
-    "The port, HTTPS and logbooks are set in the configuration file (see the ELOG documentation)." : {
+    "The certificate is now trusted by Safari and Chrome on this Mac." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le port, le HTTPS et les logbooks se règlent dans le fichier de configuration (voir la documentation ELOG)."
+            "value" : "Le certificat est désormais approuvé par Safari et Chrome sur ce Mac."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Port, HTTPS und Logbücher werden in der Konfigurationsdatei festgelegt (siehe ELOG-Dokumentation)."
+            "value" : "Safari und Chrome auf diesem Mac vertrauen dem Zertifikat jetzt."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ポート、HTTPS、ログブックは設定ファイルで指定します（ELOG のドキュメントを参照）。"
+            "value" : "この Mac の Safari と Chrome で証明書が信頼されるようになりました。"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El puerto, HTTPS y los cuadernos se configuran en el archivo de configuración (consulte la documentación de ELOG)."
+            "value" : "Safari y Chrome confían ahora en el certificado en este Mac."
+          }
+        }
+      }
+    },
+    "The port and the logbooks are set in the configuration file (see the ELOG documentation)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le port et les logbooks se règlent dans le fichier de configuration (voir la documentation ELOG)."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port und Logbücher werden in der Konfigurationsdatei festgelegt (siehe ELOG-Dokumentation)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポートとログブックは設定ファイルで指定します（ELOG のドキュメントを参照）。"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El puerto y los cuadernos se configuran en el archivo de configuración (consulte la documentación de ELOG)."
+          }
+        }
+      }
+    },
+    "This is the test certificate shipped with ELOG: it has expired and its private key is public. Generate your own certificate before using HTTPS." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il s’agit du certificat de test fourni avec ELOG : il a expiré et sa clé privée est publique. Générez votre propre certificat avant d’utiliser HTTPS."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies ist das mit ELOG gelieferte Testzertifikat: Es ist abgelaufen und sein privater Schlüssel ist öffentlich. Erstellen Sie ein eigenes Zertifikat, bevor Sie HTTPS verwenden."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これは ELOG に付属するテスト用証明書です。期限切れで、秘密鍵が公開されています。HTTPS を使う前に独自の証明書を作成してください。"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este es el certificado de prueba incluido con ELOG: ha caducado y su clave privada es pública. Genere su propio certificado antes de usar HTTPS."
+          }
+        }
+      }
+    },
+    "Trust in Keychain…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approuver dans le trousseau…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Schlüsselbund vertrauen …"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーチェーンで信頼…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confiar en el llavero…"
           }
         }
       }
@@ -1061,6 +1453,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar predeterminado"
+          }
+        }
+      }
+    },
+    "Use HTTPS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser HTTPS"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS verwenden"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS を使用"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar HTTPS"
+          }
+        }
+      }
+    },
+    "Valid until %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valable jusqu’au %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gültig bis %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ まで有効"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Válido hasta el %@"
           }
         }
       }
