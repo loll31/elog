@@ -43,6 +43,7 @@ targets:
         INFOPLIST_KEY_NSHumanReadableCopyright: "ELOG © Stefan Ritt, Paul Scherrer Institut — GPL v3"
     postCompileScripts:
       - name: Build elogd and copy resources
-        path: build-elogd.sh
+        # Runs the file (instead of embedding its content in the project) so that
+        # changes to build-elogd.sh apply without regenerating the project.
+        script: '/bin/bash "${SRCROOT}/build-elogd.sh"'
         basedOnDependencyAnalysis: false
-        shell: /bin/bash
