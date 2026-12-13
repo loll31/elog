@@ -57,8 +57,10 @@ for binary in "${APP}/Contents/MacOS/ELOG" "${APP}/Contents/MacOS/elogd"; do
     done
     echo "$(basename "${binary}"): ${archs}, macOS ${MIN_MACOS}+"
 done
-# no library outside macOS may be needed at runtime (OpenSSL is linked statically)
-if otool -L "${APP}/Contents/MacOS/elogd" | tail -n +2 | grep -v -E '^\s*(/usr/lib/|/System/Library/)'; then
+# no library outside macOS may be needed at runtime (OpenSSL is linked statically);
+# library lines are indented, the other lines name the binary and its architectures
+if otool -L "${APP}/Contents/MacOS/elogd" | grep -E '^[[:space:]]' |
+        grep -v -E '^[[:space:]]*(/usr/lib/|/System/Library/)'; then
     fail "elogd depends on libraries that are not part of macOS"
 fi
 codesign --verify --deep --strict "${APP}" || fail "invalid code signature"
