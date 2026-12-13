@@ -29,8 +29,8 @@ xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release b
 ```
 
 `./make-release.sh 3.1.6-mac.1` builds the release files in `build/release/3.1.6-mac.1`: the
-universal app in a disk image, the complete sources (with the `mxml` submodule) and their
-SHA-256 checksums.
+universal app in a disk image and in an installer package (installs into `/Applications`), the
+complete sources (with the `mxml` submodule) and their SHA-256 checksums.
 
 `ELOGMenu.xcodeproj` is generated from `project.yml` (`xcodegen generate`).
 
@@ -116,8 +116,8 @@ xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release b
 ```
 
 `./make-release.sh 3.1.6-mac.1` produit les fichiers de release dans `build/release/3.1.6-mac.1` :
-l'app universelle dans une image disque, les sources complètes (avec le sous-module `mxml`) et
-leurs empreintes SHA-256.
+l'app universelle dans une image disque et dans un paquet d'installation (installe dans
+`/Applications`), les sources complètes (avec le sous-module `mxml`) et leurs empreintes SHA-256.
 
 `ELOGMenu.xcodeproj` est généré à partir de `project.yml` (`xcodegen generate`).
 
