@@ -37,6 +37,14 @@ else
     echo "warning: OpenSSL not found (brew install openssl@3) - elogd is built without HTTPS support"
 fi
 
+# --- Directory authentication ----------------------------------------------------
+#
+# LDAP (OpenLDAP), Kerberos and PAM are part of macOS, so enabling them adds no
+# dependency. They are used with "Authentication = LDAP | Kerberos | PAM" in elogd.cfg.
+
+AUTH_FLAGS=(-DHAVE_LDAP -DHAVE_KRB5 -DHAVE_PAM)
+AUTH_LIBS=(-lldap -llber -lkrb5 -lpam)
+
 # --- Compile elogd (only when a source file changed) ---------------------------
 
 # git-revision.h is generated next to the objects so the source tree stays clean.
@@ -72,9 +80,9 @@ if [[ ${needs_build} -eq 1 ]]; then
         xcrun clang++ -std=c++17 -O2 -w -arch "${arch}" \
             -mmacosx-version-min="${MACOSX_DEPLOYMENT_TARGET}" \
             -iquote "${WORK_DIR}" -I"${ELOG_SRC}/mxml" \
-            "${SSL_FLAGS[@]+"${SSL_FLAGS[@]}"}" \
+            "${SSL_FLAGS[@]+"${SSL_FLAGS[@]}"}" "${AUTH_FLAGS[@]}" \
             "${SOURCES[@]}" \
-            "${SSL_LIBS[@]+"${SSL_LIBS[@]}"}" \
+            "${SSL_LIBS[@]+"${SSL_LIBS[@]}"}" "${AUTH_LIBS[@]}" \
             -o "${WORK_DIR}/elogd-${arch}"
         slices+=("${WORK_DIR}/elogd-${arch}")
     done
