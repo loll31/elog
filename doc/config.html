@@ -117,6 +117,23 @@ Use Mail Subject = Location
       this option is <code><b>0</b></code>.
    </li>
    <li>
+      <b><code>SSL certificate = &lt;file&gt;</code></b><br>
+      <b><code>SSL key = &lt;file&gt;</code></b><br>
+      <b><code>SSL chain = &lt;file&gt;</code></b><br>
+      Certificate, private key and certificate chain used when
+      <code><b>SSL = 1</b></code>, all in PEM format. Relative file names are
+      relative to the directory of the configuration file. Without these
+      options, <code><b>server.crt</b></code>, <code><b>server.key</b></code>
+      and, if it exists, <code><b>chain.crt</b></code> are taken from the
+      <code><b>ssl</b></code> subdirectory of the resource directory. The
+      chain file contains the server certificate followed by the intermediate
+      certificates. If the key is encrypted, its passphrase is given with
+      <code><b>SSL Passphrase = &lt;passphrase&gt;</b></code>. Note that the
+      certificate shipped with ELOG is only meant for testing: its private
+      key is public. These options have to be placed into the [global]
+      section and the elogd server has to be restarted after a change.
+   </li>
+   <li>
       <b><code>Interface = &lt;interface&gt;</code></b><br>
       Specified network interface to listen at. Can be used if several network
       cards are in a computer, or if one wants to restrict access to the

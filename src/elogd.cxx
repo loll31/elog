@@ -29615,8 +29615,34 @@ void alarm_handler(int sig) {
 
 #ifdef HAVE_SSL
 
+/* Location of a certificate file: the [global] option if set (absolute, or relative to the
+   directory of the configuration file), otherwise <resource dir>/ssl/<default_name> */
+static BOOL ssl_file_name(const char *option, const char *default_name, char *path, int size) {
+   char str[MAX_PATH_LENGTH];
+
+   if (getcfg("global", option, str, sizeof(str)) && str[0]) {
+      if (str[0] == DIR_SEPARATOR || (str[0] && str[1] == ':')) {
+         strlcpy(path, str, size);
+      } else {
+         strlcpy(path, config_file, size);
+         if (strrchr(path, DIR_SEPARATOR))
+            *(strrchr(path, DIR_SEPARATOR) + 1) = 0;
+         else
+            path[0] = 0;
+         strlcat(path, str, size);
+      }
+      return TRUE;
+   }
+
+   strlcpy(path, resource_dir, size);
+   strlcat(path, "ssl", size);
+   strlcat(path, DIR_SEPARATOR_STR, size);
+   strlcat(path, default_name, size);
+   return FALSE;
+}
+
 SSL_CTX *init_ssl(void) {
-   char str[256], pwd[256];
+   char str[MAX_PATH_LENGTH], pwd[256];
    SSL_METHOD *meth;
    SSL_CTX *ctx;
 
@@ -29646,32 +29672,45 @@ SSL_CTX *init_ssl(void) {
       SSL_CTX_set_default_passwd_cb_userdata(ctx, pwd);
    }
 
-   strlcpy(str, resource_dir, sizeof(str));
-   strlcat(str, "ssl/server.crt", sizeof(str));
+   /* "SSL certificate", "SSL key" and "SSL chain" override the files in <resource dir>/ssl */
+   ssl_file_name("SSL certificate", "server.crt", str, sizeof(str));
    if (!file_exist(str)) {
       eprintf("Cerificate file \"%s\" not found, aborting\n", str);
       return NULL;
    }
-   if (SSL_CTX_use_certificate_file(ctx, str, SSL_FILETYPE_PEM) == 0)
+   if (SSL_CTX_use_certificate_file(ctx, str, SSL_FILETYPE_PEM) == 0) {
+      eprintf("Cannot read certificate file \"%s\"\n", str);
       return NULL;
+   }
 
-   strlcpy(str, resource_dir, sizeof(str));
-   strlcat(str, "ssl/server.key", sizeof(str));
+   ssl_file_name("SSL key", "server.key", str, sizeof(str));
    if (!file_exist(str)) {
       eprintf("Key file \"%s\" not found, aborting\n", str);
       return NULL;
    }
 
-   if (SSL_CTX_use_PrivateKey_file(ctx, str, SSL_FILETYPE_PEM) == 0)
+   /* OpenSSL 3 already rejects a key that does not match the certificate here */
+   if (SSL_CTX_use_PrivateKey_file(ctx, str, SSL_FILETYPE_PEM) == 0) {
+      eprintf("Cannot use key file \"%s\": it does not match the certificate, or \"SSL Passphrase\" is wrong\n",
+              str);
       return NULL;
-   if (SSL_CTX_check_private_key(ctx) < 0)
+   }
+   /* returns 1 if the key matches the certificate, 0 otherwise */
+   if (SSL_CTX_check_private_key(ctx) != 1) {
+      eprintf("Key file \"%s\" does not match the certificate\n", str);
       return NULL;
+   }
 
-   strlcpy(str, resource_dir, sizeof(str));
-   strlcat(str, "ssl/chain.crt", sizeof(str));
-   if (file_exist(str)) {
-      if (SSL_CTX_use_certificate_chain_file(ctx, str) == 0)
+   /* an explicitly configured chain file must exist, the default one is optional */
+   if (ssl_file_name("SSL chain", "chain.crt", str, sizeof(str)) || file_exist(str)) {
+      if (!file_exist(str)) {
+         eprintf("Certificate chain file \"%s\" not found, aborting\n", str);
          return NULL;
+      }
+      if (SSL_CTX_use_certificate_chain_file(ctx, str) == 0) {
+         eprintf("Cannot read certificate chain file \"%s\"\n", str);
+         return NULL;
+      }
    }
 
    return ctx;
