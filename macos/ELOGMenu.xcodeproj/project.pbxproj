@@ -1,0 +1,370 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		23900EC1D29E7703FE822825 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5910B93040D9D4D1C3C9D8BE /* Localizable.xcstrings */; };
+		5AA3140E668C681517604FC4 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024D3BCE7F5AF33956C29CC0 /* LogView.swift */; };
+		7CDCAB8AFB5FD92AA4DFBF98 /* MenuContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83158C6D5C44D7E70A47542D /* MenuContent.swift */; };
+		94E4D9E3251A7ABA08634605 /* ServerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022FB4B7B91D3805C2A5134C /* ServerController.swift */; };
+		B9C417CFB6C8EBF576BB804E /* ElogConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5396CE700418689D69F3D71 /* ElogConfig.swift */; };
+		C5BE1C8FE916CA7B75AB4C48 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E18688CA81BFA4434A90E5AB /* SettingsView.swift */; };
+		FC60DD8D8B6EF40C71CBB1F7 /* ELOGMenuApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 801CE38172FEA42165525718 /* ELOGMenuApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		022FB4B7B91D3805C2A5134C /* ServerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerController.swift; sourceTree = "<group>"; };
+		024D3BCE7F5AF33956C29CC0 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
+		4582AFFF929B3547274F5BE3 /* ELOGMenu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ELOGMenu.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5910B93040D9D4D1C3C9D8BE /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		801CE38172FEA42165525718 /* ELOGMenuApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ELOGMenuApp.swift; sourceTree = "<group>"; };
+		83158C6D5C44D7E70A47542D /* MenuContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuContent.swift; sourceTree = "<group>"; };
+		B5396CE700418689D69F3D71 /* ElogConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElogConfig.swift; sourceTree = "<group>"; };
+		E18688CA81BFA4434A90E5AB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		736F67562AC4948E94780ACF = {
+			isa = PBXGroup;
+			children = (
+				C909CA1575D2F0EB28955C81 /* ELOGMenu */,
+				E729A2208EEDA59BBF9C721A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C909CA1575D2F0EB28955C81 /* ELOGMenu */ = {
+			isa = PBXGroup;
+			children = (
+				B5396CE700418689D69F3D71 /* ElogConfig.swift */,
+				801CE38172FEA42165525718 /* ELOGMenuApp.swift */,
+				5910B93040D9D4D1C3C9D8BE /* Localizable.xcstrings */,
+				024D3BCE7F5AF33956C29CC0 /* LogView.swift */,
+				83158C6D5C44D7E70A47542D /* MenuContent.swift */,
+				022FB4B7B91D3805C2A5134C /* ServerController.swift */,
+				E18688CA81BFA4434A90E5AB /* SettingsView.swift */,
+			);
+			path = ELOGMenu;
+			sourceTree = "<group>";
+		};
+		E729A2208EEDA59BBF9C721A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4582AFFF929B3547274F5BE3 /* ELOGMenu.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5517E1A4ED496DD2883849FC /* ELOGMenu */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5CE6A58BF45B6EB8BEA73596 /* Build configuration list for PBXNativeTarget "ELOGMenu" */;
+			buildPhases = (
+				ECDA5A151D613EF62ADB8AA7 /* Sources */,
+				95C1A477D6B7E2F42EDD345A /* Build elogd and copy resources */,
+				CC4EA31A7C81E8AAEEAD9D5B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ELOGMenu;
+			packageProductDependencies = (
+			);
+			productName = ELOGMenu;
+			productReference = 4582AFFF929B3547274F5BE3 /* ELOGMenu.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		095234B9D20F8DC0A417FE9F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					5517E1A4ED496DD2883849FC = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 33DB5D86525BE3DCAB73FCAE /* Build configuration list for PBXProject "ELOGMenu" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				de,
+				en,
+				es,
+				fr,
+				ja,
+			);
+			mainGroup = 736F67562AC4948E94780ACF;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E729A2208EEDA59BBF9C721A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5517E1A4ED496DD2883849FC /* ELOGMenu */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CC4EA31A7C81E8AAEEAD9D5B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				23900EC1D29E7703FE822825 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		95C1A477D6B7E2F42EDD345A /* Build elogd and copy resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build elogd and copy resources";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "#!/bin/bash\n#\n# Xcode build phase: compiles elogd from the ELOG sources and copies it, together\n# with the web resources (themes, scripts, translations, SSL certificates, demo\n# logbook and example configuration), into the ELOG.app bundle.\n#\n# OpenSSL is linked statically so that the app does not depend on Homebrew or\n# MacPorts at runtime. Set ELOG_OPENSSL_DIR to use a specific OpenSSL install.\n#\n\nset -euo pipefail\n\nELOG_SRC=\"$(cd \"${SRCROOT}/..\" && pwd)\"\nWORK_DIR=\"${DERIVED_FILE_DIR}/elogd\"\nCONTENTS_DIR=\"${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\"\nRESOURCES_DEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/elog\"\nBINARY_DEST=\"${CONTENTS_DIR}/MacOS/elogd\"\n\nmkdir -p \"${WORK_DIR}\" \"${RESOURCES_DEST}\" \"${CONTENTS_DIR}/MacOS\"\n\n# --- Locate a static OpenSSL ---------------------------------------------------\n\nOPENSSL_DIR=\"\"\nfor candidate in \"${ELOG_OPENSSL_DIR:-}\" /opt/homebrew/opt/openssl@3 /usr/local/opt/openssl@3 /opt/local; do\n    if [[ -n \"${candidate}\" && -f \"${candidate}/lib/libssl.a\" && -f \"${candidate}/lib/libcrypto.a\" ]]; then\n        OPENSSL_DIR=\"${candidate}\"\n        break\n    fi\ndone\n\nSSL_FLAGS=()\nSSL_LIBS=()\nif [[ -n \"${OPENSSL_DIR}\" ]]; then\n    SSL_FLAGS=(-DHAVE_SSL \"-I${OPENSSL_DIR}/include\")\n    SSL_LIBS=(\"${OPENSSL_DIR}/lib/libssl.a\" \"${OPENSSL_DIR}/lib/libcrypto.a\")\nelse\n    echo \"warning: OpenSSL not found (brew install openssl@3) - elogd is built without HTTPS support\"\nfi\n\n# --- Compile elogd (only when a source file changed) ---------------------------\n\n# git-revision.h is generated next to the objects so the source tree stays clean.\nif [[ -d \"${ELOG_SRC}/.git\" ]]; then\n    (cd \"${ELOG_SRC}\" && ./makegit) > \"${WORK_DIR}/git-revision.h.tmp\"\nelse\n    echo '#define GIT_REVISION \"unknown\"' > \"${WORK_DIR}/git-revision.h.tmp\"\nfi\nif ! cmp -s \"${WORK_DIR}/git-revision.h.tmp\" \"${WORK_DIR}/git-revision.h\"; then\n    mv \"${WORK_DIR}/git-revision.h.tmp\" \"${WORK_DIR}/git-revision.h\"\nelse\n    rm \"${WORK_DIR}/git-revision.h.tmp\"\nfi\n\nSOURCES=(\n    \"${ELOG_SRC}/src/elogd.cxx\"\n    \"${ELOG_SRC}/src/auth.cxx\"\n    \"${ELOG_SRC}/src/crypt.cxx\"\n    \"${ELOG_SRC}/mxml/mxml.cxx\"\n)\n\nneeds_build=0\n[[ -f \"${WORK_DIR}/elogd\" ]] || needs_build=1\nfor file in \"${SOURCES[@]}\" \"${ELOG_SRC}/src/elogd.h\" \"${WORK_DIR}/git-revision.h\" \"$0\"; do\n    [[ \"${file}\" -nt \"${WORK_DIR}/elogd\" ]] && needs_build=1\ndone\n\nif [[ ${needs_build} -eq 1 ]]; then\n    slices=()\n    for arch in ${ARCHS}; do\n        echo \"Compiling elogd for ${arch}\"\n        xcrun clang++ -std=c++17 -O2 -w -arch \"${arch}\" \\\n            -mmacosx-version-min=\"${MACOSX_DEPLOYMENT_TARGET}\" \\\n            -iquote \"${WORK_DIR}\" -I\"${ELOG_SRC}/mxml\" \\\n            \"${SSL_FLAGS[@]+\"${SSL_FLAGS[@]}\"}\" \\\n            \"${SOURCES[@]}\" \\\n            \"${SSL_LIBS[@]+\"${SSL_LIBS[@]}\"}\" \\\n            -o \"${WORK_DIR}/elogd-${arch}\"\n        slices+=(\"${WORK_DIR}/elogd-${arch}\")\n    done\n    xcrun lipo -create \"${slices[@]}\" -output \"${WORK_DIR}/elogd\"\nfi\n\n# --- Copy into the bundle ------------------------------------------------------\n\ncp -f \"${WORK_DIR}/elogd\" \"${BINARY_DEST}\"\n\nfor dir in resources themes scripts ssl; do\n    rsync -a --delete \"${ELOG_SRC}/${dir}/\" \"${RESOURCES_DEST}/${dir}/\"\ndone\nrsync -a --delete \"${ELOG_SRC}/logbooks/demo/\" \"${RESOURCES_DEST}/logbooks/demo/\"\ncp -f \"${ELOG_SRC}/elogd.cfg.example\" \"${RESOURCES_DEST}/elogd.cfg.example\"\n\n# Nested executables must be signed before Xcode signs the app bundle.\nif [[ \"${CODE_SIGNING_ALLOWED:-YES}\" == \"YES\" ]]; then\n    codesign --force --options runtime --timestamp=none \\\n        --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" \"${BINARY_DEST}\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		ECDA5A151D613EF62ADB8AA7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FC60DD8D8B6EF40C71CBB1F7 /* ELOGMenuApp.swift in Sources */,
+				B9C417CFB6C8EBF576BB804E /* ElogConfig.swift in Sources */,
+				5AA3140E668C681517604FC4 /* LogView.swift in Sources */,
+				7CDCAB8AFB5FD92AA4DFBF98 /* MenuContent.swift in Sources */,
+				94E4D9E3251A7ABA08634605 /* ServerController.swift in Sources */,
+				C5BE1C8FE916CA7B75AB4C48 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		4C045B5113CCDF9348C2EA8A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ELOG;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "ELOG © Stefan Ritt, Paul Scherrer Institut — GPL v3";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ch.psi.elog.menubar;
+				PRODUCT_NAME = ELOG;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		4EF2B31ECA23B36CF82A2024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 3.1.6;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		9A3D16C4598236B72A98DFC3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ELOG;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "ELOG © Stefan Ritt, Paul Scherrer Institut — GPL v3";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ch.psi.elog.menubar;
+				PRODUCT_NAME = ELOG;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		DA3197B39FCA1359DBE54BC4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 3.1.6;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		33DB5D86525BE3DCAB73FCAE /* Build configuration list for PBXProject "ELOGMenu" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA3197B39FCA1359DBE54BC4 /* Debug */,
+				4EF2B31ECA23B36CF82A2024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5CE6A58BF45B6EB8BEA73596 /* Build configuration list for PBXNativeTarget "ELOGMenu" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C045B5113CCDF9348C2EA8A /* Debug */,
+				9A3D16C4598236B72A98DFC3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 095234B9D20F8DC0A417FE9F /* Project object */;
+}
