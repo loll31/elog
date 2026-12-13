@@ -224,6 +224,9 @@ final class ServerController {
         if config.resourceDir == nil, let resources = bundledResourcesURL {
             arguments += ["-s", resources.path(percentEncoded: false)]
         }
+        // options chosen in the settings; options the app cannot run elogd with are left out
+        let options = DaemonOptions.load()
+        arguments += options.arguments
 
         let process = Process()
         process.executableURL = elogdURL
@@ -264,6 +267,9 @@ final class ServerController {
 
         openLogFile()
         appendLog("\n=== \(Date.now.formatted(date: .abbreviated, time: .standard)) : elogd \(arguments.joined(separator: " "))\n")
+        for rejected in options.rejectedArguments {
+            appendLog(String(localized: "=== option ignored: \(rejected.option) (\(rejected.reason))") + "\n")
+        }
 
         try process.run()
         self.process = process

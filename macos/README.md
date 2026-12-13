@@ -57,6 +57,28 @@ login keychain (macOS asks for your password) so that Safari and Chrome accept i
 its own certificate list. The certificate shipped with ELOG is only meant for testing: it has
 expired and its private key is public.
 
+### Server options
+
+The **Server Options** tab sets elogd command line options: log level (`-v`), no keep-alive
+(`-k`), shell commands (`-x`), listen interface (`-n`, `127.0.0.1` keeps ELOG local to the Mac)
+and further options. Options the app cannot run elogd with are ignored, with the reason shown in
+the settings and in the server log: `-D` (the server would detach), `-c`, `-s`, `-f` (set by the
+app), `-p`, `-d` (set `Port` and `Logbook dir` in the configuration file) and the options that
+perform a single task and exit (`-m`, `-M`, `-C`, `-t`, `-T`, `-h`, `-l`).
+
+### Directory authentication
+
+The embedded elogd supports `Authentication = LDAP`, `Kerberos` and `PAM` (see the ELOG
+configuration guide). LDAP, Kerberos and PAM are part of macOS, so they add no dependency.
+
+- **LDAP**: login with directory accounts (OpenLDAP, Active Directory). Tested against a public
+  test directory.
+- **Kerberos**: login against a Kerberos realm (`Kerberos Realm`, or the default realm of
+  `/etc/krb5.conf`), for example an Active Directory domain.
+- **PAM**: login with the macOS accounts of this Mac (or the directory it is bound to). macOS
+  denies unknown PAM services, so an administrator has to create the `elogd` service once:
+  `sudo cp /etc/pam.d/checkpw /etc/pam.d/elogd`.
+
 ## Français
 
 `ELOG.app` embarque le serveur `elogd` et le pilote depuis une icône dans la barre de menu :
@@ -113,3 +135,26 @@ fait alors référence avec `SSL certificate` et `SSL key`. **Approuver dans le 
 ajoute le certificat au trousseau de session (macOS demande ton mot de passe) pour que Safari et
 Chrome l'acceptent ; Firefox a sa propre liste de certificats. Le certificat fourni avec ELOG ne
 sert qu'aux tests : il a expiré et sa clé privée est publique.
+
+### Options du serveur
+
+L'onglet **Options du serveur** règle les options de ligne de commande d'elogd : niveau de
+journal (`-v`), keep-alive désactivé (`-k`), commandes shell (`-x`), interface d'écoute (`-n`,
+`127.0.0.1` limite ELOG à ce Mac) et options supplémentaires. Les options avec lesquelles l'app ne
+peut pas faire tourner elogd sont ignorées, avec la raison affichée dans les réglages et dans le
+journal du serveur : `-D` (le serveur se détacherait), `-c`, `-s`, `-f` (définies par l'app), `-p`,
+`-d` (régler `Port` et `Logbook dir` dans la configuration) et les options qui effectuent une
+seule tâche puis s'arrêtent (`-m`, `-M`, `-C`, `-t`, `-T`, `-h`, `-l`).
+
+### Authentification par annuaire
+
+Le elogd embarqué gère `Authentication = LDAP`, `Kerberos` et `PAM` (voir le guide de
+configuration d'ELOG). LDAP, Kerberos et PAM font partie de macOS : aucune dépendance ajoutée.
+
+- **LDAP** : connexion avec les comptes d'un annuaire (OpenLDAP, Active Directory). Testé avec un
+  annuaire public de test.
+- **Kerberos** : connexion auprès d'un royaume Kerberos (`Kerberos Realm`, ou le royaume par
+  défaut de `/etc/krb5.conf`), par exemple un domaine Active Directory.
+- **PAM** : connexion avec les comptes macOS de ce Mac (ou de l'annuaire auquel il est relié).
+  macOS refuse les services PAM inconnus : un administrateur doit créer une fois le service
+  `elogd` : `sudo cp /etc/pam.d/checkpw /etc/pam.d/elogd`.

@@ -16,7 +16,45 @@ struct SettingsView: View {
     @State private var working = false
     @State private var confirmReplace = false
 
+    @AppStorage(DaemonOptions.Key.verbosity) private var verbosity = 0
+    @AppStorage(DaemonOptions.Key.disableKeepAlive) private var disableKeepAlive = false
+    @AppStorage(DaemonOptions.Key.allowShellCommands) private var allowShellCommands = false
+    @AppStorage(DaemonOptions.Key.interface) private var interface = ""
+    @AppStorage(DaemonOptions.Key.extraArguments) private var extraArguments = ""
+    @State private var optionsChanged = false
+
     var body: some View {
+        TabView {
+            generalTab
+                .tabItem { Label("General", systemImage: "gearshape") }
+            Form { httpsSection }
+                .formStyle(.grouped)
+                .tabItem { Label("HTTPS", systemImage: "lock") }
+            Form { daemonOptionsSections }
+                .formStyle(.grouped)
+                .tabItem { Label("Server Options", systemImage: "terminal") }
+        }
+        .frame(width: 540, height: 520)
+        .onAppear {
+            server.reloadConfig()
+            openAtLogin = SMAppService.mainApp.status == .enabled
+        }
+        .task(id: server.certificateURL) {
+            certificate = nil
+            if let url = server.certificateURL {
+                certificate = await Certificates.info(of: url)
+            }
+        }
+        .confirmationDialog("Replace the certificate generated earlier?", isPresented: $confirmReplace) {
+            Button("Replace", role: .destructive) { generateCertificate() }
+        } message: {
+            Text("Browsers that trust the current certificate will warn again until the new one is trusted.")
+        }
+    }
+
+    // MARK: - General
+
+    private var generalTab: some View {
         Form {
             Section("Startup") {
                 // Not bound to $openAtLogin directly: the displayed value must reflect the
@@ -67,8 +105,6 @@ struct SettingsView: View {
                 }
             }
 
-            httpsSection
-
             Section("Server") {
                 LabeledContent("Address", value: server.serverURL.absoluteString)
                 LabeledContent("Logbooks") {
@@ -83,22 +119,73 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear {
-            server.reloadConfig()
-            openAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    // MARK: - Server options
+
+    private var daemonOptions: DaemonOptions {
+        DaemonOptions(verbosity: verbosity, disableKeepAlive: disableKeepAlive,
+                      allowShellCommands: allowShellCommands, interface: interface,
+                      extraArguments: extraArguments)
+    }
+
+    @ViewBuilder
+    private var daemonOptionsSections: some View {
+        Section {
+            Picker("Log level (-v)", selection: $verbosity) {
+                Text("Normal").tag(0)
+                Text("Requested URLs").tag(1)
+                Text("Details").tag(2)
+                Text("Debug").tag(3)
+            }
+            Toggle("Disable keep-alive (-k)", isOn: $disableKeepAlive)
+            Toggle("Allow shell commands (-x)", isOn: $allowShellCommands)
+            if allowShellCommands {
+                Text("The configuration can then run shell commands (\"Execute new\", \"Execute edit\") with your user rights. Only enable this for a configuration you trust.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            TextField("Listen interface (-n)", text: $interface, prompt: Text("All interfaces"))
+            Text("With 127.0.0.1, ELOG can only be reached from this Mac.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("elogd Options")
+        } footer: {
+            Text("The server messages appear in the server log window.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
-        .task(id: server.certificateURL) {
-            certificate = nil
-            if let url = server.certificateURL {
-                certificate = await Certificates.info(of: url)
+
+        Section("Additional Options") {
+            TextField("Options", text: $extraArguments, prompt: Text(verbatim: "-S"))
+                .font(.system(.body, design: .monospaced))
+            ForEach(Array(daemonOptions.rejectedArguments.enumerated()), id: \.offset) { _, rejected in
+                Text("Ignored: \(rejected.option) (\(rejected.reason))")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            LabeledContent("Command line") {
+                Text(verbatim: (["elogd", "…"] + daemonOptions.arguments).joined(separator: " "))
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .lineLimit(2)
+            }
+            if optionsChanged && server.isActive {
+                HStack {
+                    Text("Restart the server to apply the options.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Restart") {
+                        server.restart()
+                        optionsChanged = false
+                    }
+                }
             }
         }
-        .confirmationDialog("Replace the certificate generated earlier?", isPresented: $confirmReplace) {
-            Button("Replace", role: .destructive) { generateCertificate() }
-        } message: {
-            Text("Browsers that trust the current certificate will warn again until the new one is trusted.")
+        .onChange(of: daemonOptions) {
+            optionsChanged = true
         }
     }
 

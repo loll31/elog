@@ -112,7 +112,9 @@ struct DaemonOptions: Equatable {
 
         while index < words.count {
             let word = words[index]
-            let option = word.hasPrefix("-") ? String(word.prefix(2)) : word
+            // elogd only looks at the letter after "-" ("-foo" would be "-f"): only exact
+            // option names are accepted, anything else falls through to "unknown option"
+            let option = word
             var value: String?
             if optionsWithValue.contains(option), index + 1 < words.count {
                 value = words[index + 1]
@@ -123,7 +125,7 @@ struct DaemonOptions: Equatable {
             index += value == nil ? 1 : 2
 
             switch option {
-            case "-v", "-k", "-x", "-S", "-n", "-d":
+            case "-v", "-k", "-x", "-S", "-n":
                 if optionsWithValue.contains(option) && value == nil {
                     rejected.append((display, String(localized: "a value is missing")))
                 } else {
@@ -132,8 +134,9 @@ struct DaemonOptions: Equatable {
                 }
             case "-c", "-s", "-f":
                 rejected.append((display, String(localized: "set by the app")))
-            case "-p":
-                rejected.append((display, String(localized: "set the port in the configuration file")))
+            case "-p", "-d":
+                // the app reads the port and the logbook directory from the configuration file
+                rejected.append((display, String(localized: "set it in the configuration file (Port, Logbook dir)")))
             case "-D":
                 rejected.append((display, String(localized: "the app could no longer control the server")))
             case "-m", "-M", "-C", "-t", "-T", "-h", "-l":

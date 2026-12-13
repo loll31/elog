@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1D3DFC367AB10E65C42F7A90 /* DaemonOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA53A58D956222DF4A277BAB /* DaemonOptions.swift */; };
 		23900EC1D29E7703FE822825 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 5910B93040D9D4D1C3C9D8BE /* Localizable.xcstrings */; };
 		49BD539F061A9F30992B4A8B /* Certificates.swift in Sources */ = {isa = PBXBuildFile; fileRef = F955B5B4D0A3C132556D9CFB /* Certificates.swift */; };
 		5AA3140E668C681517604FC4 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024D3BCE7F5AF33956C29CC0 /* LogView.swift */; };
@@ -25,6 +26,7 @@
 		801CE38172FEA42165525718 /* ELOGMenuApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ELOGMenuApp.swift; sourceTree = "<group>"; };
 		83158C6D5C44D7E70A47542D /* MenuContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuContent.swift; sourceTree = "<group>"; };
 		B5396CE700418689D69F3D71 /* ElogConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElogConfig.swift; sourceTree = "<group>"; };
+		CA53A58D956222DF4A277BAB /* DaemonOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaemonOptions.swift; sourceTree = "<group>"; };
 		E18688CA81BFA4434A90E5AB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		F955B5B4D0A3C132556D9CFB /* Certificates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Certificates.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -42,6 +44,7 @@
 			isa = PBXGroup;
 			children = (
 				F955B5B4D0A3C132556D9CFB /* Certificates.swift */,
+				CA53A58D956222DF4A277BAB /* DaemonOptions.swift */,
 				B5396CE700418689D69F3D71 /* ElogConfig.swift */,
 				801CE38172FEA42165525718 /* ELOGMenuApp.swift */,
 				5910B93040D9D4D1C3C9D8BE /* Localizable.xcstrings */,
@@ -159,6 +162,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				49BD539F061A9F30992B4A8B /* Certificates.swift in Sources */,
+				1D3DFC367AB10E65C42F7A90 /* DaemonOptions.swift in Sources */,
 				FC60DD8D8B6EF40C71CBB1F7 /* ELOGMenuApp.swift in Sources */,
 				B9C417CFB6C8EBF576BB804E /* ElogConfig.swift in Sources */,
 				5AA3140E668C681517604FC4 /* LogView.swift in Sources */,
