@@ -32,6 +32,7 @@
         "#email">E-mail</a>] [<a class="nav" href="#access">Access
    Control</a>] [<a class="nav" href="#flags">Flags</a>] [<a class="nav"
                                                              href="#themes">Themes</a>] [<a class="nav" href=
+        "#history">Version history</a>] [<a class="nav" href=
         "#mirroring">Mirroring</a>] *
 </div>
 <br>
@@ -2980,6 +2981,60 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
 <p>
    <img src="theme1.jpg"><img src="theme2.jpg">
 </p>
+<p>
+   <a name="history" id="history"></a>
+</p>
+<hr>
+<div class="section">
+   Version history
+</div>
+<p>
+   When the version history is enabled, ELOG keeps every version of the
+   logbook entries: each creation, modification, deletion, restore and
+   synchronization is recorded with its date and the user who made it. An
+   entry with a history gets a <b>History</b> link in its menu, which shows
+   the list of versions. From there, a previous version can be displayed, two
+   versions can be compared (changed attributes and a line by line
+   difference of the text), and a version can be restored. Deleted entries
+   remain available to administrators through the <b>Deleted entries</b>
+   link of the logbook list, and can be restored as well.
+</p>
+<p>
+   The history of entry <i>n</i> is stored in <code>.history/n.hist</code>
+   inside the logbook directory, next to the <code>YYMMDDa.log</code> files,
+   which are not changed. Attachments removed from an entry are moved to
+   <code>.history/attachments/</code> instead of being deleted. The history
+   files are plain text and are only appended to. Entries created before the
+   history was enabled get their current content as first version
+   ("original") when they are modified for the first time.
+</p>
+<ul>
+   <li>
+      <b><code>Enable history = 0|1</code></b><br>
+      Enables the version history for a logbook. Can also be placed into the
+      [global] section. The default is <b>0</b>.
+   </li>
+   <li>
+      <b><code>Show history = all|admin</code></b><br>
+      Who can see the history of entries: all users who can read the
+      logbook, or only administrators. The default is <b>all</b>.
+   </li>
+   <li>
+      <b><code>Restore history = all|admin</code></b><br>
+      Who can restore previous versions. The default is <b>admin</b>. Viewing
+      deleted entries and deleting archived attachments is always restricted
+      to administrators. Without a password file there is no access control
+      in ELOG, so all users have these rights.
+   </li>
+   <li>
+      <b><code>History attachments = 0|1</code></b><br>
+      If set to <b>1</b> (the default), attachments removed from an entry or
+      belonging to a deleted entry are archived, so that previous versions can
+      still display them. If set to <b>0</b>, they are deleted as without
+      history. Archived attachments of an entry can be deleted by an
+      administrator from the history page ("Delete archived attachments").
+   </li>
+</ul>
 <p>
    <a name="mirroring" id="mirroring"></a>
 </p>

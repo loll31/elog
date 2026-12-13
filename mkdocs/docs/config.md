@@ -2231,6 +2231,47 @@ These two images display the same logbook entry using different themes:
 
 ![](img/theme1.jpg)![](img/theme2.jpg)
 
+## Version history
+
+When the version history is enabled, ELOG keeps every version of the
+logbook entries: each creation, modification, deletion, restore and
+synchronization is recorded with its date and the user who made it.
+An entry with a history gets a **History** link in its menu, which shows
+the list of versions. From there, a previous version can be displayed,
+two versions can be compared (changed attributes and a line by line
+difference of the text), and a version can be restored. Deleted entries
+remain available to administrators through the **Deleted entries** link
+of the logbook list, and can be restored as well.
+
+The history of entry *n* is stored in `.history/n.hist` inside the
+logbook directory, next to the `YYMMDDa.log` files, which are not
+changed. Attachments removed from an entry are moved to
+`.history/attachments/` instead of being deleted. The history files are
+plain text and are only appended to. Entries created before the history
+was enabled get their current content as first version ("original")
+when they are modified for the first time.
+
+### `Enable history = 0|1`
+  Enables the version history for a logbook. Can also be placed into
+  the [global] section. The default is **0**.
+
+### `Show history = all|admin`
+  Who can see the history of entries: all users who can read the
+  logbook, or only administrators. The default is **all**.
+
+### `Restore history = all|admin`
+  Who can restore previous versions. The default is **admin**. Viewing
+  deleted entries and deleting archived attachments is always restricted
+  to administrators. Without a password file there is no access control
+  in ELOG, so all users have these rights.
+
+### `History attachments = 0|1`
+  If set to **1** (the default), attachments removed from an entry or
+  belonging to a deleted entry are archived, so that previous versions
+  can still display them. If set to **0**, they are deleted as without
+  history. Archived attachments of an entry can be deleted by an
+  administrator from the history page ("Delete archived attachments").
+
 ## Mirroring
 
 Sometimes it can be useful to have the same ELOG logbook on two

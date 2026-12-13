@@ -94,6 +94,7 @@ endif()
 add_executable(elogd 
   ${CMAKE_SOURCE_DIR}/src/elogd.cxx
   ${CMAKE_SOURCE_DIR}/src/auth.cxx
+  ${CMAKE_SOURCE_DIR}/src/history.cxx
   ${CMAKE_SOURCE_DIR}/mxml/mxml.cxx
   ${CMAKE_SOURCE_DIR}/src/strlcpy.cxx
   ${CMAKE_SOURCE_DIR}/src/crypt.cxx

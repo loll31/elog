@@ -36,6 +36,7 @@
 \********************************************************************/
 
 #include "elogd.h"
+#include "history.h"
 #include "git-revision.h"
 
 const char *_git_revision = GIT_REVISION;
@@ -4604,7 +4605,9 @@ void el_delete_attachment(LOGBOOK *lbs, char *file_name) {
    generate_subdir_name(file_name, subdir, sizeof(subdir));
    strlcat(str, subdir, sizeof(str));
    strlcat(str, file_name, sizeof(str));
-   remove(str);
+   /* with history enabled the file is archived; thumbnails below are always removed */
+   if (!history_archive_attachment(lbs, file_name))
+      remove(str);
    strlcat(str, ".png", sizeof(str));
    remove(str);
    for (i = 0;; i++) {
@@ -5166,6 +5169,10 @@ int el_delete_message(LOGBOOK *lbs, int message_id, BOOL delete_attachments,
       xfree(message);
       return EL_FILE_ERROR;
    }
+
+   /* real deletions (as opposed to moving an entry) are kept in the history */
+   if (delete_attachments)
+      history_record_delete(lbs, message_id);
 
    /* decode message size */
    p = strstr(message + 8, "$@MID@$:");
@@ -16101,6 +16108,9 @@ int receive_message(LOGBOOK *lbs, char *url, int message_id, char *error_str, BO
       if (p[strlen(p) - 1] == '\n')
          p[strlen(p) - 1] = 0;
 
+      if (!bnew)
+         history_before_change(lbs, message_id);
+
       status = el_submit(lbs, message_id, !bnew, date, attr_list, attrib, n_attr, p, in_reply_to, reply_to,
                          encoding, attachment, FALSE, "", NULL);
 
@@ -16110,6 +16120,8 @@ int receive_message(LOGBOOK *lbs, char *url, int message_id, char *error_str, BO
          strlcpy(error_str, loc("Cannot save remote entry locally"), 256);
          return -1;
       }
+
+      history_after_change(lbs, message_id, HIST_SYNC, bnew);
 
       for (i = 0; i < MAX_ATTACHMENTS; i++) {
          if (attachment[i][0]) {
@@ -18792,6 +18804,10 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
    if (is_draft(lbs, message_id))
       strlcat(other_str, "Edit, ", sizeof(other_str));
 
+   /* version history, access is checked in show_history() */
+   if (history_enabled(lbs))
+      strlcat(other_str, "History, ", sizeof(other_str));
+
    /* allow change password if "config" possible */
    if (strieq(command, loc("Change password")) && stristr(menu_str, "Config")) {
       return TRUE;
@@ -21003,6 +21019,10 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             }
          }
 
+         /* entries deleted while the version history was enabled */
+         if (history_deleted_allowed(lbs))
+            rsprintf("|&nbsp;<a href=\"?cmd=History\">%s</a>&nbsp;\n", loc("Deleted entries"));
+
          rsprintf("</span></td></tr>\n\n");
       }
 
@@ -22893,6 +22913,8 @@ int submit_elog_reply(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NAME
    if (status != EL_SUCCESS)
       return status;
 
+   history_before_change(lbs, message_id);
+
    if ((text[0] == '-' && text[1] == '-' && text[2] == '-') ||
        (text[3] == '-' && text[4] == '-' && text[5] == '-'))
       message_id = el_submit(lbs, message_id, TRUE, "<keep>", attr_list, attrib, lbs->n_attr, "<keep>",
@@ -22903,6 +22925,8 @@ int submit_elog_reply(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NAME
 
    if (message_id < 0)
       return 0;
+
+   history_after_change(lbs, message_id, HIST_EDIT, FALSE);
 
    if (isparam("elmode") && strieq(getparam("elmode"), "threaded")) {
 
@@ -23425,6 +23449,10 @@ void submit_elog(LOGBOOK *lbs) {
       redirect(lbs, isparam("redir") ? getparam("redir") : "");
       return;                   /* no email notifications etc */
    } else {
+      /* keep the published version in the history, also when it is overwritten by a draft */
+      if (bedit)
+         history_before_change(lbs, message_id);
+
       message_id = el_submit(lbs, message_id, bedit, date, attr_list, attrib, n_attr, getparam("text"),
                              in_reply_to, reply_to, encoding, att_file, TRUE, locked_by, draft);
 
@@ -23495,6 +23523,9 @@ void submit_elog(LOGBOOK *lbs) {
       el_submit(lbs, message_id, TRUE, date, attr_list, attrib, n_attr, getparam("text"), in_reply_to,
                 reply_to, encoding, att_file, TRUE, NULL, NULL);
    }
+
+   /* record the final version of the entry, after the link rewrites above */
+   history_after_change(lbs, message_id, bedit ? HIST_EDIT : HIST_CREATE, !bedit);
 
    /*---- email notifications ----*/
 
@@ -23775,6 +23806,9 @@ void submit_elog_mirror(LOGBOOK *lbs) {
          break;
       }
 
+   if (bedit)
+      history_before_change(lbs, message_id);
+
    message_id = el_submit(lbs, message_id, bedit, date, attrib_name, attrib_value, n_attr, getparam("text"),
                           in_reply_to, reply_to, encoding, att_file, FALSE, NULL, NULL);
 
@@ -23785,6 +23819,8 @@ void submit_elog_mirror(LOGBOOK *lbs) {
       show_error(str);
       return;
    }
+
+   history_after_change(lbs, message_id, HIST_SYNC, !bedit);
 
    sprintf(str, "%d", message_id);
    redirect(lbs, str);
@@ -24641,6 +24677,14 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             else
                rsprintf("\n");
          }
+      }
+
+      /* link to the version history, unless "History" is already in the menu commands */
+      strlcpy(cmd, "History", sizeof(cmd));
+      if (!stristr(menu_str, "History") && history_viewable(lbs, message_id) && is_user_allowed(lbs, cmd)) {
+         strlcpy(str, loc("History"), sizeof(str));
+         url_encode(str, sizeof(str));
+         rsprintf("|\n&nbsp;<a href=\"%d?cmd=%s\">%s</a>&nbsp;\n", message_id, str, loc("History"));
       }
 
       rsprintf("</td>\n\n");
@@ -27826,6 +27870,10 @@ void interprete(char *lbook, const char *path)
          generate_subdir_name(pfile, subdir, sizeof(subdir));
          strlcat(file_name, subdir, sizeof(file_name));
          strlcat(file_name, pfile, sizeof(file_name));
+
+         /* attachments of previous versions may have been moved to the history archive */
+         if (!file_exist(file_name))
+            history_archived_attachment(lbs, pfile, file_name, sizeof(file_name));
       } else {
          /* file from theme directory requested */
          allow_html = true;
@@ -28362,6 +28410,11 @@ void interprete(char *lbook, const char *path)
       }
       set_sid_cookie(lbs, "", "");
       sid_remove(getparam("sid"));
+      return;
+   }
+
+   if (strieq(command, loc("History")) || strieq(command, "History")) {
+      show_history(lbs, message_id);
       return;
    }
 

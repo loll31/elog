@@ -139,20 +139,23 @@ crypt.o: src/crypt.cxx
 auth.o: src/auth.cxx
 	$(CC) $(CFLAGS) -w -c -o auth.o src/auth.cxx
 
+history.o: src/history.cxx src/history.h src/elogd.h
+	$(CC) $(CFLAGS) -c -o history.o src/history.cxx
+
 mxml.o: mxml/mxml.cxx mxml/mxml.h
 	$(CC) $(CFLAGS) -c -o mxml.o mxml/mxml.cxx
 
 strlcpy.o: src/strlcpy.cxx src/strlcpy.h
 	$(CC) $(CFLAGS) -c -o strlcpy.o src/strlcpy.cxx
 
-elogd: src/elogd.cxx auth.o $(OBJS) $(GIT_REVISION)
-	$(CC) $(CFLAGS) -o elogd src/elogd.cxx auth.o $(OBJS) $(LIBS)
+elogd: src/elogd.cxx auth.o history.o $(OBJS) $(GIT_REVISION)
+	$(CC) $(CFLAGS) -o elogd src/elogd.cxx auth.o history.o $(OBJS) $(LIBS)
 
 elog: src/elog.cxx $(OBJS) $(GIT_REVISION)
 	$(CC) $(CFLAGS) -o elog src/elog.cxx $(OBJS) $(LIBS)
 
-debug: src/elogd.cxx auth.o $(OBJS)
-	$(CC) -g $(CFLAGS) -O0 -o elogd src/elogd.cxx auth.o $(OBJS) $(LIBS)
+debug: src/elogd.cxx auth.o history.o $(OBJS)
+	$(CC) -g $(CFLAGS) -O0 -o elogd src/elogd.cxx auth.o history.o $(OBJS) $(LIBS)
 
 %: src/%.cxx
 	$(CC) $(CFLAGS) -o $@ $< $(LIBS)
@@ -231,4 +234,4 @@ endif
 restart:
 	$(RCDIR)/elogd restart
 clean:
-	-$(RM) *~ $(EXECS) crypt.o auth.o mxml.o strlcpy.o locext
+	-$(RM) *~ $(EXECS) crypt.o auth.o history.o mxml.o strlcpy.o locext
