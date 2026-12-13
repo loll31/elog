@@ -15,15 +15,22 @@ the language chosen in System Settings.
 
 ### Building
 
-Requirements: Xcode, and OpenSSL for HTTPS support (`brew install openssl@3`). OpenSSL is
-linked statically, so the resulting app does not depend on Homebrew.
+The app runs on macOS 15 or later, on Apple Silicon and Intel Macs. Requirements: Xcode.
+OpenSSL (for HTTPS) is linked statically: `build-openssl.sh` builds a universal OpenSSL for
+macOS 15+ in `build/openssl` (otherwise Homebrew's `openssl@3` is used, which only runs on
+the architecture and macOS version of the build machine).
 
 ```sh
 cd macos
+./build-openssl.sh             # once
 open ELOGMenu.xcodeproj        # then ⌘R
 # or from the command line:
 xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release build
 ```
+
+`./make-release.sh 3.1.6-mac.1` builds the release files in `build/release/3.1.6-mac.1`: the
+universal app in a disk image, the complete sources (with the `mxml` submodule) and their
+SHA-256 checksums.
 
 `ELOGMenu.xcodeproj` is generated from `project.yml` (`xcodegen generate`).
 
@@ -95,15 +102,22 @@ langue choisie dans Réglages Système.
 
 ### Compilation
 
-Prérequis : Xcode, et OpenSSL pour le HTTPS (`brew install openssl@3`). OpenSSL est lié
-statiquement : l'app obtenue ne dépend pas de Homebrew.
+L'app fonctionne sur macOS 15 ou plus récent, sur les Mac Apple Silicon et Intel. Prérequis :
+Xcode. OpenSSL (pour le HTTPS) est lié statiquement : `build-openssl.sh` compile un OpenSSL
+universel pour macOS 15+ dans `build/openssl` (sinon l'`openssl@3` de Homebrew est utilisé, qui
+ne fonctionne que sur l'architecture et la version de macOS de la machine de compilation).
 
 ```sh
 cd macos
+./build-openssl.sh             # une fois
 open ELOGMenu.xcodeproj        # puis ⌘R
 # ou en ligne de commande :
 xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release build
 ```
+
+`./make-release.sh 3.1.6-mac.1` produit les fichiers de release dans `build/release/3.1.6-mac.1` :
+l'app universelle dans une image disque, les sources complètes (avec le sous-module `mxml`) et
+leurs empreintes SHA-256.
 
 `ELOGMenu.xcodeproj` est généré à partir de `project.yml` (`xcodegen generate`).
 

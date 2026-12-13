@@ -4,7 +4,7 @@ name: ELOGMenu
 options:
   bundleIdPrefix: ch.psi
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "15.0"
   createIntermediateGroups: true
   # Source strings are English; translations (fr, de, ja, es) live in
   # ELOGMenu/Localizable.xcstrings, from which XcodeGen derives the known regions.

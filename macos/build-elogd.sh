@@ -5,7 +5,9 @@
 # logbook and example configuration), into the ELOG.app bundle.
 #
 # OpenSSL is linked statically so that the app does not depend on Homebrew or
-# MacPorts at runtime. Set ELOG_OPENSSL_DIR to use a specific OpenSSL install.
+# MacPorts at runtime. The universal OpenSSL built by build-openssl.sh is used if
+# present (needed for Intel Macs and older macOS versions), otherwise Homebrew's.
+# Set ELOG_OPENSSL_DIR to use a specific OpenSSL install.
 #
 
 set -euo pipefail
@@ -21,12 +23,17 @@ mkdir -p "${WORK_DIR}" "${RESOURCES_DEST}" "${CONTENTS_DIR}/MacOS"
 # --- Locate a static OpenSSL ---------------------------------------------------
 
 OPENSSL_DIR=""
-for candidate in "${ELOG_OPENSSL_DIR:-}" /opt/homebrew/opt/openssl@3 /usr/local/opt/openssl@3 /opt/local; do
+for candidate in "${ELOG_OPENSSL_DIR:-}" "${SRCROOT}/build/openssl" /opt/homebrew/opt/openssl@3 \
+                 /usr/local/opt/openssl@3 /opt/local; do
     if [[ -n "${candidate}" && -f "${candidate}/lib/libssl.a" && -f "${candidate}/lib/libcrypto.a" ]]; then
         OPENSSL_DIR="${candidate}"
         break
     fi
 done
+if [[ -n "${OPENSSL_DIR}" && "${OPENSSL_DIR}" != "${SRCROOT}/build/openssl" ]]; then
+    echo "warning: using ${OPENSSL_DIR}: elogd only runs on this architecture and macOS version or newer" \
+         "(run build-openssl.sh for a universal build)"
+fi
 
 SSL_FLAGS=()
 SSL_LIBS=()
