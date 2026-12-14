@@ -23,7 +23,7 @@ original ELOG): clone a release tag or the `feature/macos-with-history` branch, 
 `mxml` submodule needed by elogd:
 
 ```sh
-git clone --recursive --branch v3.1.6-mac.1 https://github.com/loll31/elog.git
+git clone --recursive --branch v3.1.6-38db190b_1 https://github.com/loll31/elog.git
 cd elog/macos
 ```
 
@@ -46,10 +46,19 @@ xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release \
 open build/xcode/Build/Products/Release/ELOG.app
 ```
 
-This builds the app for the architecture of the Mac. `./make-release.sh 3.1.6-mac.1` builds
-the release files in `build/release/3.1.6-mac.1`: the universal app in a disk image and in an
-installer package (installs into `/Applications`), the complete sources (with the `mxml`
-submodule) and their SHA-256 checksums. It refuses to run with uncommitted changes.
+This builds the app for the architecture of the Mac.
+
+**Versions** have the form `<ELOG version>-<original ELOG commit>_<build number>`, for example
+`3.1.6-38db190b_1`: ELOG 3.1.6, based on commit `38db190b` of the original ELOG, first release
+on this commit (the build number starts again at 1 with a new original commit).
+`tools/elog-version.sh` computes it from git; a commit without release tag has build number 0.
+
+`./make-release.sh 1` tags the current commit `v3.1.6-38db190b_1` and builds the release files
+in `build/release/3.1.6-38db190b_1`: the universal app in a disk image and in an installer
+package (installs into `/Applications`), the complete sources (with the `mxml` submodule) and
+their SHA-256 checksums. It refuses to run with uncommitted changes. When the tag is pushed,
+GitHub Actions builds the RPM packages and attaches them to the release (`rpm/`,
+`.github/workflows/rpm.yml`).
 
 `ELOGMenu.xcodeproj` is included; it is generated from `project.yml` with
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`xcodegen generate`), which is only needed
@@ -131,7 +140,7 @@ d'origine) : cloner un tag de release ou la branche `feature/macos-with-history`
 sous-module `mxml` dont elogd a besoin :
 
 ```sh
-git clone --recursive --branch v3.1.6-mac.1 https://github.com/loll31/elog.git
+git clone --recursive --branch v3.1.6-38db190b_1 https://github.com/loll31/elog.git
 cd elog/macos
 ```
 
@@ -154,11 +163,19 @@ xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release \
 open build/xcode/Build/Products/Release/ELOG.app
 ```
 
-L'app est alors compilée pour l'architecture du Mac. `./make-release.sh 3.1.6-mac.1` produit
-les fichiers de release dans `build/release/3.1.6-mac.1` : l'app universelle dans une image
+L'app est alors compilée pour l'architecture du Mac.
+
+Les **versions** ont la forme `<version ELOG>-<commit de l'ELOG d'origine>_<numéro de build>`, par
+exemple `3.1.6-38db190b_1` : ELOG 3.1.6, basé sur le commit `38db190b` de l'ELOG d'origine,
+première release sur ce commit (le numéro de build repart à 1 avec un nouveau commit d'origine).
+`tools/elog-version.sh` la calcule à partir de git ; un commit sans tag de release a le numéro 0.
+
+`./make-release.sh 1` pose le tag `v3.1.6-38db190b_1` sur le commit courant et produit les
+fichiers de release dans `build/release/3.1.6-38db190b_1` : l'app universelle dans une image
 disque et dans un paquet d'installation (installe dans `/Applications`), les sources complètes
 (avec le sous-module `mxml`) et leurs empreintes SHA-256. Il refuse de tourner s'il y a des
-modifications non commitées.
+modifications non commitées. Quand le tag est poussé, GitHub Actions compile les paquets RPM et
+les ajoute à la release (`rpm/`, `.github/workflows/rpm.yml`).
 
 `ELOGMenu.xcodeproj` est fourni ; il est généré à partir de `project.yml` avec
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`xcodegen generate`), qui n'est nécessaire

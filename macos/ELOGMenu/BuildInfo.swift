@@ -18,6 +18,9 @@ struct BuildInfo {
 
     var elogVersion: String? { values["ELOGVersion"] }
 
+    /// Version of this build, for example 3.1.6-38db190b_1 (see tools/elog-version.sh).
+    var version: String? { values["Version"] }
+
     // MARK: Original ELOG
 
     var upstreamURL: URL? { values["UpstreamURL"].flatMap(URL.init(string:)) }

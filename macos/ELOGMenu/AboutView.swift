@@ -17,7 +17,7 @@ struct AboutView: View {
                     .foregroundStyle(.tint)
                 Text(verbatim: "ELOG")
                     .font(.title.bold())
-                Text("Version \(info.elogVersion ?? appVersion)")
+                Text("Version \(info.version ?? info.elogVersion ?? appVersion)")
                     .foregroundStyle(.secondary)
             }
 

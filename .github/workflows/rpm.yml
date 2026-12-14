@@ -9,8 +9,8 @@ on:
     # also checks the changes that affect the packages (workflow_dispatch is only
     # available for workflows of the default branch, which mirrors the original ELOG)
     branches: ['**']
-    paths: ['src/**', 'mxml', 'Makefile', 'rpm/**', 'resources/**', 'themes/**', 'scripts/**',
-            '.github/workflows/rpm.yml']
+    paths: ['src/**', 'mxml', '.gitmodules', 'Makefile', 'rpm/**', 'tools/**', 'resources/**',
+            'themes/**', 'scripts/**', '.github/workflows/rpm.yml']
   workflow_dispatch:
 
 permissions:
