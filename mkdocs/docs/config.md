@@ -1984,7 +1984,7 @@ ELOG logbook used in email notifications. This can be useful if no
   set to **1**. Set to **0** for
   [ELCode](http://elog.psi.ch/elog/elcode_en.html) encoding, to **2**
   for HTML encoding. The default is **2**, which activates the built in
-  FCKeditor automatically for new installations. If this editor is not
+  CKEditor 5 automatically for new installations. If this editor is not
   wanted or people are concerned about cross site scripting, the default
   encoding should be set to **0** or **1**.
 ### `Allowed encoding = <n>`

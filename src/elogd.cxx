@@ -40,6 +40,16 @@
 
 const char *_git_revision = GIT_REVISION;
 
+/* version tag appended to script URLs to bypass browser caches after an upgrade */
+const char *script_version() {
+   static char v[80] = "";
+   if (!v[0]) {
+      const char *p = strrchr(_git_revision, ' ');
+      snprintf(v, sizeof(v), "%s-%s", VERSION, p ? p + 1 : "");
+   }
+   return v;
+}
+
 BOOL running_as_daemon;         /* Running as a daemon/service? */
 int elog_tcp_port;              /* Server's TCP port            */
 
@@ -10632,14 +10642,14 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("function checkText()\n");
    rsprintf("{\n");
    if (autosave) {
-      // CKEDITOR cannot call mod(), so manually check if text has changed
+      // CKEditor cannot call mod(), so manually check if text has changed
       rsprintf("  if (checkTextTimer == null) {\n");
       rsprintf("    checkTextTimer = setTimeout(checkText, 1000);\n");
       rsprintf("    return;\n");
       rsprintf("  }\n");
       rsprintf("  clearTimeout(checkTextTimer);\n");
-      rsprintf("  if (typeof(CKEDITOR) != 'undefined')\n");
-      rsprintf("    t = CKEDITOR.instances.Text.getData();\n");
+      rsprintf("  if (window.elogEditor)\n");
+      rsprintf("    t = elogEditor.getData();\n");
       rsprintf("   else\n");
       rsprintf("    t = document.form1.Text.value;\n");
       rsprintf("  if (oldText == null)\n");
@@ -10658,8 +10668,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("  if (initialText != null) {\n");
    rsprintf("    if (confirm('%s'+'\\n'+'%s')) {\n", loc("Do you want to restore your original text?"),
             loc("This will overwrite your current modifications."));
-   rsprintf("      if (typeof(CKEDITOR) != 'undefined')\n");
-   rsprintf("        CKEDITOR.instances.Text.setData(initialText);\n");
+   rsprintf("      if (window.elogEditor)\n");
+   rsprintf("        elogEditor.setData(initialText);\n");
    rsprintf("      else\n");
    rsprintf("        document.form1.Text.value = initialText;\n");
    rsprintf("    }\n");
@@ -10708,8 +10718,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       rsprintf("   if (width < 300)\n");
       rsprintf("      width = 300;\n");
       rsprintf("   width = width - 8;\n");
-      rsprintf("   if (typeof(CKEDITOR) != 'undefined')\n");
-      rsprintf("      CKEDITOR.instances.Text.resize(width, height);\n");
+      rsprintf("   if (window.elogEditor)\n");
+      rsprintf("      elogEditorResize(width, height);\n");
       rsprintf("   else {\n");
       rsprintf("      document.form1.Text.style.height = height+6+\"px\";\n");
       rsprintf("      document.form1.Text.style.width = width-6+\"px\";\n");
@@ -10745,6 +10755,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          rsprintf("var CKEditorLang = 'en';\n");
    } else
       rsprintf("var CKEditorLang = 'en';\n");
+
+   /* localized labels for elog specific CKEditor buttons */
+   rsprintf("var CKEditorStrings = {submit: \"%s\", timestamp: \"%s\", upload: \"%s\", equation: \"%s\", smiley: \"%s\", cancel: \"%s\"};\n",
+            loc("Submit"), loc("Insert current time/date"), loc("Upload"), loc("Insert equation"),
+            loc("Insert smiley"), loc("Cancel"));
 
    /* strings for elcode.js */
    if (enc_selected == 0) {
@@ -10783,7 +10798,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    fixed_text = getcfg(lbs->name, "Fix text", str, sizeof(str)) && atoi(str) == 1 && bedit && message_id;
 
    if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text) {
-      rsprintf("<script type=\"text/javascript\" src=\"../ckeditor/ckeditor.js\"></script>\n");
+      rsprintf("<script type=\"text/javascript\" charset=\"utf-8\" src=\"../ckeditor/ckeditor5.umd.js?v=%s\"></script>\n", script_version());
+      rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../ckeditor/ckeditor5.css?v=%s\">\n", script_version());
    }
 
    rsprintf("<script type=\"text/javascript\" src=\"../jquery-1.11.1.min.js\"></script>\n");
@@ -10791,11 +10807,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../progress/progressjs.min.css\">\n");
 
    /* drag-and-drip script */
-   rsprintf("<script type=\"text/javascript\" src=\"../dnd.js\"></script>\n");
+   rsprintf("<script type=\"text/javascript\" src=\"../dnd.js?v=%s\"></script>\n", script_version());
 
    /* CKEDITOR */
    if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text)
-      rsprintf("<script type=\"text/javascript\" src=\"../load-ckeditor.js\"></script>\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../load-ckeditor.js?v=%s\"></script>\n", script_version());
 
    /* external script if requested */
    if (isparam("js")) {
@@ -30604,12 +30620,22 @@ void server_loop(void) {
    strlcpy(str, resource_dir, sizeof(str));
    strlcat(str, "scripts", sizeof(str));
    strlcat(str, DIR_SEPARATOR_STR, sizeof(str));
-   strlcat(str, "ckeditor/ckeditor.js", sizeof(str));
+   strlcat(str, "ckeditor/ckeditor5.umd.js", sizeof(str));
    ckedit_exist = exist_file(str);
    if (ckedit_exist)
-      eprintf("CKeditor detected\n");
-   else
-      eprintf("CKeditor NOT detected\n");
+      eprintf("CKEditor 5 detected\n");
+   else {
+      eprintf("CKEditor 5 NOT detected in \"%s\"\n", str);
+      /* old CKEditor 4 installation from a previous version of elogd */
+      strlcpy(str, resource_dir, sizeof(str));
+      strlcat(str, "scripts", sizeof(str));
+      strlcat(str, DIR_SEPARATOR_STR, sizeof(str));
+      strlcat(str, "ckeditor/ckeditor.js", sizeof(str));
+      if (exist_file(str))
+         eprintf("Found outdated CKEditor 4 in \"%s\". Please copy the \"scripts\" directory of "
+                 "this elogd version to \"%s\" or specify the resource directory with \"-s\"\n",
+                 str, resource_dir);
+   }
 
    /* check for ImageMagick */
    strlcpy(_convert_cmd, "convert", sizeof(_convert_cmd));
