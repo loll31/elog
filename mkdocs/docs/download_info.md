@@ -91,6 +91,3 @@ The windows binaries are distributed with an automatic
 Execute the installer to install ELOG and to register the elogd server
 as a windows service. Previous windows versions can be found
 [here](http://elog.psi.ch/elog/download/windows/).
-
-Note that the windows binaries are very much outdated and will be
-updated once the develop gets access again to a Windows PC.
