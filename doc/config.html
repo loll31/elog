@@ -397,6 +397,19 @@ elogd -t &lt;your password&gt;
       contacted on each HTTP request to elog, which can slow down the server
       considerably for slow DNS servers.
    </li>
+   <li>
+      <b><code>Trusted proxies = &lt;list&gt;</code></b><br>
+      Comma separated list of IP addresses of reverse proxies (like Apache or nginx)
+      in front of elogd, such as <code>Trusted proxies = 127.0.0.1</code>.
+      The HTTP headers <code>X-Forwarded-For</code>, <code>X-Forwarded-Host</code> and
+      <code>X-Forwarded-User</code> are then only accepted from these addresses and
+      ignored for all other clients. If this option is not present, these headers are
+      accepted from any client, as in previous versions. Since anybody who can connect
+      directly to elogd can send these headers, it is <b>strongly recommended</b> to set
+      this option whenever elogd runs behind a proxy, especially together with
+      <code>Authentication = Webserver</code>, where <code>X-Forwarded-User</code>
+      logs in a user without password.
+   </li>
 </ul>
 <hr>
 <a name="groups" id="groups"></a>
@@ -2293,6 +2306,11 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
 <p>
    Elogd is then accepting the username set in the Request-Header "X-Forwarded-User" as already logged in.<br/>
    To make this work, you need to configure the webserver correctly, as describe in the adminguide.
+</p>
+<p>
+   Since any client connecting directly to elogd could send this header, set
+   <b><code>Trusted proxies</code></b> in the [global] section to the IP address of the
+   webserver, so that the header is only accepted from there.
 </p>
 
 

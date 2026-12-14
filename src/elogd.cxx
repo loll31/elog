@@ -29182,6 +29182,26 @@ SSL *ka_ssl_con[N_MAX_CONNECTION];
 struct in_addr remote_addr[N_MAX_CONNECTION];
 char remote_host[N_MAX_CONNECTION][256];
 
+/* Check if X-Forwarded-* headers from a peer can be trusted. If the [global] option
+   "Trusted proxies" is not set, all peers are trusted (compatible with previous versions).
+   Otherwise the peer address must be one of the listed IP addresses. */
+BOOL is_trusted_proxy(struct in_addr addr) {
+   char str[1000], peer[32];
+   char list[MAX_N_LIST][NAME_LENGTH];
+   int i, n;
+
+   if (!getcfg("global", "Trusted proxies", str, sizeof(str)) || str[0] == 0)
+      return TRUE;
+
+   strlcpy(peer, (char *) inet_ntoa(addr), sizeof(peer));
+   n = strbreak(str, list, MAX_N_LIST, ",", FALSE);
+   for (i = 0; i < n; i++)
+      if (strcmp(list[i], peer) == 0)
+         return TRUE;
+
+   return FALSE;
+}
+
 int process_http_request(const char *crequest, int i_conn, int received) {
    /* 'received' is the number of valid bytes in crequest */
    int i, n, authorized, header_length, content_length, strsize;
@@ -29331,8 +29351,11 @@ int process_http_request(const char *crequest, int i_conn, int received) {
          *strchr(http_host, '\r') = 0;
    }
 
+   /* X-Forwarded-* headers are only evaluated if the request comes from a trusted proxy */
+   BOOL trusted_proxy = is_trusted_proxy(rem_addr);
+
    /* extract X-Forwarded-Host, overwrite "Host:" if found */
-   if ((p = stristr(request, "X-Forwarded-Host:")) != NULL) {
+   if (trusted_proxy && (p = stristr(request, "X-Forwarded-Host:")) != NULL) {
       p += 17;
       while (*p && *p == ' ')
          p++;
@@ -29343,7 +29366,7 @@ int process_http_request(const char *crequest, int i_conn, int received) {
 
    /* extract X-Forwarded-User into http_user if Authentication==Webserver */
    http_user[0] = 0;
-   if ((p = stristr(request, "X-Forwarded-User:")) != NULL) {
+   if (trusted_proxy && (p = stristr(request, "X-Forwarded-User:")) != NULL) {
       p += 17;
       while (*p && *p == ' ')
          p++;
@@ -29353,7 +29376,7 @@ int process_http_request(const char *crequest, int i_conn, int received) {
    }
 
    /* extract "X-Forwarded-For:" */
-   if ((p = stristr(request, "X-Forwarded-For:")) != NULL) {
+   if (trusted_proxy && (p = stristr(request, "X-Forwarded-For:")) != NULL) {
       p += 16;
       while (*p && *p == ' ')
          p++;

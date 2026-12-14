@@ -253,6 +253,12 @@ In elogd.cfg you should use the keyword "Webserver" for Authentication:
 Authentication = Webserver
 </pre></ul>
 This triggers elogd to use the environment variable "X-Forwarded-User" as the logged in user.<br>
+Since any client which can connect directly to elogd could send this header, also add
+the IP address of the webserver to the [global] section, so that the header is only
+accepted from there (strongly recommended):
+<ul><pre>
+Trusted proxies = 127.0.0.1
+</pre></ul>
 A simple example of a apache configuration (including the proxy) is :
 <ul><pre>
 # this required to pass on the generated env-variable X-Forwarded-User to the proxy 
