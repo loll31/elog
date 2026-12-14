@@ -297,7 +297,17 @@ any client, as in previous versions. Since anybody who can connect
 directly to elogd can send these headers, it is **strongly recommended**
 to set this option whenever elogd runs behind a proxy, especially
 together with `Authentication = Webserver`, where `X-Forwarded-User` logs
-in a user without password.
+  in a user without password.
+
+### `Frame ancestors = <list>`
+By default, elogd tells browsers that its pages may only be embedded
+(in a frame or iframe) by pages of the same server. This protects
+against *clickjacking*, where a foreign web site shows ELOG pages in a
+hidden frame and tricks users into clicking buttons there. If ELOG
+pages should be embedded into pages of other web sites, for example
+an experiment dashboard, list these sites here, separated by commas,
+like `Frame ancestors = https://dashboard.example.org, *.example.org`.
+Only list sites which you trust.
 
 ## Groups of logbooks
 

@@ -7515,11 +7515,47 @@ const char *git_revision() {
 
 /*------------------------------------------------------------------*/
 
+/* Write HTTP headers which prevent clickjacking: by default, pages may only be embedded
+   (in frames or iframes) by pages of this server itself. The [global] option
+   "Frame ancestors = <list>" allows additional sites, e.g. "https://dashboard.example.org". */
+void rsprintf_frame_options() {
+   static BOOL warned = FALSE;
+   char str[1000], ancestors[1000];
+   char list[MAX_N_LIST][NAME_LENGTH];
+   int i, j, n;
+
+   ancestors[0] = 0;
+   if (getcfg("global", "Frame ancestors", str, sizeof(str))) {
+      n = strbreak(str, list, MAX_N_LIST, ",", FALSE);
+      for (i = 0; i < n; i++) {
+         /* only accept plain host sources, so nothing can be injected into the header */
+         for (j = 0; list[i][j]; j++)
+            if (!isalnum((unsigned char) list[i][j]) && !strchr(":/.-*_", list[i][j]))
+               break;
+         if (list[i][0] == 0 || list[i][j]) {
+            if (!warned)
+               eprintf("Ignoring invalid entry \"%s\" in \"Frame ancestors\"\n", list[i]);
+            warned = TRUE;
+            continue;
+         }
+         strlcat(ancestors, " ", sizeof(ancestors));
+         strlcat(ancestors, list[i], sizeof(ancestors));
+      }
+   }
+
+   /* X-Frame-Options cannot express a list of sites, browsers use frame-ancestors instead */
+   if (ancestors[0] == 0)
+      rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf("Content-Security-Policy: frame-ancestors 'self'%s\r\n", ancestors);
+}
+
+/*------------------------------------------------------------------*/
+
 void redirect(LOGBOOK *lbs, const char *rel_path) {
    /* redirect */
    rsprintf("HTTP/1.1 302 Found\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    if (keep_alive) {
       rsprintf("Connection: Keep-Alive\r\n");
       rsprintf("Keep-Alive: timeout=60, max=10\r\n");
@@ -7768,7 +7804,7 @@ void show_http_header(LOGBOOK *lbs, BOOL expires, const char *cookie, int code) 
       rsprintf("HTTP/1.1 200 Document follows\r\n");
 
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
 
    if (getcfg("global", "charset", str, sizeof(str)))
       rsprintf("Content-Type: text/html;charset=%s\r\n", str);
@@ -7795,7 +7831,7 @@ void show_plain_header(int size, const char *file_name) {
    /* header */
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    rsprintf("Accept-Ranges: bytes\r\n");
 
    if (keep_alive) {
@@ -8565,7 +8601,7 @@ void show_error(const char *error) {
    /* header */
    rsprintf("HTTP/1.1 404 Not Found\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    if (getcfg("global", "charset", str, sizeof(str)))
       rsprintf("Content-Type: text/html;charset=%s\r\n", str);
    else
@@ -8632,7 +8668,7 @@ void set_sid_cookie(LOGBOOK *lbs, const char *sid, const char *full_name) {
 
    rsprintf("HTTP/1.1 302 Found\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    if (keep_alive) {
       rsprintf("Connection: Keep-Alive\r\n");
       rsprintf("Keep-Alive: timeout=60, max=10\r\n");
@@ -8697,7 +8733,7 @@ void send_file_direct(char *file_name, bool allow_html) {
 
       rsprintf("HTTP/1.1 200 Document follows\r\n");
       rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-      rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+      rsprintf_frame_options();
       rsprintf("Accept-Ranges: bytes\r\n");
 
       /* set expiration time to one day if no thumbnail */
@@ -15985,7 +16021,7 @@ int show_md5_page(LOGBOOK *lbs) {
    /* header */
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    rsprintf("Accept-Ranges: bytes\r\n");
    rsprintf("Connection: close\r\n");
    rsprintf("Content-Type: text/plain;charset=%s\r\n", DEFAULT_HTTP_CHARSET);
@@ -20087,7 +20123,7 @@ void show_rss_feed(LOGBOOK *lbs) {
 
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
 
    if (!getcfg("global", "charset", charset, sizeof(charset)))
       strcpy(charset, DEFAULT_HTTP_CHARSET);
@@ -27624,7 +27660,7 @@ void show_uploader_json(LOGBOOK *lbs) {
 
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    rsprintf("Accept-Ranges: bytes\r\n");
    rsprintf("Pragma: no-cache\r\n");
    rsprintf("Cache-control: private, max-age=0, no-cache, no-store\r\n");
@@ -30929,7 +30965,7 @@ void server_loop(void) {
                      /* just return header */
                      rsprintf("HTTP/1.1 200 OK\r\n");
                      rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-                     rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+                     rsprintf_frame_options();
                      rsprintf("Connection: close\r\n");
                      rsprintf("Content-Type: text/html\r\n\r\n");
                      keep_alive = FALSE;

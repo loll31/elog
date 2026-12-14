@@ -430,6 +430,17 @@ elogd -t &lt;your password&gt;
       <code>Authentication = Webserver</code>, where <code>X-Forwarded-User</code>
       logs in a user without password.
    </li>
+   <li>
+      <b><code>Frame ancestors = &lt;list&gt;</code></b><br>
+      By default, elogd tells browsers that its pages may only be embedded
+      (in a frame or iframe) by pages of the same server. This protects
+      against <i>clickjacking</i>, where a foreign web site shows ELOG pages in a
+      hidden frame and tricks users into clicking buttons there. If ELOG
+      pages should be embedded into pages of other web sites, for example
+      an experiment dashboard, list these sites here, separated by commas,
+      like <code>Frame ancestors = https://dashboard.example.org, *.example.org</code>.
+      Only list sites which you trust.
+   </li>
 </ul>
 <hr>
 <a name="groups" id="groups"></a>
