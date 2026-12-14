@@ -3849,7 +3849,7 @@ void generate_subdir_name(char *file_name, char *subdir, int size) {
    int year;
 
    // extract path from file_name
-   strlcpy(path, file_name, size);
+   strlcpy(path, file_name, sizeof(path));
    if (strrchr(path, DIR_SEPARATOR))
       *(strrchr(path, DIR_SEPARATOR) + 1) = 0;
 
@@ -5862,7 +5862,7 @@ int is_full_html(char *file_name) {
 
    str = xstrdup((char *) buf);
 
-   for (i = 0; i < (int) strlen((char *) buf); i++)
+   for (i = 0; buf[i]; i++)
       str[i] = toupper(buf[i]);
    str[i] = 0;
 
@@ -9014,7 +9014,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               sprintf(str, "Date format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                      strcpy(format, DEFAULT_DATE_FORMAT);
@@ -9027,7 +9027,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               sprintf(str, "Time format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                      strcpy(format, DEFAULT_TIME_FORMAT);
@@ -10059,7 +10059,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    for (index = 0; index < lbs->n_attr; index++) {
 
       /* check for preset string */
-      sprintf(str, "Preset %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset %s", attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0) {
 
          if ((!bedit && !breply && !bduplicate) ||      /* don't subst on edit or reply */
@@ -18071,6 +18071,9 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
       compose_base_url(lbs, ref, sizeof(ref), FALSE);
    sprintf(ref + strlen(ref), "../%s/%d", lbs->name_enc, message_id);
 
+   /* default for unknown display modes, which can come from the URL */
+   strcpy(rowstyle, "list1");
+
    if (strieq(mode, "Summary")) {
       if (draft && draft[0])
          strcpy(rowstyle, "listdraft");
@@ -18384,7 +18387,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      } else
                         rsprintf(", ");
 
-                     sprintf(str, "Date format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                            strcpy(format, DEFAULT_DATE_FORMAT);
@@ -18405,7 +18408,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      } else
                         rsprintf(", ");
 
-                     sprintf(str, "Time format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                            strcpy(format, DEFAULT_TIME_FORMAT);
@@ -18450,7 +18453,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         rsprintf("\n<td class=\"%s\"><input type=checkbox disabled></td>\n", tdstyle);
                   } else if (attr_flags[i] & AF_DATE) {
 
-                     sprintf(str, "Date format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                            strcpy(format, DEFAULT_DATE_FORMAT);
@@ -18470,7 +18473,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         rsprintf("\n<td class=\"%s\" %s>%s</td>\n", tdstyle, nowrap, str);
                   } else if (attr_flags[i] & AF_DATETIME) {
 
-                     sprintf(str, "Time format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                            strcpy(format, DEFAULT_TIME_FORMAT);
@@ -18507,7 +18510,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      if (disp_attr_link == NULL || disp_attr_link[index])
                         rsprintf("<a href=\"%s\">", ref);
 
-                     sprintf(str, "List Change %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "List Change %s", attr_list[i]);
                      if (getcfg(lbs->name, str, display, sizeof(display))) {
                         j = build_subst_list(lbs, (char (*)[NAME_LENGTH]) slist,
                                              (char (*)[NAME_LENGTH]) svalue, attrib, TRUE);
@@ -20964,7 +20967,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
             /* replace icon name with their comments if present */
             if (attr_flags[i] & AF_ICON) {
-               sprintf(str, "Icon comment %s", attrib[i]);
+               snprintf(str, sizeof(str), "Icon comment %s", attrib[i]);
                if (getcfg(lbs->name, str, comment, sizeof(comment)))
                   strlcpy(attrib[i], comment, NAME_LENGTH);
             }
@@ -21575,7 +21578,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          }
          if (attr_flags[i] & (AF_MULTI | AF_MUSERLIST | AF_MUSEREMAIL)) {
             for (j = 0; j < MAX_N_LIST; j++) {
-               sprintf(str, "%s_%d", attr_list[i], j);
+               snprintf(str, sizeof(str), "%s_%d", attr_list[i], j);
                if (isparam(str))
                   disp_filter = TRUE;
                if (isparam(attr_list[i]))
@@ -22046,7 +22049,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                if (attr_flags[i] & AF_DATE) {
 
-                  sprintf(str, "Date format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                         strcpy(format, DEFAULT_DATE_FORMAT);
@@ -22061,7 +22064,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                } else if (attr_flags[i] & AF_DATETIME) {
 
-                  sprintf(str, "Time format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                         strcpy(format, DEFAULT_TIME_FORMAT);

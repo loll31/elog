@@ -1203,6 +1203,10 @@ int main(int argc, char *argv[])
 
       att_size[i] = lseek(fh, 0, SEEK_END);
       lseek(fh, 0, SEEK_SET);
+      if (att_size[i] < 0) {
+         printf("Cannot determine size of attachment file \"%s\".\n", attachment[i]);
+         return 1;
+      }
 
       buffer[i] = (char *)malloc(att_size[i] + 1);
 
