@@ -304,6 +304,11 @@ While the pre-2.5.3 methods of installing elogd.exe as a daemon (namely
 FireDaemon and srvany.exe) are still possible, they are not recommended
 any more.
 
+The Windows executables and the installer can also be built from the
+source code with the MinGW-w64 compiler, for example cross-compiled on
+macOS or Linux. See
+[Building the Windows version](download_info.md#building-the-windows-version).
+
 Under Windows, the ports below 1024 can be used without restriction. So
 if no web server is running on the same PC the **ELOG** daemon can be
 started under the standard Web port 80. This is achieved by changing the
