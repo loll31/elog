@@ -289,22 +289,26 @@ ProxyPass /elog/ http://your.host.domain:8080/
 
 ## Installing ImageMagick  
 
-When images are attached to ELOG entries, thumbnails can be created for
-quick preview. This works also for PDF and PostScript files. ELOG
-forwards any image operation to the ImageMagic and GhostScript packages,
-which must be installed for this to work. While these packages are
-installed on most Linux systems, windows users have to download and
-install these pagages manually. ImageMagick can be obtained from
+When images are attached to ELOG entries, thumbnails are created for
+quick preview, which can be resized and rotated. For JPEG, PNG, GIF and
+BMP images this is built into ELOG and needs no additional software.
+Thumbnails of PDF and PostScript files (and of TIFF and SVG images)
+are created with the ImageMagick and GhostScript packages, which must
+be installed for this to work. While these packages are installed on
+most Linux systems, windows users have to download and install these
+packages manually. ELOG uses the **`magick`** command of ImageMagick 7
+if it is available, otherwise the **`convert`** and **`identify`**
+commands of ImageMagick 6. ImageMagick can be obtained from
 [www.imagemagick.org](http://www.imagemagick.org/) and GhostScript can
 be obtained from <http://pages.cs.wisc.edu/~ghost/>. After the
 installation, it has to be made sure that both packages are in the path.
 This can be checked to open a command prompt and typing
-**`identify -version`**. This command should return someting like:
+**`magick -version`**. This command should return someting like:
 
 ``` text
-C:\>identify -version
-Version: ImageMagick 6.3.8 01/25/08 Q16 http://www.imagemagick.org
-Copyright: Copyright (C) 1999-2008 ImageMagick Studio LLC
+C:\>magick -version
+Version: ImageMagick 7.1.2-15 Q16-HDRI x64 https://imagemagick.org
+Copyright: (C) 1999 ImageMagick Studio LLC
 ```
 
 When ELOG is started interactively, it checks for the ImageMagick
@@ -313,13 +317,13 @@ installation and shows a note if it is found:
 ``` text
 C:\Program Files\ELOG>elogd
 elogd 2.7.2 built Feb 21 2008, 20:00:42 revision 2051
-ImageMagick detected
+ImageMagick detected, using "magick"
 Indexing logbooks ... done
 Server listening on port 8080 ...
 ```
 
-If ImageMagick is not installed, the thumbnail functions are simply
-disabled, but ELOG can otherwise run normally.
+If ImageMagick is not installed, thumbnails are only created for JPEG,
+PNG, GIF and BMP images, but ELOG can otherwise run normally.
 
 ## Installing and running in Windows  
 

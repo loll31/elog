@@ -37,6 +37,7 @@
 
 #include "elogd.h"
 #include "git-revision.h"
+#include "elog-image.h"
 
 const char *_git_revision = GIT_REVISION;
 
@@ -10786,9 +10787,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("//-->\n");
    rsprintf("</script>\n");
 
-   /* optionally load ImageMagic JavaScript code */
-   if (image_magick_exist)
-      rsprintf("<script type=\"text/javascript\" src=\"../im.js\"></script>\n\n");
+   /* JavaScript code for image buttons (built-in for JPEG/PNG/GIF/BMP, else ImageMagick) */
+   rsprintf("<script type=\"text/javascript\" src=\"../im.js?v=%s\"></script>\n\n", script_version());
 
    /* optionally load ELCode JavaScript code */
    if (enc_selected == 0)
@@ -12293,9 +12293,15 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                      ricon("delatt", loc("Delete attachment"), str);
                      rsprintf("&nbsp;&nbsp;\n");
 
-                     /* ImageMagick available, so get image size */
+                     /* show original image size */
                      strencode2(str, att[index], sizeof(str));
                      rsprintf("<b>%s</b>&nbsp;\n", str + 14);
+                     int img_w, img_h;
+                     if (eimg_size(file_name, &img_w, &img_h))
+                        snprintf(str, sizeof(str), "%dx%d", img_w, img_h);
+                     else if (!image_magick_exist)
+                        str[0] = 0;
+                     else {
                      if (chkext(file_name, ".pdf") || chkext(file_name, ".ps"))
                         sprintf(cmd, "%s -format '%%wx%%h' '%s[0]'", _identify_cmd, file_name);
                      else
@@ -12306,6 +12312,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                            cmd[i] = '\"';
 #endif
                      my_shell(cmd, str, sizeof(str));
+                     }
                      if (atoi(str) > 0)
                         rsprintf("<span class=\"bytes\">%s: %s</span>\n", loc("Original size"), str);
 
@@ -24684,31 +24691,52 @@ BOOL shell_quote(char *dst, int size, const char *src) {
 int create_thumbnail(LOGBOOK *lbs, char *file_name) {
    char str[1024], cmd[3000], fcmd[3500], ts[256], thumb_size[1024], thumb_options[256], q_file[1100],
            q_thumb[1100], q_size[600];
-   int i;
-
-   if (!image_magick_exist)
-      return 0;
+   int i, builtin;
 
    if (getcfg(lbs->name, "Thumbnail size", ts, sizeof(ts))) {
       if (strcmp(ts, "0") == 0)
          return 0;
       shell_quote(q_size, sizeof(q_size), ts);
       snprintf(thumb_size, sizeof(thumb_size), " -thumbnail %s", q_size);
-   } else
+   } else {
+      ts[0] = 0;
       thumb_size[0] = 0;
+   }
 
    strencode3(file_name);
-   getcfg(lbs->name, "Thumbnail options", thumb_options, sizeof(thumb_options));
+   if (!getcfg(lbs->name, "Thumbnail options", thumb_options, sizeof(thumb_options)))
+      thumb_options[0] = 0;
+
+   /* JPEG, PNG, GIF and BMP are handled internally, unless ImageMagick options are given */
+   builtin = eimg_supported(file_name) && !(thumb_options[0] && image_magick_exist);
+   if (!builtin && !image_magick_exist)
+      return 0;
 
    if (!chkext(file_name, ".ps") && !chkext(file_name, ".pdf") && !chkext(file_name, ".eps")
        && !chkext(file_name, ".gif") && !chkext(file_name, ".jpg") && !chkext(file_name, ".jpeg")
        && !chkext(file_name, ".png") && !chkext(file_name, ".ico") && !chkext(file_name, ".tif")
-       && !chkext(file_name, ".svg"))
+       && !chkext(file_name, ".svg") && !chkext(file_name, ".bmp"))
       return 0;
 
    i = get_thumb_name(file_name, str, sizeof(str), 0);
    if (i)
       return i;
+
+   if (builtin) {
+      char error[1000];
+      strlcpy(str, file_name, sizeof(str));
+      strlcat(str, ".png", sizeof(str));
+      if (get_verbose() >= VERBOSE_INFO)
+         eprintf("Creating thumbnail \"%s\"\n", str);
+      if (!eimg_thumbnail(file_name, str, ts, 0, 0, error, sizeof(error))) {
+         snprintf(fcmd, sizeof(fcmd), "THUMBNAIL error: %s", error);
+         write_logfile(lbs, fcmd);
+         if (get_verbose() >= VERBOSE_INFO)
+            eprintf("%s\n", fcmd);
+         return 0;
+      }
+      return get_thumb_name(file_name, str, sizeof(str), 0);
+   }
 
    strlcpy(str, file_name, sizeof(str));
    if (chkext(file_name, ".pdf") || chkext(file_name, ".ps")) {
@@ -24825,6 +24853,49 @@ void call_image_magick(LOGBOOK *lbs) {
    strlcat(file_name, subdir, sizeof(file_name));
    strlcat(file_name, getparam("img"), sizeof(file_name));
    thumb_status = get_thumb_name(file_name, thumb_name, sizeof(thumb_name), 0);
+   if (!thumb_status) {
+      show_error("No thumbnail for image in IM request");
+      return;
+   }
+
+   /* JPEG, PNG, GIF and BMP are handled internally */
+   if (eimg_supported(file_name) &&
+       eimg_thumb_info(thumb_name, &cur_width, &cur_height, &cur_rot)) {
+      char error[1000];
+      int width = 0, rot = cur_rot, ok = 1;
+
+      if (strieq(getparam("req"), "rotleft")) {
+         rot = (cur_rot + 360 - 90) % 360;
+         width = cur_height;
+      } else if (strieq(getparam("req"), "rotright")) {
+         rot = (cur_rot + 90) % 360;
+         width = cur_height;
+      } else if (strieq(getparam("req"), "original")) {
+         rot = 0;
+         width = 0;
+      } else if (strieq(getparam("req"), "smaller"))
+         width = (int) (cur_width / 1.5);
+      else if (strieq(getparam("req"), "larger"))
+         width = (int) (cur_width * 1.5);
+      else
+         ok = 0;
+
+      error[0] = 0;
+      if (ok) {
+         if (width < 1 && !strieq(getparam("req"), "original"))
+            width = 1;
+         eimg_thumbnail(file_name, thumb_name, NULL, width, rot, error, sizeof(error));
+      }
+      show_http_header(NULL, TRUE, NULL, 200);
+      rsputs(error);
+      return;
+   }
+
+   if (!image_magick_exist) {
+      show_http_header(NULL, TRUE, NULL, 200);
+      rsputs("ImageMagick is needed for this image format");
+      return;
+   }
 
    if (!shell_quote(q_thumb, sizeof(q_thumb), thumb_name)) {
       show_error("Invalid image name in IM request");

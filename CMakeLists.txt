@@ -98,6 +98,7 @@ add_custom_target(git_revision_h
 
 add_executable(elogd 
   ${CMAKE_SOURCE_DIR}/src/elogd.cxx
+  ${CMAKE_SOURCE_DIR}/src/elog-image.cxx
   ${CMAKE_SOURCE_DIR}/src/auth.cxx
   ${CMAKE_SOURCE_DIR}/mxml/mxml.cxx
   ${CMAKE_SOURCE_DIR}/src/strlcpy.cxx

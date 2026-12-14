@@ -793,12 +793,13 @@ Here are the available options, by broad categories:
   specified with this number, the default value is **`500`**.
 
 ### `Thumbnail size = <size>`
-  This option determines the default thumbnail size. To make the
-  automatic generation of thumbnails working, the ImageMagick package
-  has to be installed. Refer to the [admin
+  This option determines the default thumbnail size. Thumbnails of
+  JPEG, PNG, GIF and BMP images are created by ELOG itself. For PDF,
+  PostScript, TIFF and SVG files the ImageMagick package has to be
+  installed. Refer to the [admin
   guide](adminguide.md#installing-imagemagick) for installation instructions.
-  The thumbnail size **`size`** gets passed to the **`-thumbnail`**
-  option of the conversion. A value of **`300`** converts all pictures
+  The thumbnail size **`size`** uses the syntax of the **`-thumbnail`**
+  option of ImageMagick. A value of **`300`** converts all pictures
   to thumbnails 300 pixels wide. A value of **`300>`** converts all
   pictures to thumbnails 300 pixels wide if they are larger than 300
   pixels initially, and leaves them untouched if they are smaller. A
@@ -813,9 +814,11 @@ Here are the available options, by broad categories:
 
 ### `Thumbnail options = <options>`
   With this option one can pass additional parameters to the ImageMagick
-  package. They are passes 1:1 to the **convert** program. Commonly used
-  is the **-density** option to increase the image quality when
-  converting from PDF or EPS files.
+  package. They are passes 1:1 to the **magick** or **convert** program.
+  Commonly used is the **-density** option to increase the image quality
+  when converting from PDF or EPS files. If this option is set and
+  ImageMagick is installed, ImageMagick is also used for JPEG, PNG, GIF
+  and BMP images instead of the built-in functions.
 
 ## Attributes
 

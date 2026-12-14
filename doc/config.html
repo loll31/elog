@@ -1046,12 +1046,13 @@ Guest menu commands = List, Find, Login, Help
    </li>
    <li>
       <b><code>Thumbnail size = &lt;size&gt;</code></b><br>
-      This option determines the default thumbnail size. To make the
-      automatic generation of thumbnails working, the ImageMagick package
-      has to be installed. Refer to the <a href="adminguilde.html#imagemagick">
+      This option determines the default thumbnail size. Thumbnails of
+      JPEG, PNG, GIF and BMP images are created by ELOG itself. For PDF,
+      PostScript, TIFF and SVG files the ImageMagick package has to be
+      installed. Refer to the <a href="adminguide.html#imagemagick">
       admin guide</a> for installation instructions. The thumbnail size
-      <b><code>size</code></b> gets passed to the <b><code>-thumbnail</code></b>
-      option of the conversion. A value of <b><code>300</code></b> converts
+      <b><code>size</code></b> uses the syntax of the <b><code>-thumbnail</code></b>
+      option of ImageMagick. A value of <b><code>300</code></b> converts
       all pictures to thumbnails 300 pixels wide. A value of
       <b><code>300&gt;</code></b> converts all pictures to thumbnails 300
       pixels wide if they are larger than 300 pixels initially, and leaves
@@ -1071,9 +1072,11 @@ Guest menu commands = List, Find, Login, Help
    <li>
       <b><code>Thumbnail options = &lt;options&gt;</code></b><br>
       With this option one can pass additional parameters to the ImageMagick
-      package. They are passes 1:1 to the <b>convert</b> program. Commonly
-      used is the <b>-density</b> option to increase the image quality when
-      converting from PDF or EPS files.<p>
+      package. They are passes 1:1 to the <b>magick</b> or <b>convert</b> program.
+      Commonly used is the <b>-density</b> option to increase the image quality when
+      converting from PDF or EPS files. If this option is set and ImageMagick is
+      installed, ImageMagick is also used for JPEG, PNG, GIF and BMP images instead
+      of the built-in functions.<p>
    </li>
 </ul>
 <a name="attrib" id="attrib"></a>
