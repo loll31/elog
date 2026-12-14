@@ -50,7 +50,8 @@ BINGROUP = bin
 # Option to use our own implementation of strlcat, strlcpy
 NEED_STRLCPY = 1
 
-INSTALL = `which install`
+# "which" is often missing (minimal containers, build systems): install is in the PATH
+INSTALL = install
 RM = /bin/rm -f
 
 OSTYPE = $(shell uname)
