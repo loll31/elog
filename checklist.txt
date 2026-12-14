@@ -29,7 +29,7 @@ On ritt@elog.psi.ch:
 - cd ~ritt/elog
 - cmake -S . -B build -DUSE_LDAP=ON -DUSE_PAM=ON -DUSE_KRB5=ON -DELOG_RELEASE=1
 - cmake --build build --target dist
-- Upload build/*.rpm, build/*.deb and build/elog-x.x.x-Source.tar.gz
+- Upload build/*.rpm and build/elog-x.x.x-Source.tar.gz (build the .deb the same way on a Debian system)
 
 Check files at https://elog.psi.ch/elog/download/RPMS/
 
@@ -54,7 +54,7 @@ On ritt@elog.psi.ch:
 - cd ~ritt/elog
 - cmake -S . -B build -DUSE_LDAP=ON -DUSE_PAM=ON -DUSE_KRB5=ON -DELOG_RELEASE=1
 - cmake --build build --target dist
-- Upload build/*.rpm, build/*.deb and build/elog-x.x.x-Source.tar.gz
+- Upload build/*.rpm and build/elog-x.x.x-Source.tar.gz (build the .deb the same way on a Debian system)
 
 Check files at https://elog.psi.ch/elog/download/RPMS/
 

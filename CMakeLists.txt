@@ -179,10 +179,8 @@ install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
         MESSAGE_NEVER
         PATTERN ".DS_Store" EXCLUDE
         PATTERN "*~" EXCLUDE)
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/logbooks/demo
-        DESTINATION elog/logbooks
-        MESSAGE_NEVER
-        PATTERN ".DS_Store" EXCLUDE)
+install(FILES ${CMAKE_SOURCE_DIR}/logbooks/demo/2001/011108a.log
+        DESTINATION elog/logbooks/demo/2001)
 install(FILES ${CMAKE_SOURCE_DIR}/elogd.cfg.example DESTINATION elog)
 
 # scripts run after installation and before removal
@@ -217,8 +215,8 @@ endif()
 
 #----------------------------------
 # packages: "make dist" or "cmake --build build --target dist" creates
-# - on Linux: a Debian package, an RPM package (if rpmbuild is installed)
-#   and a source archive elog-<version>-Source.tar.gz
+# - on Linux: a Debian package (if dpkg is installed), an RPM package (if
+#   rpmbuild is installed) and a source archive elog-<version>-Source.tar.gz
 # - for Windows (MinGW-w64): the installer elog<version>.exe with NSIS
 
 set(CPACK_PACKAGE_NAME "elog")
@@ -242,6 +240,7 @@ set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
 set(CPACK_RPM_PACKAGE_LICENSE "GPLv2")
 set(CPACK_RPM_PACKAGE_GROUP "Applications/Internet")
 set(CPACK_RPM_PACKAGE_URL ${CPACK_PACKAGE_HOMEPAGE_URL})
+set(CPACK_RPM_PACKAGE_DESCRIPTION ${CPACK_PACKAGE_DESCRIPTION})
 set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE ${CMAKE_BINARY_DIR}/packaging/postinst)
 set(CPACK_RPM_PRE_UNINSTALL_SCRIPT_FILE ${CMAKE_BINARY_DIR}/packaging/prerm)
 set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
@@ -268,14 +267,24 @@ set(CPACK_SOURCE_IGNORE_FILES
     "\\.DS_Store$" "~$" "/src/git-revision\\.h$" "/compile_commands\\.json$")
 
 if (CMAKE_SYSTEM_NAME MATCHES Linux)
-  set(CPACK_GENERATOR "DEB")
+  set(CPACK_GENERATOR "")
+  set(DIST_COMMANDS "")
+  find_program(DPKG dpkg)
+  if (DPKG)
+    list(APPEND CPACK_GENERATOR "DEB")
+  endif()
   find_program(RPMBUILD rpmbuild)
   if (RPMBUILD)
     list(APPEND CPACK_GENERATOR "RPM")
   endif()
+  if (CPACK_GENERATOR)
+    list(APPEND DIST_COMMANDS COMMAND ${CMAKE_CPACK_COMMAND} --config CPackConfig.cmake)
+  else()
+    message(STATUS "Neither dpkg nor rpmbuild found, \"dist\" creates only the source archive")
+  endif()
   include(CPack)
   add_custom_target(dist
-    COMMAND ${CMAKE_CPACK_COMMAND} --config CPackConfig.cmake
+    ${DIST_COMMANDS}
     COMMAND ${CMAKE_CPACK_COMMAND} --config CPackSourceConfig.cmake
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Creating packages in ${CMAKE_BINARY_DIR}")

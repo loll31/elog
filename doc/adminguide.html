@@ -107,8 +107,9 @@ to <b><code>/usr/local/sbin</code></b>, the other programs to <b><code>/usr/loca
 and the other files to <b><code>/usr/local/elog</code></b>, without overwriting an existing
 configuration. Another directory can be chosen with <code><b>-DCMAKE_INSTALL_PREFIX=&lt;dir&gt;</b></code>.
 <p>
-<code><b>"cmake --build build --target dist"</b></code> creates a Debian package, an RPM package
-(if <code><b>rpmbuild</b></code> is installed) and a source archive in the directory <code><b>build</b></code>.
+<code><b>"cmake --build build --target dist"</b></code> creates a package for the system it runs on
+(a Debian package if <code><b>dpkg</b></code> is installed, an RPM package if <code><b>rpmbuild</b></code>
+is installed) and a source archive in the directory <code><b>build</b></code>.
 The package release number can be set with <code><b>-DELOG_RELEASE=&lt;n&gt;</b></code>.
 <p>
 

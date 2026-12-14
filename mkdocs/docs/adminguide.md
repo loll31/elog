@@ -79,9 +79,10 @@ the other files to **`/usr/local/elog`**, without overwriting an
 existing configuration. Another directory can be chosen with
 **`-DCMAKE_INSTALL_PREFIX=<dir>`**.
 
-**`cmake --build build --target dist`** creates a Debian package, an RPM
-package (if **`rpmbuild`** is installed) and a source archive in the
-directory **`build`**. The package release number can be set with
+**`cmake --build build --target dist`** creates a package for the system
+it runs on (a Debian package if **`dpkg`** is installed, an RPM package
+if **`rpmbuild`** is installed) and a source archive in the directory
+**`build`**. The package release number can be set with
 **`-DELOG_RELEASE=<n>`**.
 
 The **`elogd`** executable can be started manually for testing with : `
