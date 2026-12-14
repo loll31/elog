@@ -28833,6 +28833,39 @@ void hexdump(void *p, int len)
 
 /*------------------------------------------------------------------*/
 
+/* Check if the current user may import entries via CSV/XML. Imports are executed directly
+   from decode_post(), so apply the checks interprete() does for a new entry: valid login
+   if a password file is used, "Deny/Allow Import" and "Deny/Allow New", and "New" being
+   an allowed command. Shows a login or error page and returns FALSE if not allowed. */
+BOOL check_import_access(LOGBOOK *lbs) {
+   char str[1000], str2[256];
+   const char *cmd[] = {"Import", "New", NULL};
+
+   if (getcfg(lbs->name, "Password file", str, sizeof(str))) {
+      if (!check_login(lbs, getparam("sid")))
+         return FALSE;
+   }
+
+   for (int i = 0; cmd[i]; i++) {
+      if (!is_user_allowed(lbs, (char *) loc(cmd[i]))) {
+         strencode2(str2, isparam("unm") ? getparam("unm") : "", sizeof(str2));
+         snprintf(str, sizeof(str), loc("Error: Command \"<b>%s</b>\" is not allowed for user \"<b>%s</b>\""),
+                  loc(cmd[i]), str2);
+         show_error(str);
+         return FALSE;
+      }
+   }
+
+   strlcpy(str2, loc("Submit"), sizeof(str2));
+   if (!is_command_allowed(lbs, str2, 0)) {
+      snprintf(str, sizeof(str), loc("Error: Command \"<b>%s</b>\" not allowed"), loc("Import"));
+      show_error(str);
+      return FALSE;
+   }
+
+   return TRUE;
+}
+
 void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary, int length) {
    int n_att;
    char *pinit, *p;
@@ -28915,6 +28948,8 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
 
                /* import CSV/XML file */
                if (file_name[0] && !(isparam("cmd") && strieq(getparam("cmd"), loc("Cancel")))) {
+                  if (!check_import_access(lbs))
+                     return;
                   if (strncmp(item, "csvfile", 7) == 0) {
                      setparam("csvfile", file_name);
                      csv_import(lbs, string, file_name);
