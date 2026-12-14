@@ -6081,9 +6081,78 @@ void rsputs(const char *str) {
 
 const char *key_list[] = {"http://", "https://", "ftp://", "mailto:", "elog:", "file://", ""};
 
+/* HTML-escape src into dst for use in element content or in a quoted attribute value.
+   Other characters (including the search highlighting markers \001..\004) are copied. */
+static void strencode_html(char *dst, int size, const char *src) {
+   int j = 0;
+   const char *e;
+
+   for (; *src && j < size - 1; src++) {
+      switch (*src) {
+         case '&':  e = "&amp;";  break;
+         case '<':  e = "&lt;";   break;
+         case '>':  e = "&gt;";   break;
+         case '"':  e = "&quot;"; break;
+         case '\'': e = "&#39;";  break;
+         default:   e = NULL;
+      }
+      if (e) {
+         if (j + (int) strlen(e) >= size - 1)
+            break;
+         strcpy(dst + j, e);
+         j += strlen(e);
+      } else
+         dst[j++] = *src;
+   }
+   dst[j] = 0;
+}
+
+/* return TRUE for URLs which execute code in the browser (javascript:, vbscript:, data:) */
+static BOOL is_script_url(const char *url) {
+   char scheme[16];
+   int n = 0;
+   const char *p;
+
+   for (p = url; *p && *p != ':' && n < (int) sizeof(scheme) - 1; p++) {
+      if ((unsigned char) *p <= ' ')
+         continue;              /* browsers ignore white space and control characters here */
+      scheme[n++] = tolower(*p);
+   }
+   if (*p != ':')
+      return FALSE;
+   scheme[n] = 0;
+   return strcmp(scheme, "javascript") == 0 || strcmp(scheme, "vbscript") == 0 || strcmp(scheme, "data") == 0;
+}
+
+/* check attributes of [table ...]: no event handlers (on...=), no characters which could
+   end the tag, and balanced quotes */
+static BOOL is_safe_table_attr(const char *attr) {
+   int i, n_dq = 0, n_sq = 0;
+
+   for (i = 0; attr[i]; i++) {
+      if (attr[i] == '<' || attr[i] == '>' || attr[i] == '`')
+         return FALSE;
+      if (attr[i] == '"')
+         n_dq++;
+      if (attr[i] == '\'')
+         n_sq++;
+      if ((attr[i] == 'o' || attr[i] == 'O') && (attr[i + 1] == 'n' || attr[i + 1] == 'N') &&
+          (i == 0 || !isalnum((unsigned char) attr[i - 1]))) {
+         const char *p = attr + i + 2;
+         while (isalnum((unsigned char) *p) || *p == '-' || *p == '_')
+            p++;
+         while (*p && (unsigned char) *p <= ' ')
+            p++;
+         if (p > attr + i + 2 && *p == '=')
+            return FALSE;
+      }
+   }
+   return (n_dq % 2) == 0 && (n_sq % 2) == 0;
+}
+
 void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
    int i, j, k, l, n;
-   char *p, *pd, link[1000], link_text[1000];
+   char *p, *pd, link[1000], link_text[1000], orig[1000], elink[6000], etext[6000];
 
    while (strlen_retbuf + (int) (2 * strlen(str) + 1000) >= return_buffer_size) {
       return_buffer = (char *)xrealloc(return_buffer, return_buffer_size + 100000);
@@ -6118,6 +6187,8 @@ void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
                k--;
                i--;
             }
+
+            strlcpy(orig, link, sizeof(orig));
 
             /* check if link contains coloring */
             p = strchr(link, '\001');
@@ -6170,10 +6241,26 @@ void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
             } else
                strlcpy(link_text, link, sizeof(link_text));
 
+            if (strcmp(key_list[l], "elog:") == 0 || strcmp(key_list[l], "mailto:") == 0) {
+               /* these are printed directly, so escape link and link text, but keep highlighting */
+               strencode_html(elink, sizeof(elink), link);
+               strencode_html(etext, sizeof(etext), orig);
+               for (n = 0; etext[n]; n++) {
+                  if (etext[n] == '\001')
+                     etext[n] = '<';
+                  else if (etext[n] == '\002')
+                     etext[n] = '>';
+                  else if (etext[n] == '\003')
+                     etext[n] = '"';
+                  else if (etext[n] == '\004')
+                     etext[n] = ' ';
+               }
+            }
+
             if (strcmp(key_list[l], "elog:") == 0) {
-               convert_elog_link(lbs, link, link_text, return_buffer + j, absolute_link, _current_message_id);
+               convert_elog_link(lbs, elink, etext, return_buffer + j, absolute_link, _current_message_id);
             } else if (strcmp(key_list[l], "mailto:") == 0) {
-               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", link, link_text);
+               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", elink, etext);
             } else {
                sprintf(return_buffer + j, "<a href=\"%s", key_list[l]);
                j += strlen(return_buffer + j);
@@ -6394,7 +6481,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
    int i, j, k, l, m, elcode_disabled, elcode_disabled1, ordered_list, substituted, inside_table,
            smileys_enabled;
    char *p, *pd, link[1000], link_text[1000], tmp[1000], attrib[1000], hattrib[1024], value[1000],
-           subst[1000], base_url[256], param[256], *lstr, domain[256];
+           subst[1000], base_url[256], param[256], *lstr, domain[256], esc1[6200], esc2[6200];
 
    while (strlen_retbuf + (int) (2 * strlen(str) + 1000) >= return_buffer_size) {
       return_buffer = (char *)xrealloc(return_buffer, return_buffer_size + 100000);
@@ -6478,6 +6565,10 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                }
             }
 
+            /* escaped link and link text for elog: and mailto: */
+            strencode_html(esc1, sizeof(esc1), link);
+            strencode_html(esc2, sizeof(esc2), link_text);
+
             if (strcmp(key_list[l], "elog:") == 0) {
                strlcpy(tmp, link, sizeof(tmp));
                if (strchr(tmp, '/'))
@@ -6493,23 +6584,23 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      compose_base_url(NULL, base_url, sizeof(base_url), TRUE);
                   else
                      strcpy(base_url, "../");
-                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, link, link_text);
+                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, esc1, esc2);
                } else if (link[0] == '/') {
                   if (email_notify)
                      compose_base_url(NULL, base_url, sizeof(base_url), TRUE);
                   else
                      base_url[0] = 0;
                   sprintf(return_buffer + j, "<a href=\"%s%s/%d%s\">elog:%s</a>", base_url, lbs->name_enc,
-                          _current_message_id, link, link_text);
+                          _current_message_id, esc1, esc2);
                } else {
                   if (email_notify)
                      compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                   else
                      base_url[0] = 0;
-                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, link, link_text);
+                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, esc1, esc2);
                }
             } else if (strcmp(key_list[l], "mailto:") == 0) {
-               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", link, link_text);
+               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", esc1, esc2);
             } else {
                sprintf(return_buffer + j, "<a href=\"%s", key_list[l]);
                j += strlen(return_buffer + j);
@@ -6593,11 +6684,12 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      if (attrib[0] && attrib[strlen(attrib) - 1] == '\"')
                         attrib[strlen(attrib) - 1] = 0;
 
-                     snprintf(value, sizeof(value), loc("%s wrote"), attrib);
+                     strencode_html(esc1, sizeof(esc1), attrib);
+                     snprintf(esc2, sizeof(esc2), loc("%s wrote"), esc1);
                      if (email_notify)
-                        sprintf(return_buffer + j, email_quote_table, value);
+                        sprintf(return_buffer + j, email_quote_table, esc2);
                      else
-                        sprintf(return_buffer + j, pattern_list[l].subst, value);
+                        sprintf(return_buffer + j, pattern_list[l].subst, esc2);
                      j += strlen(return_buffer + j);
                   } else {
                      if (email_notify)
@@ -6645,7 +6737,10 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      i += strlen(value) - 1;
                      strlcpy(subst, pattern_list[l].subst, sizeof(subst));
                      *strchr(subst, '#') = 's';
-                     sprintf(return_buffer + j, subst, hattrib, value);
+                     /* block script URLs, escape URL and link text */
+                     strencode_html(esc1, sizeof(esc1), is_script_url(hattrib) ? "#" : hattrib);
+                     strencode_html(esc2, sizeof(esc2), value);
+                     sprintf(return_buffer + j, subst, esc1, esc2);
 
                      j += strlen(return_buffer + j);
 
@@ -6693,16 +6788,20 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      strlcpy(subst, pattern_list[l].subst, sizeof(subst));
                      if (email_notify && stristr(subst, "?thumb=1"))
                         strlcpy(subst, "<a href=\"%#\"><img border=0 src=\"%#\"></a>", sizeof(subst));
+                     /* block script URLs, escape URL and text */
+                     strencode_html(esc1, sizeof(esc1), is_script_url(hattrib) ? "#" : hattrib);
+                     strencode_html(esc2, sizeof(esc2), attrib);
+
                      /* substitute "%#" by hattrib and "%s" by attrib without using hattrib
                         as part of a printf format (it may contain '%' characters) */
                      pd = return_buffer + j;
                      for (p = subst; *p; p++) {
                         if (p[0] == '%' && p[1] == '#') {
-                           strcpy(pd, hattrib);
+                           strcpy(pd, esc1);
                            pd += strlen(pd);
                            p++;
                         } else if (p[0] == '%' && p[1] == 's') {
-                           strcpy(pd, attrib);
+                           strcpy(pd, esc2);
                            pd += strlen(pd);
                            p++;
                         } else
@@ -6718,7 +6817,8 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                   i += strlen(pattern_list[l].pattern);
                   strextract(str + i, ']', attrib, sizeof(attrib));
                   i += strlen(attrib);
-                  sprintf(return_buffer + j, pattern_list[l].subst, attrib);
+                  strencode_html(esc1, sizeof(esc1), attrib);
+                  sprintf(return_buffer + j, pattern_list[l].subst, esc1);
                   j += strlen(return_buffer + j);
 
                } else if (pattern_list[l].pattern[strlen(pattern_list[l].pattern) - 1] == ' ') {
@@ -6727,7 +6827,8 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                   i += strlen(pattern_list[l].pattern);
                   strextract(str + i, ']', attrib, sizeof(attrib));
                   i += strlen(attrib);
-                  sprintf(return_buffer + j, pattern_list[l].subst, attrib);
+                  /* drop attributes with event handlers or which could break the tag */
+                  sprintf(return_buffer + j, pattern_list[l].subst, is_safe_table_attr(attrib) ? attrib : "");
                   j += strlen(return_buffer + j);
 
                } else if (strncmp(pattern_list[l].pattern, "[/list]", 7) == 0) {
