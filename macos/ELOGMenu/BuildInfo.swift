@@ -30,7 +30,9 @@ struct BuildInfo {
     // MARK: This version
 
     var forkURL: URL? { values["ForkURL"].flatMap(URL.init(string:)) }
-    var forkBranch: String? { values["ForkBranch"] }
+    /// Branch, or tag when the app was built from a release tag.
+    var forkRef: String? { values["ForkRef"] }
+    var forkRefIsTag: Bool { values["ForkRefType"] == "tag" }
     var forkCommit: String? { values["ForkCommit"] }
     var forkDate: String? { values["ForkDate"] }
 
@@ -44,18 +46,21 @@ struct BuildInfo {
         return repository.appending(path: "commit/\(commit)")
     }
 
-    static func branchURL(_ repository: URL?, _ branch: String?) -> URL? {
-        guard let repository, let branch else { return nil }
-        let isGitHub = repository.host()?.hasSuffix("github.com") == true
-        return repository.appending(path: isGitHub ? "tree/\(branch)" : "src/branch/\(branch)")
+    static func refURL(_ repository: URL?, _ ref: String?, isTag: Bool) -> URL? {
+        guard let repository, let ref else { return nil }
+        if repository.host()?.hasSuffix("github.com") == true {
+            return repository.appending(path: "tree/\(ref)")
+        }
+        return repository.appending(path: isTag ? "src/tag/\(ref)" : "src/branch/\(ref)")
     }
 
-    /// README of the macOS app in the branch this version was built from.
+    /// README of the macOS app in the branch or tag this version was built from.
     var readmeURL: URL? {
-        guard let forkURL, let forkBranch else { return nil }
-        let isGitHub = forkURL.host()?.hasSuffix("github.com") == true
-        return forkURL.appending(path: isGitHub ? "blob/\(forkBranch)/macos/README.md"
-                                                : "src/branch/\(forkBranch)/macos/README.md")
+        guard let forkURL, let forkRef else { return nil }
+        if forkURL.host()?.hasSuffix("github.com") == true {
+            return forkURL.appending(path: "blob/\(forkRef)/macos/README.md")
+        }
+        return forkURL.appending(path: "src/\(forkRefIsTag ? "tag" : "branch")/\(forkRef)/macos/README.md")
     }
 
     static func short(_ commit: String?) -> String {

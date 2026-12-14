@@ -38,7 +38,8 @@ struct AboutView: View {
             GroupBox {
                 VStack(alignment: .leading, spacing: 6) {
                     linkRow("Repository", info.forkURL?.absoluteString, info.forkURL)
-                    linkRow("Branch", info.forkBranch, BuildInfo.branchURL(info.forkURL, info.forkBranch))
+                    linkRow(info.forkRefIsTag ? "Tag" : "Branch", info.forkRef,
+                            BuildInfo.refURL(info.forkURL, info.forkRef, isTag: info.forkRefIsTag))
                     linkRow("Commit", commitText(info.forkCommit, info.forkDate),
                             BuildInfo.commitURL(info.forkURL, info.forkCommit))
                     if info.isModified {

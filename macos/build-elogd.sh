@@ -108,11 +108,18 @@ cp -f "${ELOG_SRC}/elogd.cfg.example" "${RESOURCES_DEST}/elogd.cfg.example"
 
 # --- Version information for the About window ----------------------------------
 #
-# BuildInfo.plist records the original ELOG version this build is based on (last
-# commit of the upstream repository contained in HEAD) and the version it was built
-# from. The upstream remote is "origin" (ELOG_UPSTREAM_REMOTE overrides it), the
-# repository of this version is the remote of the current branch.
+# BuildInfo.plist records the original ELOG version this build is based on and the
+# version it was built from. Remotes are recognized by their address, not by their
+# name: in a clone of a fork, "origin" is the fork and the original ELOG repository
+# is often not a remote at all.
+#
+# - Original ELOG: ELOG_UPSTREAM_URL (default https://gitea.psi.ch/ritt/elog). The base
+#   commit is the merge base with its default branch if it is a remote, otherwise with
+#   the "master" branch of this repository, which mirrors the original ELOG.
+# - This version: the remote of the current branch, otherwise "origin", otherwise any
+#   remote that is not the original ELOG; the current branch, or the tag of a release.
 
+UPSTREAM_URL="${ELOG_UPSTREAM_URL:-https://gitea.psi.ch/ritt/elog}"
 BUILD_INFO="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/BuildInfo.plist"
 rm -f "${BUILD_INFO}"
 /usr/bin/plutil -create xml1 "${BUILD_INFO}"
@@ -125,29 +132,52 @@ info() {   # info <key> <value>; empty values are left out (no failure under set
 
 # git@host:user/repo.git or https://host/user/repo.git -> https://host/user/repo
 web_url() {
-    sed -E -e 's#^git@([^:]+):#https://\1/#' -e 's#^ssh://git@#https://#' -e 's#\.git$##' <<< "$1"
+    sed -E -e 's#^git@([^:]+):#https://\1/#' -e 's#^ssh://git@#https://#' -e 's#\.git$##' -e 's#/$##' <<< "$1"
 }
 
 info ELOGVersion "$(sed -n 's/^#define VERSION "\(.*\)"/\1/p' "${ELOG_SRC}/src/elog-version.h")"
+info UpstreamURL "${UPSTREAM_URL}"
 
 if git -C "${ELOG_SRC}" rev-parse --git-dir > /dev/null 2>&1; then
     GIT=(git -C "${ELOG_SRC}")
-    upstream_remote="${ELOG_UPSTREAM_REMOTE:-origin}"
-    upstream_branch="$("${GIT[@]}" rev-parse --abbrev-ref "${upstream_remote}/HEAD" 2>/dev/null || echo "${upstream_remote}/master")"
-    base="$("${GIT[@]}" merge-base HEAD "${upstream_branch}" 2>/dev/null || true)"
+
+    upstream_remote=""
+    fork_remote=""
+    tracking="$("${GIT[@]}" rev-parse --abbrev-ref '@{u}' 2>/dev/null || true)"
+    for remote in "${tracking%%/*}" origin $("${GIT[@]}" remote); do
+        url="$("${GIT[@]}" remote get-url "${remote}" 2>/dev/null || true)"
+        [[ -z "${url}" ]] && continue
+        if [[ "$(web_url "${url}")" == "$(web_url "${UPSTREAM_URL}")" ]]; then
+            upstream_remote="${remote}"
+        elif [[ -z "${fork_remote}" ]]; then
+            fork_remote="${remote}"
+        fi
+    done
+
+    if [[ -n "${upstream_remote}" ]]; then
+        upstream_ref="$("${GIT[@]}" rev-parse --abbrev-ref "${upstream_remote}/HEAD" 2>/dev/null ||
+                        echo "${upstream_remote}/master")"
+    else
+        upstream_ref="${fork_remote:-origin}/master"
+    fi
+    base="$("${GIT[@]}" merge-base HEAD "${upstream_ref}" 2>/dev/null || true)"
     if [[ -n "${base}" ]]; then
-        info UpstreamURL "$(web_url "$("${GIT[@]}" remote get-url "${upstream_remote}")")"
-        info UpstreamBranch "${upstream_branch#*/}"
         info UpstreamCommit "${base}"
         info UpstreamDate "$("${GIT[@]}" log -1 --format=%cs "${base}")"
         info ChangeCount "$("${GIT[@]}" rev-list --count --no-merges "${base}..HEAD")"
     fi
 
-    tracking="$("${GIT[@]}" rev-parse --abbrev-ref '@{u}' 2>/dev/null || true)"
-    fork_remote="${tracking%%/*}"
-    [[ -n "${fork_remote}" && "${fork_remote}" != "${upstream_remote}" ]] &&
-        info ForkURL "$(web_url "$("${GIT[@]}" remote get-url "${fork_remote}")")"
-    info ForkBranch "$("${GIT[@]}" rev-parse --abbrev-ref HEAD)"
+    [[ -n "${fork_remote}" ]] && info ForkURL "$(web_url "$("${GIT[@]}" remote get-url "${fork_remote}")")"
+    branch="$("${GIT[@]}" rev-parse --abbrev-ref HEAD)"
+    if [[ "${branch}" != "HEAD" ]]; then
+        info ForkRef "${branch}"
+        info ForkRefType branch
+    else
+        # detached HEAD, for example a clone of a release tag
+        tag="$("${GIT[@]}" describe --tags --exact-match HEAD 2>/dev/null || true)"
+        info ForkRef "${tag}"
+        [[ -n "${tag}" ]] && info ForkRefType tag
+    fi
     info ForkCommit "$("${GIT[@]}" rev-parse HEAD)"
     info ForkDate "$("${GIT[@]}" log -1 --format=%cs HEAD)"
     [[ -n "$("${GIT[@]}" status --porcelain --untracked-files=no)" ]] && info ForkModified "1"

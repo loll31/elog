@@ -7,7 +7,7 @@
 `ELOG.app` bundles the `elogd` server and controls it from an icon in the menu bar:
 start / stop / restart the server, open ELOG in the browser, open the logbooks folder,
 edit the configuration, view the server log, open at login. The **About ELOG** window shows the
-original ELOG version the app is based on and the version (repository, branch, commit) it was
+original ELOG version the app is based on and the version (repository, branch or tag, commit) it was
 built from, with links and a summary of the changes.
 
 The interface is available in English, French, German, Japanese and Spanish, and follows
@@ -15,24 +15,45 @@ the language chosen in System Settings.
 
 ### Building
 
-The app runs on macOS 15 or later, on Apple Silicon and Intel Macs. Requirements: Xcode.
-OpenSSL (for HTTPS) is linked statically: `build-openssl.sh` builds a universal OpenSSL for
-macOS 15+ in `build/openssl` (otherwise Homebrew's `openssl@3` is used, which only runs on
-the architecture and macOS version of the build machine).
+The app runs on macOS 15 or later, on Apple Silicon and Intel Macs. Requirements: a recent
+Xcode (tested with Xcode 27) and git; no Apple developer account is needed.
+
+**1. Get the sources.** The macOS app is not in the `master` branch (which mirrors the
+original ELOG): clone a release tag or the `feature/macos-with-history` branch, with the
+`mxml` submodule needed by elogd:
 
 ```sh
-cd macos
-./build-openssl.sh             # once
-open ELOGMenu.xcodeproj        # then ⌘R
-# or from the command line:
-xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release build
+git clone --recursive --branch v3.1.6-mac.1 https://github.com/loll31/elog.git
+cd elog/macos
 ```
 
-`./make-release.sh 3.1.6-mac.1` builds the release files in `build/release/3.1.6-mac.1`: the
-universal app in a disk image and in an installer package (installs into `/Applications`), the
-complete sources (with the `mxml` submodule) and their SHA-256 checksums.
+(In an existing clone without the submodule: `git submodule update --init`.)
 
-`ELOGMenu.xcodeproj` is generated from `project.yml` (`xcodegen generate`).
+**2. Build OpenSSL**, once. OpenSSL (for HTTPS) is linked statically into elogd.
+`build-openssl.sh` downloads it, checks its SHA-256 and builds it for Apple Silicon and Intel,
+macOS 15+, in `build/openssl`. Without it, Homebrew's `openssl@3` is used, which only runs on
+the architecture and macOS version of the build machine.
+
+```sh
+./build-openssl.sh
+```
+
+**3. Build the app**, in Xcode (`open ELOGMenu.xcodeproj`, then ⌘R) or from the command line:
+
+```sh
+xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release \
+    -derivedDataPath build/xcode build
+open build/xcode/Build/Products/Release/ELOG.app
+```
+
+This builds the app for the architecture of the Mac. `./make-release.sh 3.1.6-mac.1` builds
+the release files in `build/release/3.1.6-mac.1`: the universal app in a disk image and in an
+installer package (installs into `/Applications`), the complete sources (with the `mxml`
+submodule) and their SHA-256 checksums. It refuses to run with uncommitted changes.
+
+`ELOGMenu.xcodeproj` is included; it is generated from `project.yml` with
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) (`xcodegen generate`), which is only needed
+after changing `project.yml` or adding source files.
 
 The `build-elogd.sh` build phase compiles `elogd` from `../src` and copies the themes,
 scripts, translations, SSL certificates, demo logbook and `elogd.cfg.example` into the app.
@@ -94,7 +115,7 @@ configuration guide). LDAP, Kerberos and PAM are part of macOS, so they add no d
 démarrer / arrêter / redémarrer le serveur, ouvrir ELOG dans le navigateur, ouvrir le dossier
 des logbooks, modifier la configuration, consulter le journal du serveur, lancement à
 l'ouverture de session. La fenêtre **À propos d'ELOG** indique la version d'ELOG d'origine sur
-laquelle l'app est basée et la version (dépôt, branche, commit) à partir de laquelle elle a été
+laquelle l'app est basée et la version (dépôt, branche ou tag, commit) à partir de laquelle elle a été
 compilée, avec les liens et un résumé des modifications.
 
 L'interface est disponible en anglais, français, allemand, japonais et espagnol, et suit la
@@ -103,23 +124,45 @@ langue choisie dans Réglages Système.
 ### Compilation
 
 L'app fonctionne sur macOS 15 ou plus récent, sur les Mac Apple Silicon et Intel. Prérequis :
-Xcode. OpenSSL (pour le HTTPS) est lié statiquement : `build-openssl.sh` compile un OpenSSL
-universel pour macOS 15+ dans `build/openssl` (sinon l'`openssl@3` de Homebrew est utilisé, qui
-ne fonctionne que sur l'architecture et la version de macOS de la machine de compilation).
+un Xcode récent (testé avec Xcode 27) et git ; aucun compte développeur Apple n'est nécessaire.
+
+**1. Récupérer les sources.** L'app macOS n'est pas dans la branche `master` (copie de l'ELOG
+d'origine) : cloner un tag de release ou la branche `feature/macos-with-history`, avec le
+sous-module `mxml` dont elogd a besoin :
 
 ```sh
-cd macos
-./build-openssl.sh             # une fois
-open ELOGMenu.xcodeproj        # puis ⌘R
-# ou en ligne de commande :
-xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release build
+git clone --recursive --branch v3.1.6-mac.1 https://github.com/loll31/elog.git
+cd elog/macos
 ```
 
-`./make-release.sh 3.1.6-mac.1` produit les fichiers de release dans `build/release/3.1.6-mac.1` :
-l'app universelle dans une image disque et dans un paquet d'installation (installe dans
-`/Applications`), les sources complètes (avec le sous-module `mxml`) et leurs empreintes SHA-256.
+(Dans un clone existant sans le sous-module : `git submodule update --init`.)
 
-`ELOGMenu.xcodeproj` est généré à partir de `project.yml` (`xcodegen generate`).
+**2. Compiler OpenSSL**, une seule fois. OpenSSL (pour le HTTPS) est lié statiquement à elogd.
+`build-openssl.sh` le télécharge, vérifie son empreinte SHA-256 et le compile pour Apple Silicon
+et Intel, macOS 15+, dans `build/openssl`. Sans lui, l'`openssl@3` de Homebrew est utilisé, qui
+ne fonctionne que sur l'architecture et la version de macOS de la machine de compilation.
+
+```sh
+./build-openssl.sh
+```
+
+**3. Compiler l'app**, dans Xcode (`open ELOGMenu.xcodeproj`, puis ⌘R) ou en ligne de commande :
+
+```sh
+xcodebuild -project ELOGMenu.xcodeproj -scheme ELOGMenu -configuration Release \
+    -derivedDataPath build/xcode build
+open build/xcode/Build/Products/Release/ELOG.app
+```
+
+L'app est alors compilée pour l'architecture du Mac. `./make-release.sh 3.1.6-mac.1` produit
+les fichiers de release dans `build/release/3.1.6-mac.1` : l'app universelle dans une image
+disque et dans un paquet d'installation (installe dans `/Applications`), les sources complètes
+(avec le sous-module `mxml`) et leurs empreintes SHA-256. Il refuse de tourner s'il y a des
+modifications non commitées.
+
+`ELOGMenu.xcodeproj` est fourni ; il est généré à partir de `project.yml` avec
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) (`xcodegen generate`), qui n'est nécessaire
+qu'après une modification de `project.yml` ou l'ajout de fichiers source.
 
 La phase de build `build-elogd.sh` compile `elogd` à partir de `../src` et copie dans l'app
 les thèmes, scripts, traductions, certificats SSL, le logbook de démo et `elogd.cfg.example`.
