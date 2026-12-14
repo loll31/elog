@@ -8,7 +8,7 @@ On Mac (MPC1865):
 - Do the same in doc/index.html
 - Modify ChangeLog
 - Add release date to ChangeLog
-- "make loc"
+- cmake --build build --target loc
 - Translate new strings in eloglang.german
 - "git commit -a -m "Release x.x.x-y"
 - Merge master into develop branch
@@ -16,9 +16,8 @@ On Mac (MPC1865):
 Windows installer (cross-compiled on the Mac, see doc/download.html):
 
 - cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DUSE_SSL=OFF
-- cmake --build build-win
-- LC_ALL=en_US.UTF-8 makensis -DVERSION=x.x.x-y elog.nsi
-- Upload elogx.x.x-y.exe to https://elog.psi.ch/elog/download/windows/
+- cmake --build build-win --target dist
+- Upload build-win/elogx.x.x.exe to https://elog.psi.ch/elog/download/windows/
 
 On ritt@llc.psi.ch:
 
@@ -28,7 +27,9 @@ On ritt@llc.psi.ch:
 On ritt@elog.psi.ch:
 
 - cd ~ritt/elog
-- ./buildrpm x.x.x 1
+- cmake -S . -B build -DUSE_LDAP=ON -DUSE_PAM=ON -DUSE_KRB5=ON -DELOG_RELEASE=1
+- cmake --build build --target dist
+- Upload build/*.rpm, build/*.deb and build/elog-x.x.x-Source.tar.gz
 
 Check files at https://elog.psi.ch/elog/download/RPMS/
 
@@ -51,7 +52,9 @@ On ritt@llc.psi.ch:
 On ritt@elog.psi.ch:
 
 - cd ~ritt/elog
-- ./buildrpm x.x.x 1
+- cmake -S . -B build -DUSE_LDAP=ON -DUSE_PAM=ON -DUSE_KRB5=ON -DELOG_RELEASE=1
+- cmake --build build --target dist
+- Upload build/*.rpm, build/*.deb and build/elog-x.x.x-Source.tar.gz
 
 Check files at https://elog.psi.ch/elog/download/RPMS/
 

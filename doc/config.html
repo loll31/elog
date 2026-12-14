@@ -2363,8 +2363,9 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
 
 <ul>
    <li>
-      Enable LDAP authentication in the <b><code>Makefile</code></b> by setting
-      <b><code>USE_LDAP = 1</code></b>
+      Compile <b><code>elogd</code></b> with LDAP support by adding
+      <b><code>-DUSE_LDAP=ON</code></b> to the cmake command (see the admin guide). The
+      RPM and Debian packages are built with LDAP support.
    </li>
    <li>
       Change elogd.cf to contain LDAP authentication:
@@ -2396,9 +2397,9 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
 
 <ul>
    <li>
-      Compile <b><code>elogd</code></b> with PAM support, by either setting <b><code>USE_PAM = 1</code></b> in the
-      <b><code>Makefile</code></b>, or by specifying it when invoking <b><code>make</code></b>. If you compile
-      via CMake, set USE_PAM via ccmake.
+      Compile <b><code>elogd</code></b> with PAM support by adding
+      <b><code>-DUSE_PAM=ON</code></b> to the cmake command (see the admin guide). The
+      RPM and Debian packages are built with PAM support.
    </li>
    <li>
       Enable PAM authentication in <b><code>elogd.cfg</code></b>:

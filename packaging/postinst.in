@@ -1,0 +1,44 @@
+#!/bin/sh
+# Run after installing ELOG: from the RPM and Debian packages, and from
+# "make install" (cmake --install). Never overwrites existing files.
+
+ELOGDIR="@ELOG_DIR@"
+
+# user and group "elog", elogd switches to them when started as root
+if command -v getent >/dev/null 2>&1; then
+   if ! getent group elog >/dev/null; then
+      groupadd -r elog 2>/dev/null || addgroup --system elog >/dev/null 2>&1
+   fi
+   if ! getent passwd elog >/dev/null; then
+      useradd -r -g elog -d / -s /bin/false -M elog 2>/dev/null ||
+         adduser --system --ingroup elog --home / --no-create-home --shell /bin/false elog >/dev/null 2>&1
+   fi
+fi
+
+# configuration file
+if [ ! -f "$ELOGDIR/elogd.cfg" ]; then
+   cp "$ELOGDIR/elogd.cfg.example" "$ELOGDIR/elogd.cfg"
+fi
+
+# certificate for "SSL = 1", created for this host instead of a shared example key
+mkdir -p "$ELOGDIR/ssl"
+if [ ! -f "$ELOGDIR/ssl/server.crt" ] && [ ! -f "$ELOGDIR/ssl/server.key" ]; then
+   if command -v openssl >/dev/null 2>&1; then
+      openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=$(hostname)" \
+         -keyout "$ELOGDIR/ssl/server.key" -out "$ELOGDIR/ssl/server.crt" >/dev/null 2>&1
+      chmod 600 "$ELOGDIR/ssl/server.key"
+   else
+      echo "Note: install openssl and create $ELOGDIR/ssl/server.crt and server.key to use \"SSL = 1\""
+   fi
+fi
+
+if id elog >/dev/null 2>&1; then
+   chown -R elog:elog "$ELOGDIR"
+fi
+
+# reload systemd and restart elogd if it is running (package upgrade)
+if [ -d /run/systemd/system ]; then
+   systemctl daemon-reload >/dev/null 2>&1
+   systemctl try-restart elogd.service >/dev/null 2>&1
+fi
+exit 0

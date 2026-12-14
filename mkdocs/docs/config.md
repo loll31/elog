@@ -1799,8 +1799,9 @@ link above:
 
 To use LDAP authentication, do the following:
 
-- Enable LDAP authentication in the **`Makefile`** by setting
-  **`USE_LDAP = 1`**
+- Compile **`elogd`** with LDAP support by adding **`-DUSE_LDAP=ON`**
+  to the cmake command (see the admin guide). The RPM and Debian
+  packages are built with LDAP support.
 - Change elogd.cf to contain LDAP authentication:
   - **`Authentication = LDAP`**
   - **`LDAP server = ldap://example.org:389`**
@@ -1821,9 +1822,9 @@ database from within ELOG.
 PAM (Pluggable authentication modules) support has been implemented by
 Jan Christoph Terasa. To use PAM in elogd, do the following:
 
-- Compile **`elogd`** with PAM support, by either setting
-  **`USE_PAM = 1`** in the **`Makefile`**, or by specifying it when
-  invoking **`make`**. If you compile via CMake, set USE_PAM via ccmake.
+- Compile **`elogd`** with PAM support by adding **`-DUSE_PAM=ON`** to
+  the cmake command (see the admin guide). The RPM and Debian packages
+  are built with PAM support.
 - Enable PAM authentication in **`elogd.cfg`**:
   - **`Authentication = PAM`**
   - **`Password file = elogd.passwd`**

@@ -2,11 +2,10 @@
 Description=The ELOG Server
 After=network.target remote-fs.target nss-lookup.target
 Documentation=man:elogd(8)
-Documentation=man:elog(8)
 
 [Service]
 Type=forking
-ExecStart=/home/ritt/elog/build/elogd -D -c /srv/elogs/elogd.cfg
+ExecStart=@ELOG_PREFIX@/sbin/elogd -D -c @ELOG_DIR@/elogd.cfg
 ExecReload=/bin/kill -HUP ${MAINPID}
 ExecStop=/bin/kill ${MAINPID}
 

@@ -9,11 +9,23 @@
 
 ### Installation from the RPM file
 
-Since version 2.0, ELOG contains a RPM file which eases the
-installation. Get the file
-**`elog-x.x.x-x.i386.rpm`** from the `[download](http://elog.psi.ch/elog/download/RPMS/)` section and execute as root **`"rpm -i elog-x.x.x-x.i386.rpm"`**. This will install the `**elogd**` daemon in **`/usr/local/sbin`** and the **`elog`** and **`elconv`** programs in **`/usr/local/bin`**. The sample configuration file **`elogd.cfg`** together with the sample logbook will be installed under **`/usr/local/elog`** and the documentation goes to **`/usr/share/doc`**. The elogd startup script will be installed at **`/etc/rc.d/init.d/elogd`**. To start the daemon, enter `
+ELOG is available as RPM package (Red Hat, Rocky, Alma, Fedora) and as
+Debian package (Debian, Ubuntu). Get the file
+**`elog-x.x.x-x.x86_64.rpm`** or **`elog_x.x.x-x_amd64.deb`** from the
+[download](http://elog.psi.ch/elog/download/) section and execute as
+root **`dnf install ./elog-x.x.x-x.x86_64.rpm`** or
+**`apt install ./elog_x.x.x-x_amd64.deb`**. This will install the
+**`elogd`** daemon in **`/usr/local/sbin`** and the **`elog`** and
+**`elconv`** programs in **`/usr/local/bin`**. The sample configuration
+file **`elogd.cfg`** together with the sample logbook will be installed
+under **`/usr/local/elog`**. An existing **`elogd.cfg`** is never
+overwritten. The package creates the user **`elog`**, under which elogd
+runs, and a certificate for https in **`/usr/local/elog/ssl`**. To start
+the daemon now and at each boot, enter
 
-- `/etc/rc.d/init.d/elogd start`
+``` text
+systemctl enable --now elogd
+```
 
 It will listen under the port specified in
 **`/usr/local/elog/elogd.cfg`** which is 8080 by default. So one can
@@ -45,7 +57,34 @@ Make sure you have the **libssl-dev** package installed. Consult your
 distribution for details.
 
 Expand the compressed TAR file with
-**`tar -xzvf elog-x.x.x.tar.gz`**. This creates a subdirectory **`elog-x.x.x`** where x.x.x is the version number. In that directory execute **`make`**, which creates the executables **`elogd`**, **`elog`** and **`elconv`**. On some systems like OpenBSD you have to execut **`gmake`**. These executables can then be copied to a convenient place like **`/usr/local/bin`** or **`~/bin`**. Alternatively, a **`"make install"`** will copy the daemon **`elogd`** to **`SDESTDIR`** (by default **`/usr/local/sbin`**) and the other files to **`DESTDIR`** (by default **`/usr/local/bin`**). These directories can be changed in the Makefile. The **`elogd`** executable can be started manually for testing with : `
+**`tar -xzvf elog-x.x.x-Source.tar.gz`** or clone the git repository as
+described on the [download](download_info.md) page. ELOG is built with
+[CMake](https://cmake.org):
+
+``` text
+cd elog
+cmake -S . -B build
+cmake --build build
+```
+
+This creates the executables **`elogd`**, **`elog`** and **`elconv`** in
+the directory **`build`**. Optional features are turned on or off with
+**`-DUSE_SSL=ON/OFF`** (https, on by default), **`-DUSE_LDAP=ON`**,
+**`-DUSE_PAM=ON`** and **`-DUSE_KRB5=ON`** in the first cmake command.
+The executables can then be copied to a convenient place like
+**`/usr/local/bin`** or **`~/bin`**. Alternatively,
+**`sudo cmake --install build`** installs the daemon **`elogd`** to
+**`/usr/local/sbin`**, the other programs to **`/usr/local/bin`** and
+the other files to **`/usr/local/elog`**, without overwriting an
+existing configuration. Another directory can be chosen with
+**`-DCMAKE_INSTALL_PREFIX=<dir>`**.
+
+**`cmake --build build --target dist`** creates a Debian package, an RPM
+package (if **`rpmbuild`** is installed) and a source archive in the
+directory **`build`**. The package release number can be set with
+**`-DELOG_RELEASE=<n>`**.
+
+The **`elogd`** executable can be started manually for testing with : `
 
 `elogd -p 8080`
 
@@ -115,15 +154,13 @@ Under Mac OSX, **ELOG** must be compiled from the source code. The OSX
 command line tools (compiler & Co) must be available, which can be done
 thought he free Xcode package which can be obtained though the App
 Store. Once Xcode is installed, you can do a `xcode-select --install` to
-install the command line tools. After that, a simple `make` in in the
-elog directory does the job of compiling ELOG. If SSL support is needed
-(access via https://\...), you have to install OpenSSL and turn on SSL
-support in the Makefile by setting `USE_SSL = 1`. You can install
-OpenSSL for example through the [MacPorts](https://www.macports.org)
-project. After having installed MacPorts, you do a
-`sudo port install openssl`.
+install the command line tools. ELOG is then compiled with CMake as
+described above. SSL support (access via https://\...) needs OpenSSL,
+which can be installed for example with [Homebrew](https://brew.sh)
+(`brew install openssl cmake`). Without OpenSSL, add `-DUSE_SSL=OFF` to
+the first cmake command.
 
-After successful compilation, you do a `sudo make install` to install
+After successful compilation, you do a `sudo cmake --install build` to install
 all required files under the installation directory, which is by default
 `/usr/local/`. A subdirectory `/usr/local/elog` is created which
 contains a simple example logbook. The ELOG server can now be started
@@ -135,13 +172,13 @@ or through the daemon service with
 
 ``` text
 sudo launchctl enable system/ch.psi.elogd
-sudo launchctl bootstrap system /Library/LaunchDaemons/ch.psi.elogd.plist/elogd.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/ch.psi.elogd.plist
 ```
 
 To stop the service, use
 
 ``` text
-sudo launchctl bootout system /Library/LaunchDaemons/ch.psi.elogd.plist/elogd.plist
+sudo launchctl bootout system /Library/LaunchDaemons/ch.psi.elogd.plist
 sudo launchctl disable system/ch.psi.elogd
 ```
 

@@ -7,17 +7,22 @@
 ;   cmake --build build-win
 ; then create the installer with NSIS (on macOS: brew install makensis):
 ;   makensis -DVERSION=<version> elog.nsi
+; or simply run "cmake --build build-win --target dist", which does this.
 ; If makensis aborts with "std::bad_alloc" on macOS, no locale is set in the shell. Use
 ;   LC_ALL=en_US.UTF-8 makensis -DVERSION=<version> elog.nsi
 ;
 ; Optional defines:
 ;   -DBUILD_DIR=<dir>         directory containing elogd.exe and elog.exe (default: build-win)
+;   -DOUTDIR=<dir>            directory for the installer (default: current directory)
 ;   -DOPENSSL_DLL_DIR=<dir>   directory with libssl-*.dll and libcrypto-*.dll, only needed if
 ;                             elogd was linked against a shared OpenSSL library
 ;
 
 !ifndef BUILD_DIR
   !define BUILD_DIR "build-win"
+!endif
+!ifndef OUTDIR
+  !define OUTDIR "."
 !endif
 
 ; The name of the installer
@@ -32,7 +37,7 @@
 Name "ELOG"
 
 ; The file to write
-OutFile "elog${VERSION}.exe"
+OutFile "${OUTDIR}\elog${VERSION}.exe"
 
 ; Overwrite setting
 SetOverwrite on
