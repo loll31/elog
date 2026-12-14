@@ -10287,7 +10287,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
    if (getcfg(lbs->name, "Edit Page Title", str, sizeof(str))) {
       strlcpy(page_title, str, sizeof(page_title));
-      i = build_subst_list(lbs, (char (*)[NAME_LENGTH]) slist, (char (*)[NAME_LENGTH]) svalue, NULL, TRUE);
+      i = build_subst_list(lbs, (char (*)[NAME_LENGTH]) slist, (char (*)[NAME_LENGTH]) svalue, attrib, TRUE);
       strsubst_list(page_title, sizeof(page_title), (char (*)[NAME_LENGTH]) slist,
                     (char (*)[NAME_LENGTH]) svalue, i);
       strip_html(page_title);
