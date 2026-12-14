@@ -93,7 +93,9 @@ endif
 ifdef USE_SSL
 ifeq ($(USE_SSL),1)
 override CFLAGS += -DHAVE_SSL
-LIBS += -lssl
+# elogd also calls libcrypto functions directly, which current linkers do not take
+# indirectly from libssl
+LIBS += -lssl -lcrypto
 endif
 endif
 

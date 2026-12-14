@@ -1,0 +1,120 @@
+# ELOG weblog application, packaging of https://github.com/loll31/elog
+# Built by rpm/build-rpm.sh (from elog.spec.template of the original ELOG, with a systemd
+# service, the build requirements of current distributions and README.md).
+#
+# rpmbuild -ba --define 'elogver 3.1.6' --define 'elogrel mac.1' --with ssl --with pam --with ldap --with krb5
+
+%define build_timestamp %(LC_TIME=C date '+%a %b %d %Y')
+
+%{!?elogver: %define elogver 0}
+%{!?elogrel: %define elogrel 0}
+
+# Build options: --with ssl|ldap|pam|krb5 (SSL by default)
+%{?_with_krb5: %define _with_krb5 USE_KRB5=1}
+%{?_with_ldap: %define _with_ldap USE_LDAP=1}
+%{?_with_pam: %define _with_pam USE_PAM=1}
+%{?_with_ssl: %define _with_ssl USE_SSL=1}
+%{!?_with_ssl: %{!?_without_ssl: %define _with_ssl USE_SSL=1}}
+
+# elogd is installed below /usr/local, like the original ELOG packages
+%global debug_package %{nil}
+
+Name:       elog
+Summary:    Standalone electronic web logbook
+Version:    %{elogver}
+Release:    %{elogrel}%{?dist}
+License:    GPL-3.0-or-later
+URL:        https://github.com/loll31/elog
+Source:     elog-%{elogver}-%{elogrel}.tar.gz
+Vendor:     Stefan Ritt <stefan.ritt@psi.ch>
+Prefix:     /usr/local
+
+BuildRequires: gcc-c++
+BuildRequires: make
+%{?_with_krb5:BuildRequires: krb5-devel}
+%{?_with_ldap:BuildRequires: openldap-devel >= 2.4.1}
+%{?_with_pam:BuildRequires: pam-devel >= 1.1.1}
+%{?_with_ssl:BuildRequires: openssl-devel}
+Requires(pre): shadow-utils
+
+%description
+ELOG is an electronic logbook with a web interface: entries with attributes,
+text and attachments, search, email notification, several logbooks per server,
+configured with a single text file. No web server or database is required.
+
+This package contains the version of https://github.com/loll31/elog, based on
+the original ELOG (https://elog.psi.ch/elog), with version history of the
+entries, configurable SSL certificate files and a fix of the Kerberos
+authentication.
+
+%prep
+%setup -q -n elog-%{elogver}-%{elogrel}
+
+%build
+make %{?_with_ssl} %{?_with_pam} %{?_with_ldap} %{?_with_krb5} \
+    CFLAGS="$RPM_OPT_FLAGS -O2 -W -Wall -Wno-deprecated-declarations -Wno-unused-result -Imxml"
+sed "s#\@PREFIX\@#%{prefix}#g" elogd.init_template > elogd.init
+
+%install
+make install ROOT=$RPM_BUILD_ROOT MANDIR=$RPM_BUILD_ROOT%{_mandir}
+install -D -m 0644 rpm/elogd.service $RPM_BUILD_ROOT%{_prefix}/lib/systemd/system/elogd.service
+
+%pre
+getent group elog > /dev/null || groupadd -r elog
+getent passwd elog > /dev/null || useradd -r -g elog -d %{prefix}/elog -s /sbin/nologin -c "ELOG server" elog
+exit 0
+
+%post
+chown -R elog:elog %{prefix}/elog
+systemctl daemon-reload > /dev/null 2>&1 || :
+
+%preun
+if [ $1 -eq 0 ]; then
+    systemctl --no-reload disable --now elogd.service > /dev/null 2>&1 || :
+fi
+
+%postun
+systemctl daemon-reload > /dev/null 2>&1 || :
+
+%files
+%defattr(-,root,root)
+%{_prefix}/lib/systemd/system/elogd.service
+/etc/rc.d/init.d/elogd
+%{_mandir}/man1/*
+%{_mandir}/man8/*
+%license COPYING
+%doc README.md doc
+%prefix/bin/*
+%prefix/sbin/elogd
+%defattr(-,elog,elog)
+%prefix/elog/resources
+%prefix/elog/ssl
+%prefix/elog/themes
+%prefix/elog/scripts
+%prefix/elog/logbooks
+%config(noreplace) %prefix/elog/elogd.cfg
+
+%changelog
+* %{build_timestamp} ELOG fork <https://github.com/loll31/elog> - %{version}-%{release}
+- Built from git __GIT__ with option(s): %{?_with_krb5:KRB5 }%{?_with_ldap:LDAP }%{?_with_pam:PAM }%{?_with_ssl:SSL}
+- systemd service, version history, SSL certificate options, Kerberos crash fix
+* Wed Sep 26 2018 Stefan Ritt <stefan.ritt@psi.ch>
+- Made adjustments for new elog server and RH7
+* Fri Aug 29 2014 Stefan Ritt <stefan.ritt@psi.ch>
+- Added BuildRequires, thanks to Stefan Roiser from CERN
+* Fri Oct 21 2005 Stefan Ritt <stefan.ritt@psi.ch>
+- Added resources/ directory
+* Fri Mar 14 2003 Stefan Ritt <stefan.ritt@psi.ch>
+- Added %%post to change ownership of elog files
+* Thu Jan 30 2003 Stefan Ritt <stefan.ritt@psi.ch>
+- Added installation of man pages, thanks to Serge Droz <serge.droz@psi.ch>
+* Tue Aug 13 2002 Stefan Ritt <stefan.ritt@psi.ch>
+- Added elog group and user, thanks to Nicolas Chuche [nchuche@teaser.fr]
+* Tue Jun 18 2002 Stefan Ritt <stefan.ritt@psi.ch>
+- Put elogd.init into TAR file, add logbooks directory, put elogd in sbin/
+* Tue Jun 18 2002 Serge Droz <serge.droz@psi.ch>
+- Update to 2.0.0
+* Mon Jun  3 2002 Serge Droz <serge.droz@psi.ch>
+- Update to 1.3.6
+* Fri May 31 2002 Serge Droz <serge.droz@psi.ch>
+- Initial RPM
