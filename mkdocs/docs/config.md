@@ -63,6 +63,21 @@ in the **`ssl`** subdirectory. One can replace this certificate and key
 with a real ceritficate to avoid browser pop-up windows warning about
 the self-signed certificate. The default for this option is **`0`**.
 
+### `Verify SSL certificates = <0 | 1>`
+Applies to connections elogd makes to other servers via **`https://...`**,
+like for the synchronization with a **`Mirror server`**. By default
+(**`0`**), an invalid server certificate only produces a warning on the
+console. If set to **`1`**, the certificate chain and the host name of the
+server are verified, and the connection fails if the certificate is
+invalid, expired, self-signed or issued for another host name.
+
+### `SSL CA file = <file>`, `SSL CA path = <directory>`
+Trusted CA certificates (PEM format) for **`Verify SSL certificates = 1`**.
+If neither option is given, the default locations of the OpenSSL
+installation are used. On Windows, these usually do not exist, so a CA
+file has to be specified there. To trust a server with a self-signed
+certificate, put the certificate of that server into the CA file.
+
 ### `Interface = <interface>`
 Specified network interface to listen at. Can be used if several network
 cards are in a computer, or if one wants to restrict access to the local
@@ -271,6 +286,18 @@ default, only IP numbers are stored in any log file. If the
 must be set to **1**. If turned on, the DNS server is contacted on each
 HTTP request to elog, which can slow down the server considerably for
 slow DNS servers.
+
+### `Trusted proxies = <list>`
+Comma separated list of IP addresses of reverse proxies (like Apache or
+nginx) in front of elogd, such as `Trusted proxies = 127.0.0.1`. The HTTP
+headers `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-User` are
+then only accepted from these addresses and ignored for all other
+clients. If this option is not present, these headers are accepted from
+any client, as in previous versions. Since anybody who can connect
+directly to elogd can send these headers, it is **strongly recommended**
+to set this option whenever elogd runs behind a proxy, especially
+together with `Authentication = Webserver`, where `X-Forwarded-User` logs
+in a user without password.
 
 ## Groups of logbooks
 
@@ -1744,6 +1771,10 @@ Elogd is then accepting the username set in the Request-Header
 "X-Forwarded-User" as already logged in.\
 To make this work, you need to configure the webserver correctly, as
 describe in the adminguide.
+
+Since any client connecting directly to elogd could send this header, set
+**`Trusted proxies`** in the [global] section to the IP address of the
+webserver, so that the header is only accepted from there.
 
 ## LDAP authentication
 

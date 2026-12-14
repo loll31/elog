@@ -217,6 +217,14 @@ Authentication:
 
 This triggers elogd to use the environment variable "X-Forwarded-User"
 as the logged in user.
+Since any client which can connect directly to elogd could send this
+header, also add the IP address of the webserver to the [global] section,
+so that the header is only accepted from there (strongly recommended):
+
+``` text
+Trusted proxies = 127.0.0.1
+```
+
 A simple example of a apache configuration (including the proxy) is :
 
 
