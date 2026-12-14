@@ -2,6 +2,21 @@
 ;
 ; This script will install the elog system
 ;
+; Build the Windows executables first with MinGW-w64 (see cmake/mingw-w64-x86_64.cmake):
+;   cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake
+;   cmake --build build-win
+; then create the installer with NSIS (on macOS: brew install makensis):
+;   makensis -DVERSION=<version> elog.nsi
+;
+; Optional defines:
+;   -DBUILD_DIR=<dir>         directory containing elogd.exe and elog.exe (default: build-win)
+;   -DOPENSSL_DLL_DIR=<dir>   directory with libssl-*.dll and libcrypto-*.dll, only needed if
+;                             elogd was linked against a shared OpenSSL library
+;
+
+!ifndef BUILD_DIR
+  !define BUILD_DIR "build-win"
+!endif
 
 ; The name of the installer
 ;--------------------------------
@@ -21,7 +36,7 @@ OutFile "elog${VERSION}.exe"
 SetOverwrite on
 
 ; The default installation directory
-InstallDir $PROGRAMFILES\ELOG
+InstallDir $PROGRAMFILES64\ELOG
 ; Registry key to check for directory (so if you install again, it will 
 ; overwrite the old one automatically)
 InstallDirRegKey HKLM SOFTWARE\ELOG "Install_Dir"
@@ -61,21 +76,28 @@ Section "ELOG system (required)" SecSystem
   SetOutPath $INSTDIR
 
   File COPYING
-  File README
+  File README.md
 
   ; stop service to replace elogd.exe
   ExecWait 'net stop "ELOG server"'
   ExecWait 'net stop elogd'
   Sleep 2000
 
-  File nt\release\elogd.exe
-  File nt\release\elog.exe
-  File nt\release\elconv.exe
-  File \windows\system32\libeay32.dll
-  File \windows\system32\ssleay32.dll
-  File nt\msvcr90.dll
-  File nt\msvcr100.dll
-  File nt\msvcr110.dll
+  ; executables are linked statically with MinGW-w64, no runtime DLLs needed
+  File ${BUILD_DIR}\elogd.exe
+  File ${BUILD_DIR}\elog.exe
+!ifdef OPENSSL_DLL_DIR
+  File ${OPENSSL_DLL_DIR}\libssl-*.dll
+  File ${OPENSSL_DLL_DIR}\libcrypto-*.dll
+!endif
+
+  ; remove files of previous versions built with MSVC
+  Delete $INSTDIR\elconv.exe
+  Delete $INSTDIR\libeay32.dll
+  Delete $INSTDIR\ssleay32.dll
+  Delete $INSTDIR\msvcr90.dll
+  Delete $INSTDIR\msvcr100.dll
+  Delete $INSTDIR\msvcr110.dll
 
   ; doc directory
   SetOutPath $INSTDIR\doc
@@ -95,18 +117,18 @@ Section "ELOG system (required)" SecSystem
 
   ; src directory
   SetOutPath $INSTDIR\src
+  File src\*.cxx
   File src\*.c
-  File \mxml\mxml.c
-  File \mxml\mxml.h
-  File \mxml\strlcpy.c
-  File \mxml\strlcpy.h
+  File src\*.h
+  File mxml\mxml.cxx
+  File mxml\mxml.h
 
   ; config file
   SetOutPath $INSTDIR
   IfFileExists $INSTDIR\elogd.cfg 0 cfgNotExist
     MessageBox MB_YESNO|MB_ICONQUESTION "Would you like to overwrite your existing elogd.cfg?" IDNO cfgNotOverwrite
   cfgNotExist:
-    File elogd.cfg ; overwrite file
+    File /oname=elogd.cfg elogd.cfg.example ; overwrite file
   cfgNotOverwrite:
 
   ; themes 
@@ -191,9 +213,11 @@ Section "Uninstall"
   ; remove files
   Delete $INSTDIR\COPYING
   Delete $INSTDIR\README
+  Delete $INSTDIR\README.md
   Delete $INSTDIR\elog.exe
   Delete $INSTDIR\elogd.exe
   Delete $INSTDIR\elconv.exe
+  Delete $INSTDIR\*.dll
   Delete $INSTDIR\elogd.cfg
 
   Delete $INSTDIR\eloghelp_*.html
