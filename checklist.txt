@@ -13,12 +13,12 @@ On Mac (MPC1865):
 - "git commit -a -m "Release x.x.x-y"
 - Merge master into develop branch
 
-On VMPC1865 (VmWare):
+Windows installer (cross-compiled on the Mac, see doc/download.html):
 
-- open VS 2012 command window
-- cd c:\elog
-- git pull
-- build xxx-1 in c:\elog
+- cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DUSE_SSL=OFF
+- cmake --build build-win
+- LC_ALL=en_US.UTF-8 makensis -DVERSION=x.x.x-y elog.nsi
+- Upload elogx.x.x-y.exe to https://elog.psi.ch/elog/download/windows/
 
 On ritt@llc.psi.ch:
 
@@ -40,8 +40,8 @@ Checklist for new ELOG intermediate release
 On VPC6562-1:
 
 - Put all new options in doc/config.html
-- c:\elog> svn ci -m "Version x.x.x-y" 
-- open VS 2010 command window, build xxx-y
+- git commit -a -m "Version x.x.x-y"
+- Build the Windows installer as above
 
 On ritt@llc.psi.ch:
 
