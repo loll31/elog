@@ -631,7 +631,10 @@ Here are the available options, by broad categories:
   restrict the access to the find result page as well.
 
 ### `Guest List Menu commands = <list>`
-  Same as **Guest Menu commands** but for the find result page.
+  Same as **Guest Menu commands** but for the find result page. If
+  **Guest Menu commands** is present but this option is not, guests get
+  only the commands *Find, Select, Last x, Help* and *Login* on this
+  page, plus *New* if it is contained in **Guest Menu commands**.
 
 ### `Menu text = <file>`
   If this option is present, and additional menu row above the message

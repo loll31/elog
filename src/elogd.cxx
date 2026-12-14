@@ -19190,7 +19190,10 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
 
    if (str[0])
       strlcat(menu_str, str, sizeof(menu_str));
-   else {
+   else if (getcfg(lbs->name, "Guest Menu commands", str, sizeof(str)) && !logged_in(lbs)) {
+      /* guests only get read-only list commands in addition to "Guest Menu commands" */
+      strlcat(menu_str, "Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
+   } else {
       strlcat(menu_str, "New, Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
 
       if (getcfg(lbs->name, "Password file", str, sizeof(str)))
@@ -21382,6 +21385,18 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          if (!menu_str[0]) {
             if (!getcfg(lbs->name, "Guest list menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
                getcfg(lbs->name, "list menu commands", menu_str, sizeof(menu_str));
+         }
+
+         /* default menu commands for guests: read-only commands and login */
+         if (menu_str[0] == 0 && getcfg(lbs->name, "Guest Menu commands", str, sizeof(str)) && !logged_in(lbs)) {
+            n = strbreak(str, menu_item, MAX_N_LIST, ",", FALSE);
+            for (i = 0; i < n; i++)
+               if (strieq(menu_item[i], "New"))
+                  strlcat(menu_str, "New, ", sizeof(menu_str));
+            strlcat(menu_str, "Find, Select, ", sizeof(menu_str));
+            if (getcfg(lbs->name, "Password file", str, sizeof(str)))
+               strlcat(menu_str, "Login, ", sizeof(menu_str));
+            strlcat(menu_str, "Last x, Help, ", sizeof(menu_str));
          }
 
          /* default menu commands */
