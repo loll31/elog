@@ -36,7 +36,7 @@ const char *_git_revision = GIT_REVISION;
 #include <time.h>
 #include <ctype.h>
 
-#ifdef _MSC_VER
+#ifdef _WIN32
 #include <windows.h>
 #include <io.h>
 #else
@@ -1116,7 +1116,7 @@ int main(int argc, char *argv[])
    }
 #endif
 
-#if defined( _MSC_VER )
+#if defined( _WIN32 )
    {
       WSADATA WSAData;
 

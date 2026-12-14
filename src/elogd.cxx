@@ -676,13 +676,16 @@ void print_syslog(const char *msg) {
 
    /* strip trailing \r and \n */
    p = xstrdup(msg);
-   while (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n')
+   while (p[0] && (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n'))
       p[strlen(p) - 1] = 0;
 
 #ifdef OS_UNIX
    syslog(SYSLOG_PRIORITY, "%s", p);
 #else
-   ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &p, NULL);
+   {
+      const char *pc = p;
+      ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &pc, NULL);
+   }
 #endif
 
    xfree(p);
@@ -699,13 +702,16 @@ void fputs_syslog(const char *buf) {
 
    /* strip trailing \r and \n */
    p = xstrdup(buf);
-   while (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n')
+   while (p[0] && (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n'))
       p[strlen(p) - 1] = 0;
 
 #ifdef OS_UNIX
    syslog(SYSLOG_PRIORITY, "%s", p);
 #else
-   ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &p, NULL);
+   {
+      const char *pc = p;
+      ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &pc, NULL);
+   }
 #endif
 
    xfree(p);
@@ -12904,7 +12910,7 @@ void adjust_crlf(char *buffer, int bufsize) {
                                                                                                                            char *tmpbuf;
 
    assert(bufsize);
-   tmpbuf = xmalloc(bufsize);
+   tmpbuf = (char *) xmalloc(bufsize);
 
    /* convert \n -> \r\n */
    p = buffer;

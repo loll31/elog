@@ -23,10 +23,17 @@ set(SRVDIR   /usr/lib/systemd/system)
 include_directories(${CMAKE_SOURCE_DIR}/mxml)
 
 # default compiler flags
-if (MSVC)
-  add_compile_options(/D_CRT_SECURE_WARNINGS /wd4005 /wd4244 /wd4267 /wd4996 /nologo)
-else()
-  add_compile_options(-W -Wall -Wno-deprecated-declarations)
+add_compile_options(-W -Wall -Wno-deprecated-declarations)
+
+# Windows is built with MinGW-w64, usually cross-compiled with
+# -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake
+if (WIN32)
+  # C99 conforming printf/snprintf, Windows 7 API level
+  add_compile_definitions(__USE_MINGW_ANSI_STDIO=1 _WIN32_WINNT=0x0601 WINVER=0x0601)
+  # regex.h and regex.c from src/, Windows has no POSIX regex library
+  include_directories(${CMAKE_SOURCE_DIR}/src)
+  # link C/C++ runtime statically, so that no MinGW DLLs are needed
+  add_link_options(-static -static-libgcc -static-libstdc++)
 endif()
 
 # optional address sanitizer, outcomment to turn on
@@ -40,7 +47,7 @@ find_package(Git)
 set(GIT_REVISION ${CMAKE_SOURCE_DIR}/src/git-revision.h)
 
 # disable warnings for regex.c
-set_source_files_properties(${CMAKE_SOURCE_DIR}/src/regex.c PROPERTIES COMPILE_FLAGS -w)
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/regex.c PROPERTIES COMPILE_FLAGS "-w -std=gnu89")
 
 # Package finders
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/cmake)
@@ -75,14 +82,14 @@ endif (USE_PAM)
 
 set(GIT_REVISION_TMP ${GIT_REVISION}.tmp)
 
-if (WIN32)
+if (CMAKE_HOST_WIN32)
 add_custom_target(git_revision_h
   COMMAND ${CMAKE_SOURCE_DIR}/makegit.bat
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
   COMMAND ${CMAKE_COMMAND} -E remove ${GIT_REVISION_TMP}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/
 )
-else(WIN32)
+else()
 add_custom_target(git_revision_h
   COMMAND ${CMAKE_SOURCE_DIR}/makegit > ${GIT_REVISION_TMP}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
@@ -99,17 +106,17 @@ add_executable(elogd
   ${CMAKE_SOURCE_DIR}/src/crypt.cxx
 )
 
-if (WIN32)
-target_sources(elog PRIVATE
-   ${CMAKE_SOURCE_DIR}/src/regex.c
-)
-endif()
-
 add_executable(elog
   ${CMAKE_SOURCE_DIR}/src/elog.cxx
   ${CMAKE_SOURCE_DIR}/src/crypt.cxx
   ${CMAKE_SOURCE_DIR}/src/strlcpy.cxx
 )
+
+if (WIN32)
+target_sources(elogd PRIVATE
+   ${CMAKE_SOURCE_DIR}/src/regex.c
+)
+endif()
 
 add_dependencies(elogd git_revision_h)
 add_dependencies(elog git_revision_h)
@@ -129,8 +136,8 @@ if(USE_PAM)
 endif(USE_PAM)
 
 if (WIN32)
-   target_link_libraries(elogd wsock32 ws2_32)
-   target_link_libraries(elog wsock32 ws2_32)
+   target_link_libraries(elogd ws2_32 wsock32 advapi32 shlwapi crypt32)
+   target_link_libraries(elog ws2_32 wsock32 crypt32)
 endif()
 
 install(TARGETS elog 

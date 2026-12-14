@@ -63,21 +63,19 @@
 /* unused function parameters */
 #define UNUSED(expr) do { (void)(expr); } while (0)
 
-#ifdef _MSC_VER
+#ifdef _WIN32
+
+/* Windows is built with MinGW-w64 (cross-compiled, see cmake/mingw-w64-x86_64.cmake) */
 
 #define OS_WINNT
 
-#define DIR_SEPARATOR '\\'
+/* DIR_SEPARATOR is defined below after including mxml.h */
 #define DIR_SEPARATOR_STR "\\"
 
-#if _MSC_VER < 1900
-/* before Visual Studio 2015 there is no C99 snprintf; note that _snprintf does
-   not terminate the string on overflow */
-#define snprintf _snprintf
-#define vsnprintf _vsnprintf
-#endif
 #define strcasestr StrStrIA
 
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <io.h>
 #include <conio.h>
@@ -86,7 +84,7 @@
 #include <sys/stat.h>
 #include <errno.h>
 
-#include <Shlwapi.h>
+#include <shlwapi.h>
 
 #else
 
@@ -156,6 +154,12 @@ typedef int BOOL;
 /* local includes */
 #include "mxml.h"
 #include "strlcpy.h"
+
+#ifdef OS_WINNT
+/* mxml.h defines '/' for non-MSVC compilers, elogd needs '\\' on Windows */
+#undef DIR_SEPARATOR
+#define DIR_SEPARATOR '\\'
+#endif
 
 #define SYSLOG_PRIORITY LOG_NOTICE      /* Default priority for syslog facility */
 
