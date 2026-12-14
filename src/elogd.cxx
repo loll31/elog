@@ -4472,6 +4472,14 @@ int el_search_message(LOGBOOK *lbs, int mode, int message_id, BOOL head_only)
 
 /*------------------------------------------------------------------*/
 
+/* The characters \001..\004 are used internally to mark search highlighting and are
+   rendered as '<', '>', '"' and ' '. Replace them in user supplied data by blanks. */
+void strip_markers(char *str) {
+   for (; *str; str++)
+      if (*str >= '\001' && *str <= '\004')
+         *str = ' ';
+}
+
 int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_ATTR][NAME_LENGTH],
                 char attrib[MAX_N_ATTR][NAME_LENGTH], int n_attr, char *text, int *textsize,
                 char *in_reply_to, char *reply_to, char attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH],
@@ -4549,6 +4557,9 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
 
    message[i] = 0;
    close(fh);
+
+   /* remove search highlighting markers, which would be rendered as HTML */
+   strip_markers(message);
 
    if (strncmp(message, "$@MID@$:", 8) != 0) {
       xfree(message);
@@ -7034,6 +7045,7 @@ int setparam(const char *param, const char *value) {
       }
 
       strlcpy(_mtext, value, TEXT_SIZE);
+      strip_markers(_mtext);
       return 1;
    }
 
@@ -7073,6 +7085,7 @@ int setparam(const char *param, const char *value) {
       }
 
       strlcpy(_value[i], value, NAME_LENGTH);
+      strip_markers(_value[i]);
    } else {
       sprintf(str, "Error: Too many parameters (> %d). Cannot perform operation.\n", MAX_PARAM);
       show_error(str);
@@ -29281,6 +29294,7 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
                      return;
                   }
                   strlcpy(_mtext, p, sizeof(_mtext));
+                  strip_markers(_mtext);
                   if (strstr(_mtext, boundary))
                      *strstr(_mtext, boundary) = 0;
                   ptmp = _mtext + (strlen(_mtext) - 1);
