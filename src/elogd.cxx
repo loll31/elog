@@ -53,6 +53,8 @@ int strlen_retbuf;
 int keep_alive;
 char header_buffer[20000];
 int return_length;
+BOOL head_request;              /* current request is HEAD: send headers only */
+BOOL head_sent;                 /* headers of a HEAD request already sent by flush_return_buffer() */
 char host_name[256];
 char referer[256];
 char browser[256];
@@ -7011,10 +7013,22 @@ void rsprintf(const char *format, ...) {
 /*------------------------------------------------------------------*/
 
 void flush_return_buffer() {
+   int length = strlen_retbuf;
+
+   if (head_request) {
+      /* send only the header, the first time, and drop the body */
+      char *p = strstr(return_buffer, "\r\n\r\n");
+      if (head_sent || p == NULL)
+         length = 0;
+      else
+         length = (int) (p - return_buffer) + 4;
+      head_sent = TRUE;
+   }
+
 #ifdef HAVE_SSL
-   send_with_timeout(_ssl_con, _sock, return_buffer, strlen_retbuf);
+   send_with_timeout(_ssl_con, _sock, return_buffer, length);
 #else
-   send_with_timeout(NULL, _sock, return_buffer, strlen_retbuf);
+   send_with_timeout(NULL, _sock, return_buffer, length);
 #endif
    memset(return_buffer, 0, return_buffer_size);
    strlen_retbuf = 0;
@@ -29625,6 +29639,13 @@ int process_http_request(const char *crequest, int i_conn, int received) {
       write_logfile(NULL, str);
    }
 
+   /* a HEAD request is processed like GET, send_return() then sends only the header */
+   if (strncmp(request, "HEAD ", 5) == 0) {
+      memmove(request + 3, request + 4, strlen(request + 4) + 1);
+      memcpy(request, "GET", 3);
+      head_request = TRUE;
+   }
+
    memset(return_buffer, 0, return_buffer_size);
    strlen_retbuf = 0;
    if (strncmp(request, "GET", 3) != 0 && strncmp(request, "POST", 4) != 0) {
@@ -30040,6 +30061,10 @@ void send_return(int s, const char *net_buffer)
    if (!_ssl_flag)
       ssl_con = NULL;
 
+   /* header of a HEAD request was already sent by flush_return_buffer() */
+   if (head_request && head_sent)
+      return;
+
    if (return_length != -1) {
       if (return_length == 0)
          return_length = strlen_retbuf;
@@ -30069,7 +30094,8 @@ void send_return(int s, const char *net_buffer)
             sprintf(header_buffer + header_length, "\r\nContent-Length: %d\r\n\r\n", length);
 
             send_with_timeout(ssl_con, s, header_buffer, strlen(header_buffer));
-            send_with_timeout(ssl_con, s, p + 4, length);
+            if (!head_request)
+               send_with_timeout(ssl_con, s, p + 4, length);
 
             if (get_verbose() < VERBOSE_DEBUG) {
                if (get_verbose() > 0)
@@ -30104,14 +30130,20 @@ void send_return(int s, const char *net_buffer)
                   header_length = sizeof(header_buffer) - 100;
                memcpy(header_buffer, return_buffer, header_length);
                sprintf(header_buffer + header_length, "\r\nConnection: Close\r\n\r\n");
-            }
 
-            send_with_timeout(ssl_con, s, header_buffer, strlen(header_buffer));
-            send_with_timeout(ssl_con, s, p + 4, length);
+               send_with_timeout(ssl_con, s, header_buffer, strlen(header_buffer));
+               if (!head_request)
+                  send_with_timeout(ssl_con, s, p + 4, length);
+            } else if (!head_request)
+               send_with_timeout(ssl_con, s, return_buffer, return_length);
 
          } else {
 
-            send_with_timeout(ssl_con, s, return_buffer, return_length);
+            p = strstr(return_buffer, "\r\n\r\n");
+            if (head_request && p != NULL)
+               send_with_timeout(ssl_con, s, return_buffer, (int) (p - return_buffer) + 4);
+            else if (!head_request)
+               send_with_timeout(ssl_con, s, return_buffer, return_length);
 
          }
 
@@ -30870,7 +30902,7 @@ void server_loop(void) {
                   more_requests = 0;
 
                   pend = NULL;
-                  if (strncmp(net_buffer, "GET", 3) == 0 && strncmp(net_buffer, "POST", 4) != 0) {
+                  if (strncmp(net_buffer, "GET", 3) == 0 || strncmp(net_buffer, "HEAD ", 5) == 0) {
                      if (len > 4 && strstr(net_buffer, "\r\n\r\n") != NULL) {
                         pend = strstr(net_buffer, "\r\n\r\n") + 4;
                         break;
@@ -30961,16 +30993,6 @@ void server_loop(void) {
                         break;
                      }
 
-                  } else if (strcasestr(net_buffer, "HEAD") != NULL) {
-                     /* just return header */
-                     rsprintf("HTTP/1.1 200 OK\r\n");
-                     rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-                     rsprintf_frame_options();
-                     rsprintf("Connection: close\r\n");
-                     rsprintf("Content-Type: text/html\r\n\r\n");
-                     keep_alive = FALSE;
-                     return_length = strlen_retbuf + 1;
-                     break;
                   } else if (strcasestr(net_buffer, "OPTIONS") != NULL) {
                      return_length = -1;
                      break;
@@ -31000,6 +31022,7 @@ void server_loop(void) {
                }
 
                /* now process HTTP request and put the result into the return_buffer */
+               head_request = head_sent = FALSE;
                if (process_http_request(net_buffer, i_conn, len)) {
 
                   /* send back the return_buffer to the browser */
