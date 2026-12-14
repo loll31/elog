@@ -7,6 +7,8 @@
 ;   cmake --build build-win
 ; then create the installer with NSIS (on macOS: brew install makensis):
 ;   makensis -DVERSION=<version> elog.nsi
+; If makensis aborts with "std::bad_alloc" on macOS, no locale is set in the shell. Use
+;   LC_ALL=en_US.UTF-8 makensis -DVERSION=<version> elog.nsi
 ;
 ; Optional defines:
 ;   -DBUILD_DIR=<dir>         directory containing elogd.exe and elog.exe (default: build-win)
