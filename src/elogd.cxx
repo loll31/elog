@@ -2444,14 +2444,23 @@ int elog_connect(char *host, int port) {
 
 #ifdef HAVE_SSL
 
-int ssl_connect(int sock, SSL **ssl_con) {
+/* Open SSL connection on sock to host. By default, an invalid server certificate only
+   produces a warning. With "Verify SSL certificates = 1" in [global], the certificate
+   chain and the host name are verified and the connection fails if they are invalid.
+   Trusted CA certificates are taken from "SSL CA file" or "SSL CA path" in [global],
+   or from the OpenSSL default locations. */
+int ssl_connect(int sock, SSL **ssl_con, const char *host) {
    SSL_METHOD *meth;
    SSL_CTX *ctx;
    X509 *cert = NULL;
+   char str[256], ca_file[MAX_PATH_LENGTH], ca_path[MAX_PATH_LENGTH];
    int i;
+   BOOL verify;
 
    SSL_library_init();
    SSL_load_error_strings();
+
+   verify = getcfg("global", "Verify SSL certificates", str, sizeof(str)) && atoi(str) == 1;
 
 #if OPENSSL_VERSION_NUMBER > 0x1010000fL
    meth = (SSL_METHOD *) TLS_method();
@@ -2464,22 +2473,64 @@ int ssl_connect(int sock, SSL **ssl_con) {
       return -1;
    }
 
+   if (verify) {
+      ca_file[0] = ca_path[0] = 0;
+      getcfg("global", "SSL CA file", ca_file, sizeof(ca_file));
+      getcfg("global", "SSL CA path", ca_path, sizeof(ca_path));
+      if (ca_file[0] || ca_path[0]) {
+         if (SSL_CTX_load_verify_locations(ctx, ca_file[0] ? ca_file : NULL, ca_path[0] ? ca_path : NULL) != 1)
+            eprintf("Cannot load CA certificates from \"%s%s\"\n", ca_file, ca_path);
+      } else
+         SSL_CTX_set_default_verify_paths(ctx);
+      SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
+   }
+
    *ssl_con = SSL_new(ctx);
    SSL_CTX_free(ctx);   /* SSL object holds its own reference to the context */
    if (*ssl_con == NULL)
       return -1;
+
+   if (verify) {
+      /* send server name (SNI) and let OpenSSL check the host name in the certificate */
+      SSL_set_tlsext_host_name(*ssl_con, host);
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+      SSL_set1_host(*ssl_con, host);
+#endif
+   }
+
    SSL_set_fd(*ssl_con, sock);
-   if (SSL_connect(*ssl_con) <= 0)
+   if (SSL_connect(*ssl_con) <= 0) {
+      if (verify) {
+         i = SSL_get_verify_result(*ssl_con);
+         if (i != X509_V_OK)
+            eprintf("SSL certificate verification of \"%s\" failed: %s\n", host,
+                    X509_verify_cert_error_string(i));
+      }
       return -1;
+   }
 
    cert = SSL_get_peer_certificate(*ssl_con);
    if (cert == NULL)
       return -1;
+
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
+   /* check host name for old OpenSSL versions */
+   if (verify && X509_check_host(cert, host, 0, 0, NULL) != 1) {
+      eprintf("SSL certificate of \"%s\" does not match host name\n", host);
+      X509_free(cert);
+      return -1;
+   }
+#endif
    X509_free(cert);
 
    i = SSL_get_verify_result(*ssl_con);
-   if (i != X509_V_OK)
+   if (i != X509_V_OK) {
+      if (verify) {
+         eprintf("SSL certificate verification of \"%s\" failed: %s\n", host, X509_verify_cert_error_string(i));
+         return -1;
+      }
       printf("Possibly invalid certificate, continue on your own risk!\n");
+   }
 
    return 0;
 }
@@ -2568,7 +2619,7 @@ int retrieve_url(LOGBOOK *lbs, const char *url, int ssl, char **buffer, BOOL sen
       return -1;
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, &ssl_con, host) < 0) {
          SSL_free(ssl_con);
          closesocket(sock);
          printf("Error initiating SSL connection\n");
@@ -16037,7 +16088,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
    }
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, &ssl_con, remote_host_name) < 0) {
          strcpy(error_str, "Error initiating SSL connection\n");
          SSL_free(ssl_con);
          closesocket(sock);
@@ -16419,7 +16470,7 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
    }
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, &ssl_con, remote_host_name) < 0) {
          strlcpy(error_str, "Error initiating SSL connection\n", 256);
          SSL_free(ssl_con);
          closesocket(sock);

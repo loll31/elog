@@ -117,6 +117,26 @@ Use Mail Subject = Location
       this option is <code><b>0</b></code>.
    </li>
    <li>
+      <b><code>Verify SSL certificates = &lt;0 | 1&gt;</code></b><br>
+      Applies to connections elogd makes to other servers via
+      <code><b>https://...</b></code>, like for the synchronization with a
+      <code><b>Mirror server</b></code>. By default (<code><b>0</b></code>),
+      an invalid server certificate only produces a warning on the console.
+      If set to <code><b>1</b></code>, the certificate chain and the host name
+      of the server are verified, and the connection fails if the certificate
+      is invalid, expired, self-signed or issued for another host name.
+   </li>
+   <li>
+      <b><code>SSL CA file = &lt;file&gt;</code></b><br>
+      <b><code>SSL CA path = &lt;directory&gt;</code></b><br>
+      Trusted CA certificates (PEM format) for
+      <code><b>Verify SSL certificates = 1</b></code>. If neither option is
+      given, the default locations of the OpenSSL installation are used. On
+      Windows, these usually do not exist, so a CA file has to be specified there.
+      To trust a server with a self-signed certificate, put the certificate of
+      that server into the CA file.
+   </li>
+   <li>
       <b><code>Interface = &lt;interface&gt;</code></b><br>
       Specified network interface to listen at. Can be used if several network
       cards are in a computer, or if one wants to restrict access to the
