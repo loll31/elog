@@ -964,10 +964,20 @@ int my_shell(char *cmd, char *result, int size) {
             eprintf("Falling back to user \"%s\"\n", str);
       }
 
-      /* execute shell with redirection to /tmp/elog-shell */
-      int cmd_size = strlen(cmd) + strlen(tmp_filename) + 64;
+      /* execute shell with redirection to /tmp/elog-shell, escape characters which are
+         special inside double quotes, so that /bin/sh -c receives cmd unchanged */
+      int cmd_size = 2 * strlen(cmd) + strlen(tmp_filename) + 64;
       char *cmd_str = (char *) xmalloc(cmd_size);
-      snprintf(cmd_str, cmd_size, "/bin/sh -c \"%s\" > %s 2>&1", cmd, tmp_filename);
+      char *pd;
+      strlcpy(cmd_str, "/bin/sh -c \"", cmd_size);
+      pd = cmd_str + strlen(cmd_str);
+      for (const char *ps = cmd; *ps; ps++) {
+         if (*ps == '\\' || *ps == '"' || *ps == '$' || *ps == '`')
+            *pd++ = '\\';
+         *pd++ = *ps;
+      }
+      *pd = 0;
+      snprintf(pd, cmd_size - (pd - cmd_str), "\" > %s 2>&1", tmp_filename);
 
       if (get_verbose() >= VERBOSE_INFO) {
          efputs("Going to execute: ");
@@ -24341,8 +24351,49 @@ int is_inline_attachment(const char *encoding, int message_id, const char *text,
 
 /*------------------------------------------------------------------*/
 
+/* Quote a string so that it is passed as one single argument to a command executed by
+   my_shell(). Returns FALSE if the result does not fit into dst. */
+BOOL shell_quote(char *dst, int size, const char *src) {
+   int j;
+
+   if (size < 3)
+      return FALSE;
+   j = 0;
+#ifdef OS_WINNT
+   /* cmd.exe: enclose in double quotes, '"' cannot be part of a Windows file name */
+   dst[j++] = '"';
+   for (; *src; src++) {
+      if (*src == '"')
+         continue;
+      if (j >= size - 2)
+         return FALSE;
+      dst[j++] = *src;
+   }
+   dst[j++] = '"';
+#else
+   /* POSIX shell: enclose in single quotes, replace ' by '\'' */
+   dst[j++] = '\'';
+   for (; *src; src++) {
+      if (*src == '\'') {
+         if (j + 4 >= size - 2)
+            return FALSE;
+         memcpy(dst + j, "'\\''", 4);
+         j += 4;
+      } else {
+         if (j >= size - 2)
+            return FALSE;
+         dst[j++] = *src;
+      }
+   }
+   dst[j++] = '\'';
+#endif
+   dst[j] = 0;
+   return TRUE;
+}
+
 int create_thumbnail(LOGBOOK *lbs, char *file_name) {
-   char str[1024], cmd[3000], fcmd[3500], ts[256], thumb_size[1024], thumb_options[256];
+   char str[1024], cmd[3000], fcmd[3500], ts[256], thumb_size[1024], thumb_options[256], q_file[1100],
+           q_thumb[1100], q_size[600];
    int i;
 
    if (!image_magick_exist)
@@ -24351,7 +24402,8 @@ int create_thumbnail(LOGBOOK *lbs, char *file_name) {
    if (getcfg(lbs->name, "Thumbnail size", ts, sizeof(ts))) {
       if (strcmp(ts, "0") == 0)
          return 0;
-      sprintf(thumb_size, " -thumbnail '%s'", ts);
+      shell_quote(q_size, sizeof(q_size), ts);
+      snprintf(thumb_size, sizeof(thumb_size), " -thumbnail %s", q_size);
    } else
       thumb_size[0] = 0;
 
@@ -24378,17 +24430,17 @@ int create_thumbnail(LOGBOOK *lbs, char *file_name) {
    else
       strlcat(str, ".png", sizeof(str));
 
-   if (chkext(file_name, ".pdf") || chkext(file_name, ".ps"))
-      snprintf(cmd, sizeof(cmd), "%s %s '%s[0-7]'%s '%s'", _convert_cmd, thumb_options, file_name, thumb_size,
-               str);
-   else
-      snprintf(cmd, sizeof(cmd), "%s %s '%s'%s '%s'", _convert_cmd, thumb_options, file_name, thumb_size, str);
+   /* quote file names, they can contain any character except path separators */
+   if (chkext(file_name, ".pdf") || chkext(file_name, ".ps")) {
+      strlcpy(fcmd, file_name, sizeof(fcmd));
+      strlcat(fcmd, "[0-7]", sizeof(fcmd));
+      i = shell_quote(q_file, sizeof(q_file), fcmd);
+   } else
+      i = shell_quote(q_file, sizeof(q_file), file_name);
+   if (!i || !shell_quote(q_thumb, sizeof(q_thumb), str))
+      return 0;
 
-#ifdef OS_WINNT
-                                                                                                                           for (i = 0; i < (int) strlen(cmd); i++)
-      if (cmd[i] == '\'')
-         cmd[i] = '\"';
-#endif
+   snprintf(cmd, sizeof(cmd), "%s %s %s%s %s", _convert_cmd, thumb_options, q_file, thumb_size, q_thumb);
 
    strlcpy(fcmd, "SHELL \"", sizeof(fcmd));
    strlcat(fcmd, cmd, sizeof(fcmd));
@@ -24463,11 +24515,18 @@ int get_thumb_name(const char *file_name, char *thumb_name, int size, int index)
 /*------------------------------------------------------------------*/
 
 void call_image_magick(LOGBOOK *lbs) {
-   char str[1024], cmd[1024], file_name[256], thumb_name[256], subdir[256];
+   char str[1024], cmd[3000], file_name[256], thumb_name[256], subdir[256], q_file[600], q_thumb[600];
    int cur_width, cur_height, new_size, cur_rot, new_rot, thumb_status;
 
    if (!isparam("req") || !isparam("img")) {
       show_error("Unknown IM request received");
+      return;
+   }
+
+   /* image must be an attachment of this logbook, so no directories allowed */
+   if (strchr(getparam("img"), '/') || strchr(getparam("img"), '\\') || strchr(getparam("img"), ':') ||
+       strstr(getparam("img"), "..")) {
+      show_error("Invalid image name in IM request");
       return;
    }
 
@@ -24477,14 +24536,14 @@ void call_image_magick(LOGBOOK *lbs) {
    strlcat(file_name, getparam("img"), sizeof(file_name));
    thumb_status = get_thumb_name(file_name, thumb_name, sizeof(thumb_name), 0);
 
-   sprintf(cmd, "%s -format '%%wx%%h %%c' '%s'", _identify_cmd, thumb_name);
-#ifdef OS_WINNT
-                                                                                                                           {
-   int i;
-   for (i = 0; i < (int) strlen(cmd); i++)
-      if (cmd[i] == '\'')
-         cmd[i] = '\"';
+   if (!shell_quote(q_thumb, sizeof(q_thumb), thumb_name)) {
+      show_error("Invalid image name in IM request");
+      return;
    }
+#ifdef OS_WINNT
+   snprintf(cmd, sizeof(cmd), "%s -format \"%%wx%%h %%c\" %s", _identify_cmd, q_thumb);
+#else
+   snprintf(cmd, sizeof(cmd), "%s -format '%%wx%%h %%c' %s", _identify_cmd, q_thumb);
 #endif
    my_shell(cmd, str, sizeof(str));
 
@@ -24507,47 +24566,49 @@ void call_image_magick(LOGBOOK *lbs) {
    if (thumb_status == 2)
       strsubst(thumb_name, sizeof(thumb_name), "-0", "-%d");
 
+   if (!shell_quote(q_file, sizeof(q_file), file_name) || !shell_quote(q_thumb, sizeof(q_thumb), thumb_name)) {
+      show_error("Invalid image name in IM request");
+      return;
+   }
+
+   /* comment is " <rotation>", quoted for the shell */
+#ifdef OS_WINNT
+#define IM_COMMENT "\" %d\""
+#else
+#define IM_COMMENT "' %d'"
+#endif
+
    cmd[0] = 0;
    if (strieq(getparam("req"), "rotleft")) {
       new_rot = (cur_rot + 360 - 90) % 360;
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              new_rot,
-              cur_height, new_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, new_rot, cur_height, new_rot, q_thumb);
    }
 
    if (strieq(getparam("req"), "rotright")) {
       new_rot = (cur_rot + 90) % 360;
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              new_rot,
-              cur_height, new_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, new_rot, cur_height, new_rot, q_thumb);
    }
 
    if (strieq(getparam("req"), "original")) {
-      new_size = (int) (cur_width / 1.5);
-      sprintf(cmd, "%s '%s' '%s'", _convert_cmd, file_name, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s %s", _convert_cmd, q_file, q_thumb);
    }
 
    if (strieq(getparam("req"), "smaller")) {
       new_size = (int) (cur_width / 1.5);
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              cur_rot,
-              new_size, cur_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, cur_rot, new_size, cur_rot, q_thumb);
    }
 
    if (strieq(getparam("req"), "larger")) {
       new_size = (int) (cur_width * 1.5);
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              cur_rot,
-              new_size, cur_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, cur_rot, new_size, cur_rot, q_thumb);
    }
+#undef IM_COMMENT
 
    if (cmd[0]) {
-#ifdef OS_WINNT
-                                                                                                                              int i;
-      for (i = 0; i < (int) strlen(cmd); i++)
-         if (cmd[i] == '\'')
-            cmd[i] = '\"';
-#endif
       my_shell(cmd, str, sizeof(str));
       show_http_header(NULL, TRUE, NULL, 200);
       rsputs(str);
