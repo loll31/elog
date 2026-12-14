@@ -82,21 +82,12 @@ endif (USE_PAM)
 
 set(GIT_REVISION_TMP ${GIT_REVISION}.tmp)
 
-if (CMAKE_HOST_WIN32)
-add_custom_target(git_revision_h
-  COMMAND ${CMAKE_SOURCE_DIR}/makegit.bat
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
-  COMMAND ${CMAKE_COMMAND} -E remove ${GIT_REVISION_TMP}
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/
-)
-else()
 add_custom_target(git_revision_h
   COMMAND ${CMAKE_SOURCE_DIR}/makegit > ${GIT_REVISION_TMP}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
   COMMAND ${CMAKE_COMMAND} -E remove ${GIT_REVISION_TMP}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/
 )
-endif()
 
 add_executable(elogd 
   ${CMAKE_SOURCE_DIR}/src/elogd.cxx
