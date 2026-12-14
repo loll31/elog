@@ -1881,6 +1881,33 @@ int recv_string(int sock, char *buffer, int buffer_size, int millisec) {
 SESSION_ID *_sid = NULL;
 int _n_sid;
 
+/* Fill buf with random bytes from the cryptographically secure random source of the
+   operating system. Falls back to rand() with a warning if that is not available. */
+void secure_random(unsigned char *buf, int size) {
+   static BOOL warned = FALSE;
+   BOOL ok = FALSE;
+   int i;
+
+#ifdef OS_WINNT
+   ok = BCRYPT_SUCCESS(BCryptGenRandom(NULL, buf, size, BCRYPT_USE_SYSTEM_PREFERRED_RNG));
+#else
+   int fh = open("/dev/urandom", O_RDONLY);
+   if (fh >= 0) {
+      ok = (read(fh, buf, size) == size);
+      close(fh);
+   }
+#endif
+
+   if (!ok) {
+      if (!warned) {
+         eprintf("Warning: no secure random source available, using rand()\n");
+         warned = TRUE;
+      }
+      for (i = 0; i < size; i++)
+         buf[i] = (unsigned char) (rand() & 0xFF);
+   }
+}
+
 int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
    double exp;
    time_t now;
@@ -1925,8 +1952,11 @@ int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
 
    strlcpy(_sid[new_i].user_name, user, sizeof(_sid[0].user_name));
    strlcpy(_sid[new_i].host_ip, host, sizeof(_sid[0].host_ip));
-   for (i = 0; i < 4; i++)
-      sprintf(sid + i * 4, "%04X", rand() % 0x10000);
+   /* 16 hex digits from 64 random bits */
+   unsigned char rnd[8];
+   secure_random(rnd, sizeof(rnd));
+   for (i = 0; i < 8; i++)
+      sprintf(sid + i * 2, "%02X", rnd[i]);
    sid[16] = 0;
    strlcpy(_sid[new_i].session_id, sid, sizeof(_sid[0].session_id));
    _sid[new_i].time = now;
@@ -13582,7 +13612,13 @@ int save_user_config(LOGBOOK *lbs, const char *user, BOOL new_user) {
          mxml_add_node(node, "email", getparam("new_user_email"));
 
       if (!first_user && (self_register == 3 || self_register == 4)) {
-         code = rand() + (rand() << 16);
+         /* positive random activation code, 0 and 1 have special meanings (active/inactive) */
+         unsigned char rnd[4];
+         secure_random(rnd, sizeof(rnd));
+         code = (int) (((unsigned) rnd[0] << 24 | (unsigned) rnd[1] << 16 | (unsigned) rnd[2] << 8 | rnd[3])
+                       & 0x7FFFFFFF);
+         if (code < 2)
+            code += 2;
          sprintf(str, "%d", code);
          mxml_add_node(node, "inactive", str);
       } else
@@ -14194,8 +14230,11 @@ int activate_user(LOGBOOK *lbs, char *user_name, int code) {
    else
       strlcpy(logbook, lbs->name, sizeof(logbook));
 
+   /* inactive is 0 for active users, 1 for users deactivated by the administrator,
+      and holds the activation code for users waiting for activation */
+   inactive = 0;
    get_user_line(lbs, user_name, NULL, NULL, user_email, NULL, NULL, &inactive);
-   if (code != inactive) {
+   if (inactive == 0 || inactive == 1 || code != inactive) {
       show_error(loc("Invalid activation code"));
       return FALSE;
    }
@@ -14300,8 +14339,10 @@ void show_forgot_pwd_page(LOGBOOK *lbs) {
             }
 
             /* create random password */
+            unsigned char rnd[16];
+            secure_random(rnd, sizeof(rnd));
             for (i = 0; i < 16; i++)
-               pwd[i] = 'A' + (rand() % 25);
+               pwd[i] = 'A' + (rnd[i] % 25);
             pwd[i] = 0;
 
             /* send email with new password */

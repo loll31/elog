@@ -136,7 +136,7 @@ if(USE_PAM)
 endif(USE_PAM)
 
 if (WIN32)
-   target_link_libraries(elogd ws2_32 wsock32 advapi32 shlwapi crypt32)
+   target_link_libraries(elogd ws2_32 wsock32 advapi32 shlwapi crypt32 bcrypt)
    target_link_libraries(elog ws2_32 wsock32 crypt32)
 endif()
 

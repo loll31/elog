@@ -85,6 +85,7 @@
 #include <errno.h>
 
 #include <shlwapi.h>
+#include <bcrypt.h>
 
 #else
 
