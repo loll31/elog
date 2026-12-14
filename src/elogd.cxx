@@ -2049,7 +2049,7 @@ void compose_email_header(LOGBOOK *lbs, const char *subject, char *from, char *t
 
    strlcat(mail_text, "To: ", size);
 
-   if (getcfg(lbs->name, "Omit Email to", str, sizeof(str)) && atoi(str) == 1)
+   if (getcfg(lbs ? lbs->name : NULL, "Omit Email to", str, sizeof(str)) && atoi(str) == 1)
       strlcat(mail_text, "ELOG", size);
    else
       strlcat(mail_text, to, size);
@@ -2096,10 +2096,10 @@ void compose_email_header(LOGBOOK *lbs, const char *subject, char *from, char *t
    } else
       strlcpy(str, "elog.org", sizeof(str));
 
-   if (message_id)
+   if (message_id && lbs)
       snprintf(mail_text + strlen(mail_text), size - strlen(mail_text) - 1, "Message-ID: <%s-%d@%s>\r\n",
                lbs->name_enc, message_id, str);
-   if (reply_id)
+   if (reply_id && lbs)
       snprintf(mail_text + strlen(mail_text), size - strlen(mail_text) - 1, "In-Reply-To: <%s-%d@%s>\r\n",
                lbs->name_enc, reply_id, str);
 
@@ -2173,7 +2173,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
 
    /* connect to remote node port on SMTP port */
    int smtp_port = 25;
-   if (getcfg(lbs->name, "SMTP port", str, strsize))
+   if (getcfg(lbs ? lbs->name : NULL, "SMTP port", str, strsize))
       smtp_port = atoi(str);
 
    memset(&bind_addr, 0, sizeof(bind_addr));
@@ -2212,7 +2212,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
       write_logfile(lbs, str);
    } while (str[0]);
 
-   if (getcfg(lbs->name, "SMTP username", str, strsize)) {
+   if (getcfg(lbs ? lbs->name : NULL, "SMTP username", str, strsize)) {
 
       snprintf(str, strsize - 1, "EHLO %s\r\n", host_name);
       send(s, str, strlen(str), 0);
@@ -2246,7 +2246,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
    }
 
    /* optional authentication */
-   if (getcfg(lbs->name, "SMTP username", str, strsize)) {
+   if (getcfg(lbs ? lbs->name : NULL, "SMTP username", str, strsize)) {
 
       snprintf(str, strsize - 1, "AUTH LOGIN\r\n");
       send(s, str, strlen(str), 0);
@@ -2273,7 +2273,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
       if (!check_smtp_error(str, 334, error, error_size))
          goto smtp_error;
 
-      getcfg(lbs->name, "SMTP username", decoded, sizeof(decoded));
+      getcfg(lbs ? lbs->name : NULL, "SMTP username", decoded, sizeof(decoded));
       base64_encode((unsigned char *) decoded, (unsigned char *) str, strsize);
       strcat(str, "\r\n");
       send(s, str, strlen(str), 0);
@@ -2293,7 +2293,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
       if (!check_smtp_error(str, 334, error, error_size))
          goto smtp_error;
 
-      getcfg(lbs->name, "SMTP password", str, strsize);
+      getcfg(lbs ? lbs->name : NULL, "SMTP password", str, strsize);
       strcat(str, "\r\n");
       send(s, str, strlen(str), 0);
       if (get_verbose() >= VERBOSE_INFO)
