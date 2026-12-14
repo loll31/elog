@@ -30637,36 +30637,32 @@ void server_loop(void) {
                  str, resource_dir);
    }
 
-   /* check for ImageMagick */
-   strlcpy(_convert_cmd, "convert", sizeof(_convert_cmd));
-   strlcpy(_identify_cmd, "identify", sizeof(_convert_cmd));
-   sprintf(str, "%s -version", _convert_cmd);
-   my_shell(str, str, sizeof(str));
-   image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
-   if (!image_magick_exist) {
-      strlcpy(_convert_cmd, "/usr/bin/convert", sizeof(_convert_cmd));
-      strlcpy(_identify_cmd, "/usr/bin/identify", sizeof(_convert_cmd));
-      sprintf(str, "%s -version", _convert_cmd);
-      my_shell(str, str, sizeof(str));
-      image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
-   }
-   if (!image_magick_exist) {
-      strlcpy(_convert_cmd, "/usr/local/bin/convert", sizeof(_convert_cmd));
-      strlcpy(_identify_cmd, "/usr/local/bin/identify", sizeof(_convert_cmd));
-      sprintf(str, "%s -version", _convert_cmd);
-      my_shell(str, str, sizeof(str));
-      image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
-   }
-   if (!image_magick_exist) {
-      strlcpy(_convert_cmd, "/opt/local/bin/convert", sizeof(_convert_cmd));
-      strlcpy(_identify_cmd, "/opt/local/bin/identify", sizeof(_convert_cmd));
-      sprintf(str, "%s -version", _convert_cmd);
-      my_shell(str, str, sizeof(str));
-      image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
+   /* check for ImageMagick, prefer "magick" of ImageMagick 7, where "convert"
+      and "identify" are deprecated and print a warning, then fall back to
+      "convert" and "identify" of ImageMagick 6 */
+   {
+      const char *im_dir[] = {"", "/usr/bin/", "/usr/local/bin/", "/opt/homebrew/bin/", "/opt/local/bin/"};
+      int n_dir = sizeof(im_dir) / sizeof(im_dir[0]);
+
+      image_magick_exist = FALSE;
+      for (int v = 7; v >= 6 && !image_magick_exist; v--) {
+         for (i = 0; i < n_dir && !image_magick_exist; i++) {
+            if (v == 7) {
+               snprintf(_convert_cmd, sizeof(_convert_cmd), "%smagick", im_dir[i]);
+               snprintf(_identify_cmd, sizeof(_identify_cmd), "%smagick identify", im_dir[i]);
+            } else {
+               snprintf(_convert_cmd, sizeof(_convert_cmd), "%sconvert", im_dir[i]);
+               snprintf(_identify_cmd, sizeof(_identify_cmd), "%sidentify", im_dir[i]);
+            }
+            snprintf(str, sizeof(str), "%s -version", _convert_cmd);
+            my_shell(str, str, sizeof(str));
+            image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
+         }
+      }
    }
 
    if (image_magick_exist)
-      eprintf("ImageMagick detected\n");
+      eprintf("ImageMagick detected, using \"%s\"\n", _convert_cmd);
    else
       eprintf("ImageMagick NOT detected. Image scaling will not work.\n");
 
