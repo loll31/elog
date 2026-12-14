@@ -55,6 +55,18 @@ extern LOGBOOK *lb_list;
 
 #ifdef HAVE_KRB5
 
+static void krb5_error_str(krb5_context context, krb5_error_code error, const char *prefix, char *error_str,
+                           int error_size)
+{
+   const char *msg;
+
+   msg = krb5_get_error_message(context, error);
+   strlcpy(error_str, prefix, error_size);
+   strlcat(error_str, msg, error_size);
+   strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+   krb5_free_error_message(context, msg);
+}
+
 int auth_verify_password_krb5(LOGBOOK * lbs, const char *user, const char *password, char *error_str,
                               int error_size)
 {
@@ -74,37 +86,38 @@ int auth_verify_password_krb5(LOGBOOK * lbs, const char *user, const char *passw
       strlcat(str, realm, sizeof(str));
    }
    if ((error = krb5_parse_name(context, str, &princ)) != 0) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+      krb5_error_str(context, error, "<b>Kerberos error:</b><br>", error_str, error_size);
+      krb5_free_context(context);
       return FALSE;
    }
 
    error = krb5_unparse_name(context, princ, &princ_name);
    if (error) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+      krb5_error_str(context, error, "<b>Kerberos error:</b><br>", error_str, error_size);
+      krb5_free_principal(context, princ);
+      krb5_free_context(context);
       return FALSE;
    }
 
-   sprintf(str, "Using %s as server principal for authentication", princ_name);
+   snprintf(str, sizeof(str), "Using %s as server principal for authentication", princ_name);
    write_logfile(lbs, str);
+   free(princ_name);
 
    memset(&options, 0, sizeof(options));
    krb5_get_init_creds_opt_init(&options);
    memset(&creds, 0, sizeof(creds));
    error = krb5_get_init_creds_password(context, &creds, princ,
                                         (char *) password, NULL, NULL, 0, NULL, &options);
-
-   krb5_free_context(context);
+   if (!error)
+      krb5_free_cred_contents(context, &creds);
 
    if (error && error != KRB5KDC_ERR_PREAUTH_FAILED && error != KRB5KDC_ERR_C_PRINCIPAL_UNKNOWN) {
-      sprintf(error_str, "<b>Kerberos error %d:</b><br>", error);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
-      return FALSE;
+      snprintf(str, sizeof(str), "<b>Kerberos error %d:</b><br>", error);
+      krb5_error_str(context, error, str, error_str, error_size);
    }
+
+   krb5_free_principal(context, princ);
+   krb5_free_context(context);
 
    if (error)
       return FALSE;
@@ -133,16 +146,22 @@ int auth_change_password_krb5(LOGBOOK * lbs, const char *user, const char *old_p
       strlcat(str, realm, sizeof(str));
    }
    if ((error = krb5_parse_name(context, str, &princ)) != 0) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+      krb5_error_str(context, error, "<b>Kerberos error:</b><br>", error_str, error_size);
+      krb5_free_context(context);
       return FALSE;
    }
 
    error = krb5_unparse_name(context, princ, &princ_name);
+   if (error) {
+      krb5_error_str(context, error, "<b>Kerberos error:</b><br>", error_str, error_size);
+      krb5_free_principal(context, princ);
+      krb5_free_context(context);
+      return FALSE;
+   }
 
-   sprintf(str, "Using %s as server principal for authentication", princ_name);
+   snprintf(str, sizeof(str), "Using %s as server principal for authentication", princ_name);
    write_logfile(lbs, str);
+   free(princ_name);
 
    memset(&options, 0, sizeof(options));
    krb5_get_init_creds_opt_init(&options);
@@ -154,39 +173,48 @@ int auth_change_password_krb5(LOGBOOK * lbs, const char *user, const char *old_p
    error = krb5_get_init_creds_password(context, &creds, princ,
                                         (char *) old_pwd, NULL, NULL, 0, "kadmin/changepw", &options);
    if (error) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+      krb5_error_str(context, error, "<b>Kerberos error:</b><br>", error_str, error_size);
+      krb5_free_principal(context, princ);
+      krb5_free_context(context);
       return FALSE;
    }
 
+   memset(&result_code_string, 0, sizeof(result_code_string));
+   memset(&result_string, 0, sizeof(result_string));
    error = krb5_set_password(context, &creds, (char *) new_pwd, princ,
                              &result_code, &result_code_string, &result_string);
    if (error) {
-      strlcpy(error_str, "<b>Kerberos error:</b><br>", error_size);
-      strlcat(error_str, krb5_get_error_message(context, error), error_size);
-      strlcat(error_str, ".<br>Please check your Kerberos configuration.", error_size);
+      krb5_error_str(context, error, "<b>Kerberos error:</b><br>", error_str, error_size);
+      krb5_free_cred_contents(context, &creds);
+      krb5_free_principal(context, princ);
+      krb5_free_context(context);
       return FALSE;
    }
 
    if (result_code > 0) {
+      error_str[0] = 0;
       if (result_code_string.length > 0) {
-         strlcpy(error_str, result_code_string.data, error_size);
-         if ((int) result_code_string.length < error_size)
-            error_str[result_code_string.length] = 0;
+         n = (int) result_code_string.length < error_size ? (int) result_code_string.length : error_size - 1;
+         memcpy(error_str, result_code_string.data, n);
+         error_str[n] = 0;
       }
       if (result_string.length > 0) {
          strlcat(error_str, ": ", error_size);
-         n = strlen(error_str) + result_string.length;
-         strlcat(error_str, result_string.data, error_size);
-         if (n < error_size)
-            error_str[n] = 0;
+         n = strlen(error_str);
+         if (n + (int) result_string.length < error_size) {
+            memcpy(error_str + n, result_string.data, result_string.length);
+            error_str[n + result_string.length] = 0;
+         } else {
+            memcpy(error_str + n, result_string.data, error_size - n - 1);
+            error_str[error_size - 1] = 0;
+         }
       }
    }
 
    krb5_free_data_contents(context, &result_code_string);
    krb5_free_data_contents(context, &result_string);
    krb5_free_cred_contents(context, &creds);
+   krb5_free_principal(context, princ);
    krb5_get_init_creds_opt_free(context, &options);
    krb5_free_context(context);
 
@@ -206,6 +234,8 @@ int ldap_init(LOGBOOK *lbs, char *error_str, int error_size)
    char str[512], ldap_server[256];
    int ii, version;
    
+   str[0] = 0;
+
    // Read Config file
    if (getcfg(lbs->name, "LDAP server", ldap_server, sizeof(ldap_server))) {
       strlcpy(str, ldap_server, sizeof(str));
@@ -259,6 +289,7 @@ int auth_verify_password_ldap(LOGBOOK *lbs, const char *user, const char *passwo
    
    ldap_ld = NULL;
    memset(&ldap_bindDN[0], 0, sizeof(ldap_bindDN));
+   str[0] = 0;
 
    if (!strcmp(password, "")) {
       strlcpy(error_str, "<b>LDAP authentication failed, no password provided</b>", error_size);
@@ -274,7 +305,7 @@ int auth_verify_password_ldap(LOGBOOK *lbs, const char *user, const char *passwo
    
    // Form LDAP bind DN (distinguished name):
    // login_attr=user,ldap_userbase, e.g. uid=tuser,ou=People,dc=example,dc=org
-   sprintf(ldap_bindDN,"%s=%s,%s",ldap_login_attr,user,ldap_userbase);
+   snprintf(ldap_bindDN, sizeof(ldap_bindDN), "%s=%s,%s", ldap_login_attr, user, ldap_userbase);
    
    strlcat(str, "Connecting as: ", sizeof(str));
    strlcat(str, ldap_bindDN, sizeof(str));
@@ -314,6 +345,9 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    struct timeval timeOut = {3,0}; // 3 second connection/search timeout
                                    // zerotime.tv_sec = zerotime.tv_usec = 0L;
    
+   str[0] = 0;
+   usergn[0] = usersn[0] = useremail[0] = 0;
+
    write_logfile(lbs, "New user: getting userdata from LDAP...");
    
    if(!ldap_init(lbs,error_str,error_size)) {
@@ -333,7 +367,7 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    }
    
    // form LDAP filter to find the user;
-   sprintf(filter, "(%s=%s)", ldap_login_attr, user);
+   snprintf(filter, sizeof(filter), "(%s=%s)", ldap_login_attr, user);
    
    // below based on: http://www.djack.com.pl/modules.php?name=FAQ&myfaq=yes&xmyfaq=yes&id_cat=7&id=183 (code errors!)
    // AND on: http://www-archive.mozilla.org/directory/csdk-docs/example.htm
@@ -386,13 +420,13 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    ldap_msgfree(result);
    ldap_unbind(ldap_ld);
    
-   sprintf(fullname, "%s %s", usergn, usersn);
+   snprintf(fullname, sizeof(fullname), "%s %s", usergn, usersn);
    
    // Add user from LDAP in the local password file
    // do not allow HTML in user name
    strencode2(user_enc, user, sizeof(user_enc));
    
-   sprintf(lbs_str, "/list/user[name=%s]", user_enc);
+   snprintf(lbs_str, sizeof(lbs_str), "/list/user[name=%s]", user_enc);
    node = mxml_find_node(lbs->pwd_xml_tree, lbs_str);
    node = mxml_find_node(lbs->pwd_xml_tree, "/list");
    if (!node) {
@@ -402,12 +436,12 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    node = mxml_add_node(node, "user", NULL);
    mxml_add_node(node, "name", user_enc); // add user login from LDAP;
    
-   do_crypt(password, user_str, sizeof(str));
+   do_crypt(password, user_str, sizeof(user_str));
    npwd = mxml_add_node(node, "password", user_str); // add user password;
    
    if (npwd) mxml_add_attribute(npwd, "encoding", "SHA256"); // user password is encoded;
    
-   strencode2(user_str, fullname, sizeof(str));  // add full user name from LDAP;
+   strencode2(user_str, fullname, sizeof(user_str));  // add full user name from LDAP;
    mxml_add_node(node, "full_name", user_str);
    
    mxml_add_node(node, "last_logout", "0");      // last logout;
@@ -416,7 +450,7 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    mxml_add_node(node, "email", useremail);      // add user email from LDAP;
    mxml_add_node(node, "inactive", "0");
    
-   sprintf(str,"New user: %s, %s added", user_enc, useremail);
+   snprintf(str, sizeof(str), "New user: %s, %s added", user_enc, useremail);
    write_logfile(lbs, str);
    return TRUE;
 }
@@ -455,7 +489,8 @@ int elog_conv(int num_msg, const struct pam_message **mess, struct pam_response 
    /* this is the password we got through the UI, this is put into the 
     * response, and given to pam_authenticate */
    if(!(resptok = strdup((const char *)my_data))) {
-      free(resp);
+      free(*resp);
+      *resp = NULL;
       return (PAM_BUF_ERR);
    }
 
@@ -482,7 +517,7 @@ int auth_verify_password_pam(LOGBOOK *lbs, const char *user, const char *passwor
    elog_pam_conv.appdata_ptr = (char *)password;
 
    /* start PAM auth procedure */
-   sprintf(str, "[PAM] Starting authentication for user %s", user);
+   snprintf(str, sizeof(str), "[PAM] Starting authentication for user %s", user);
    write_logfile(lbs, str);
    retval = pam_start("elogd", user, &elog_pam_conv, &pamh);
 
@@ -499,9 +534,9 @@ int auth_verify_password_pam(LOGBOOK *lbs, const char *user, const char *passwor
    verified = (retval == PAM_SUCCESS);
   
    if(verified) 
-      sprintf(str, "[PAM] Authentication successful for user %s", user);
+      snprintf(str, sizeof(str), "[PAM] Authentication successful for user %s", user);
    else
-      sprintf(str, "[PAM] Authentication not successful for user %s", user);
+      snprintf(str, sizeof(str), "[PAM] Authentication not successful for user %s", user);
    write_logfile(lbs, str);
 
    if(pam_end(pamh, retval) != PAM_SUCCESS) {
@@ -541,10 +576,10 @@ int auth_change_password_file(LOGBOOK * lbs, const char *user, const char *new_p
    if (lbs == NULL)
       lbs = get_first_lbs_with_global_passwd();
 
-   if (!lbs->pwd_xml_tree)
+   if (lbs == NULL || !lbs->pwd_xml_tree)
       return FALSE;
 
-   sprintf(str, "/list/user[name=%s]/password", user);
+   snprintf(str, sizeof(str), "/list/user[name=%s]/password", user);
    node = mxml_find_node(lbs->pwd_xml_tree, str);
    if (node == NULL)
       return FALSE;

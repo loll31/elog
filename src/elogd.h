@@ -70,7 +70,12 @@
 #define DIR_SEPARATOR '\\'
 #define DIR_SEPARATOR_STR "\\"
 
+#if _MSC_VER < 1900
+/* before Visual Studio 2015 there is no C99 snprintf; note that _snprintf does
+   not terminate the string on overflow */
 #define snprintf _snprintf
+#define vsnprintf _vsnprintf
+#endif
 #define strcasestr StrStrIA
 
 #include <windows.h>
@@ -304,7 +309,7 @@ int read_password(char *pwd, int size);
 int getcfg(const char *group, const char *param, char *value, int vsize);
 int build_subst_list(LOGBOOK * lbs, char list[][NAME_LENGTH], char value[][NAME_LENGTH],
                      char attrib[][NAME_LENGTH], BOOL format_date);
-void highlight_searchtext(regex_t * re_buf, char *src, char *dst, BOOL hidden);
+void highlight_searchtext(regex_t * re_buf, char *src, char *dst, int dst_size, BOOL hidden);
 int parse_config_file(char *config_file);
 PMXML_NODE load_password_file(LOGBOOK * lbs, char *error, int error_size);
 int load_password_files(void);
