@@ -8069,7 +8069,7 @@ void show_html_header(LOGBOOK *lbs, BOOL expires, const char *title, BOOL close_
          xfree(buf);
       }
    } else {
-      rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css\">\n");
+      rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css?v=%s\">\n", script_version());
    }
 
    if (lbs != NULL && getcfg(lbs->name, "CSS", str, sizeof(str)))
@@ -8136,7 +8136,7 @@ void show_standard_header(LOGBOOK *lbs, BOOL expires, const char *title, const c
       rsprintf("logbook = \"%s\";\n", lbs->name_enc);
       rsprintf("//-->\n");
       rsprintf("</script>\n");
-      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js\"></script>\n\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js?v=%s\"></script>\n\n", script_version());
       rsprintf("</head>\n");
    } else
       show_html_header(lbs, expires, title, TRUE, rss_feed, cookie, FALSE, refresh, 200);
@@ -8778,7 +8778,7 @@ void show_error(const char *error) {
    rsprintf("<html><head>\n");
    rsprintf("<META NAME=\"ROBOTS\" CONTENT=\"NOINDEX, NOFOLLOW\">\n");
    rsprintf("<title>%s</title>\n", loc("ELOG error"));
-   rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css\">\n");
+   rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css?v=%s\">\n", script_version());
    rsprintf("</head>\n");
 
    rsprintf("<body><center>\n");
@@ -9679,8 +9679,8 @@ void show_date_selector(int day, int month, int year, const char *index) {
 
    rsprintf("  document.write(\"&nbsp;&nbsp;\");\n");
    rsprintf("  document.write(\"<a href=\\\"javascript:opencal('%s')\\\">\");\n", index);
-   rsprintf("  document.writeln(\"<img src=\\\"cal.png\\\" align=\\\"middle\\\" border=\\\"0\\\"");
-   rsprintf("alt=\\\"%s\\\"></a>\");\n", loc("Pick a date"));
+   rsprintf("  document.writeln(\"<img class=\\\"eicon-img\\\" src=\\\"icons/svg/calendar.svg\\\" width=\\\"18\\\" height=\\\"18\\\" ");
+   rsprintf("alt=\\\"%s\\\" title=\\\"%s\\\"></a>\");\n", loc("Pick a date"), loc("Pick a date"));
 
    rsprintf("//-->\n");
    rsprintf("</script>&nbsp;&nbsp;\n");
@@ -9740,8 +9740,8 @@ void show_time_selector(int hour, int min, int sec, const char *index) {
 
    rsprintf("  document.write(\"&nbsp;&nbsp;\");\n");
    rsprintf("  document.write(\"<a href=\\\"javascript:settime_%s()\\\">\");\n", index);
-   rsprintf("  document.writeln(\"<img src=\\\"clock.png\\\" align=\\\"middle\\\" border=\\\"0\\\" ");
-   rsprintf("alt=\\\"%s\\\"></a>\");\n", loc("Insert current time"));
+   rsprintf("  document.writeln(\"<img class=\\\"eicon-img\\\" src=\\\"icons/svg/clock.svg\\\" width=\\\"18\\\" height=\\\"18\\\" ");
+   rsprintf("alt=\\\"%s\\\" title=\\\"%s\\\"></a>\");\n", loc("Insert current time"), loc("Insert current time"));
 
    rsprintf("//-->\n");
    rsprintf("</script>\n");
@@ -9862,14 +9862,198 @@ void attrib_from_param(int n_attr, char attrib[MAX_N_ATTR][NAME_LENGTH]) {
 
 /*------------------------------------------------------------------*/
 
+/* SVG icons from themes/<theme>/icons/svg/<name>.svg, put inline into the page
+   so that their colour can be set with CSS (stroke="currentColor") */
+
+#define N_SVG_CACHE 128
+
+static struct {
+   char name[40];
+   char theme[80];
+   char *body;
+} svg_cache[N_SVG_CACHE];
+static int n_svg_cache = 0;
+
+static char *svg_read_body(const char *theme, const char *name) {
+   char file_name[MAX_PATH_LENGTH], *buf, *p, *e;
+   FILE *f;
+   int size;
+
+   snprintf(file_name, sizeof(file_name), "%sthemes%c%s%cicons%csvg%c%s.svg", resource_dir, DIR_SEPARATOR,
+            theme, DIR_SEPARATOR, DIR_SEPARATOR, DIR_SEPARATOR, name);
+   f = fopen(file_name, "rb");
+   if (f == NULL)
+      return NULL;
+   fseek(f, 0, SEEK_END);
+   size = TELL(fileno(f));
+   fseek(f, 0, SEEK_SET);
+   buf = (char *) xmalloc(size + 1);
+   size = (int) fread(buf, 1, size, f);
+   buf[size] = 0;
+   fclose(f);
+
+   /* keep only what is between <svg ...> and </svg> */
+   p = strstr(buf, "<svg");
+   e = strstr(buf, "</svg>");
+   if (p == NULL || e == NULL || (p = strchr(p, '>')) == NULL || p > e) {
+      xfree(buf);
+      return NULL;
+   }
+   *e = 0;
+   memmove(buf, p + 1, strlen(p + 1) + 1);
+
+   /* the colour of filled dots follows the stroke colour */
+   while ((p = strstr(buf, "\"#606060\"")) != NULL) {
+      memmove(p + 13, p + 9, strlen(p + 9) + 1);
+      memcpy(p, "\"currentColor\"", 14);
+   }
+   return buf;
+}
+
+const char *svg_icon_body(const char *name) {
+   int i;
+   char *body;
+
+   for (i = 0; i < n_svg_cache; i++)
+      if (strcmp(svg_cache[i].name, name) == 0 && strcmp(svg_cache[i].theme, theme_name) == 0)
+         return svg_cache[i].body;
+
+   body = svg_read_body(theme_name, name);
+   if (body == NULL && !strieq(theme_name, "default"))
+      body = svg_read_body("default", name);
+   if (body == NULL)
+      body = xstrdup("");
+
+   if (n_svg_cache < N_SVG_CACHE) {
+      strlcpy(svg_cache[n_svg_cache].name, name, sizeof(svg_cache[0].name));
+      strlcpy(svg_cache[n_svg_cache].theme, theme_name, sizeof(svg_cache[0].theme));
+      svg_cache[n_svg_cache].body = body;
+      n_svg_cache++;
+   }
+   return body;
+}
+
+/* write an icon as inline SVG into buf, empty string if the icon does not exist */
+void svg_icon_str(char *buf, int bufsize, const char *name, int size, const char *title) {
+   const char *body = svg_icon_body(name);
+   char t[512];
+   int i, j;
+
+   if (!body[0]) {
+      buf[0] = 0;
+      return;
+   }
+
+   /* escape the title */
+   t[0] = 0;
+   for (i = j = 0; title && title[i] && j < (int) sizeof(t) - 7; i++) {
+      const char *e = title[i] == '<' ? "&lt;" : title[i] == '>' ? "&gt;" : title[i] == '&' ? "&amp;" :
+                      title[i] == '"' ? "&quot;" : NULL;
+      if (e) {
+         strcpy(t + j, e);
+         j += (int) strlen(e);
+      } else
+         t[j++] = title[i];
+      t[j] = 0;
+   }
+
+   snprintf(buf, bufsize, "<svg class=\"eicon\" width=\"%d\" height=\"%d\" viewBox=\"0 0 24 24\" fill=\"none\" "
+            "stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"%s>"
+            "%s%s%s%s</svg>", size, size, t[0] ? " role=\"img\"" : " aria-hidden=\"true\"",
+            t[0] ? "<title>" : "", t, t[0] ? "</title>" : "", body);
+}
+
+void rsicon_svg(const char *name, int size, const char *title) {
+   char str[4096];
+
+   svg_icon_str(str, sizeof(str), name, size, title);
+   rsputs(str);
+}
+
+/* icon for a menu command, by its English name */
+const char *menu_icon_name(const char *cmd) {
+   static const char *map[][2] = {
+      {"List", "list"}, {"New", "file-plus"}, {"Edit", "edit"}, {"Delete", "trash-2"},
+      {"Reply", "corner-up-left"}, {"Duplicate", "copy"}, {"Find", "search"}, {"Search", "search"},
+      {"Select", "check-square"}, {"Import", "upload"}, {"Config", "settings"}, {"Last x", "clock"},
+      {"Last day", "clock"}, {"Help", "help-circle"}, {"Download", "download"}, {"Copy to", "folder-plus"},
+      {"Move to", "folder"}, {"Login", "log-in"}, {"Logout", "log-out"}, {"Admin", "tool"},
+      {"Synchronize", "refresh-cw"}, {"Upload", "upload"}, {"Back", "arrow-left"},
+      {"Change password", "key"}, {"Full", "align-justify"}, {"Summary", "align-left"},
+      {"Threaded", "git-branch"}, {"Collapse", "chevrons-up"}, {"Expand", "chevrons-down"},
+      {"Hide attachments", "eye-off"}, {"Show attachments", "paperclip"}, {"Submit", "send"},
+      {"Save", "save"}, {"Preview", "eye"}, {"Cancel", "x"}, {"Logbooks", "home"},
+      {NULL, NULL}
+   };
+   int i;
+
+   for (i = 0; map[i][0]; i++)
+      if (strieq(cmd, map[i][0]))
+         return map[i][1];
+   if (strnieq(cmd, "Last ", 5))
+      return "clock";
+   return NULL;
+}
+
+/* icon as string, for use in rsprintf() arguments (eight calls can be used in one statement) */
+const char *svg_img(const char *name, const char *title) {
+   static char buf[8][4096];
+   static int i = 0;
+
+   i = (i + 1) % 8;
+   svg_icon_str(buf[i], sizeof(buf[i]), name, 16, title);
+   return buf[i];
+}
+
+BOOL menu_icons(LOGBOOK *lbs) {
+   char str[80];
+
+   if (getcfg(lbs ? lbs->name : "global", "Menu icons", str, sizeof(str)))
+      return atoi(str) != 0;
+   return TRUE;
+}
+
+/* one command of a menu row: icon plus text, or text only for an inactive or current item (href == NULL) */
+void rsmenu_item(LOGBOOK *lbs, const char *href, const char *cmd, const char *label, BOOL current) {
+   const char *icon = menu_icon_name(cmd);
+
+   if (href)
+      rsprintf("<a class=\"menucmd%s\" href=\"%s\">", current ? " current" : "", href);
+   else
+      rsprintf("<span class=\"menucmd%s\">", current ? " current" : " inactive");
+   if (icon && menu_icons(lbs))
+      rsicon_svg(icon, 16, NULL);
+   rsprintf("<span>%s</span>", label);
+   rsprintf(href ? "</a>\n" : "</span>\n");
+}
+
+/*------------------------------------------------------------------*/
+
+/* toolbar button of the ELCode editor and of image attachments */
 void ricon(const char *name, const char *comment, const char *onclick) {
-   rsprintf
-           ("<img align=\"middle\" name=\"%s\" src=\"icons/elc_%s.png\" alt=\"%s\" title=\"%s\" border=\"0\"\n",
-            name, name, comment, comment);
-   rsprintf(" onclick=\"%s\"", onclick);
-   rsprintf(" onmousedown=\"document.images.%s.src='icons/eld_%s.png'\"\n", name, name);
-   rsprintf(" onmouseup=\"document.images.%s.src='icons/elc_%s.png'\"\n", name, name);
-   rsprintf(" onmouseover=\"this.style.cursor='pointer';\" />\n");
+   static const char *map[][2] = {
+      {"bold", "bold"}, {"italic", "italic"}, {"underline", "underline"}, {"center", "align-center"},
+      {"url", "link"}, {"email", "mail"}, {"image", "image"}, {"quote", "quote"}, {"list", "list-bullet"},
+      {"table", "table"}, {"heading", "heading"}, {"line", "minus"}, {"anchor", "anchor"}, {"code", "code"},
+      {"clock", "clock"}, {"smile", "smile"}, {"smaller", "zoom-out"}, {"original", "image-original"},
+      {"larger", "zoom-in"}, {"rotleft", "rotate-ccw"}, {"rotright", "rotate-cw"}, {"delatt", "trash-2"},
+      {NULL, NULL}
+   };
+   const char *icon = name;
+   int i;
+
+   for (i = 0; map[i][0]; i++)
+      if (strcmp(name, map[i][0]) == 0)
+         icon = map[i][1];
+
+   rsprintf("<button type=\"button\" class=\"toolbtn%s\" id=\"tb_%s\" title=\"%s\" aria-label=\"%s\" onclick=\"%s\">",
+            strcmp(name, "delatt") == 0 ? " danger" : "", name, comment, comment, onclick);
+   rsicon_svg(icon, 18, NULL);
+   rsprintf("</button>\n");
+}
+
+void rtoolsep() {
+   rsprintf("<span class=\"toolsep\"></span>\n");
 }
 
 /*------------------------------------------------------------------*/
@@ -10834,13 +11018,13 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("function switch_smileys()\n");
    rsprintf("{\n");
    rsprintf("   s = document.getElementById('smileyRow');\n");
-   rsprintf("   i = document.getElementById('smileyIcon');\n");
+   rsprintf("   i = document.getElementById('tb_smile');\n");
    rsprintf("   if (s.style.display == 'none') {\n");
    rsprintf("     s.style.display = 'table-row';\n");
-   rsprintf("     i.src = 'icons/eld_smile.png';\n");
+   rsprintf("     i.classList.add('active');\n");
    rsprintf("   } else {\n");
    rsprintf("     s.style.display = 'none';\n");
-   rsprintf("     i.src = 'icons/elc_smile.png';\n");
+   rsprintf("     i.classList.remove('active');\n");
    rsprintf("   }\n");
    rsprintf("}\n\n");
 
@@ -10965,7 +11149,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
    /* optionally load ELCode JavaScript code */
    if (enc_selected == 0)
-      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js\"></script>\n\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js?v=%s\"></script>\n\n", script_version());
 
    /* optionally load Markdown toolbar JavaScript code */
    if (enc_selected == 3)
@@ -11074,7 +11258,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    /* default cmd */
    rsprintf("<input type=hidden name=cmd value=\"%s\">\n", loc("Update"));
 
-   rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
+   rsprintf("<input type=\"submit\" class=\"primary\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
             loc("Submit"));
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
@@ -11091,7 +11275,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
               loc("Restore"));
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return check_delete();\">\n",
+      rsprintf("<input type=\"submit\" name=\"cmd\" class=\"danger\" value=\"%s\" onClick=\"return check_delete();\">\n",
                loc("Delete"));
    else
       rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
@@ -11862,10 +12046,10 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       ricon("italic", loc("Italics text CTRL+I"), "elcode(document.form1.Text, 'I','')");
       ricon("underline", loc("Underlined text CTRL+U"), "elcode(document.form1.Text, 'U','')");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("center", loc("Centered text"), "elcode(document.form1.Text, 'CENTER','')");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("url", loc("Insert hyperlink"), "queryURL(document.form1.Text)");
       ricon("email", loc("Insert email"), "elcode(document.form1.Text, 'EMAIL','')");
 
@@ -11874,7 +12058,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       strlcat(str, "menubar=no,status=no,scrollbars=no,location=no,resizable=yes')", sizeof(str));
       ricon("image", loc("Insert image CTRL+M"), str);
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("quote", loc("Insert quote"), "elcode(document.form1.Text, 'QUOTE','')");
       ricon("list", loc("Insert list CTRL+L"), "elcode(document.form1.Text, 'LIST','')");
       ricon("table", loc("Insert table"), "elcode(document.form1.Text, 'TABLE','')");
@@ -11882,14 +12066,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       ricon("line", loc("Insert horizontal line"), "elcode(document.form1.Text, 'LINE','')");
       ricon("anchor", loc("Insert anchor point"), "elcode(document.form1.Text, 'ANCHOR','')");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("code", loc("Insert code CTRL+O"), "elcode(document.form1.Text, 'CODE','')");
 
-      rsprintf(
-              " <img align=\"middle\" id=\"smileyIcon\" src=\"icons/elc_smile.png\" alt=\"%s\" title=\"%s\" border=\"0\"",
-              loc("Show the smiley bar"), loc("Show the smiley bar"));
-      rsprintf(" onclick=\"switch_smileys()\"");
-      rsprintf(" onmouseover=\"this.style.cursor='pointer';\" />\n");
+      ricon("smile", loc("Show the smiley bar"), "switch_smileys()");
+      rtoolsep();
 
       rsprintf(" <select name=\"_font_name\" ");
       rsprintf("onchange=\"elcode(document.form1.Text,'FONT',this.options[this.selectedIndex].value);");
@@ -11933,7 +12114,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       rsprintf("<option value=\"chocolate\" style=\"color:chocolate\">chocolate</option>\n");
       rsprintf("</select>");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("clock", loc("Insert current time/date"), "insertTime(document.form1.Text)");
 
       rsprintf("</td></tr>\n");
@@ -12485,12 +12666,12 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                      ricon("original", loc("Original size"), str);
                      sprintf(str, "im('att'+'%d','%s','%s','larger');", index, thumb_name, atti);
                      ricon("larger", loc("Make larger"), str);
-                     rsprintf("&nbsp;\n");
+                     rtoolsep();
                      sprintf(str, "im('att'+'%d','%s','%s','rotleft');", index, thumb_name, atti);
                      ricon("rotleft", loc("Rotate left"), str);
                      sprintf(str, "im('att'+'%d','%s','%s','rotright');", index, thumb_name, atti);
                      ricon("rotright", loc("Rotate right"), str);
-                     rsprintf("&nbsp;\n");
+                     rtoolsep();
                      sprintf(str, "deleteAtt('%d','%s')", index,
                              loc("Are you sure to delete the attachment?"));
                      ricon("delatt", loc("Delete attachment"), str);
@@ -12672,7 +12853,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    /*---- menu buttons again ----*/
 
    rsprintf("<tr><td class=\"menuframe\"><span class=\"menu1\">\n");
-   rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
+   rsprintf("<input type=\"submit\" class=\"primary\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
             loc("Submit"));
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
@@ -12684,7 +12865,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                loc("Preview"));
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return check_delete();\">\n",
+      rsprintf("<input type=\"submit\" name=\"cmd\" class=\"danger\" value=\"%s\" onClick=\"return check_delete();\">\n",
                loc("Delete"));
    else
       rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
@@ -12727,7 +12908,7 @@ void show_find_form(LOGBOOK *lbs) {
 
    rsprintf("<tr><td class=\"menuframe\"><span class=\"menu1\">\n");
 
-   rsprintf("<input type=submit value=\"%s\">\n", loc("Search"));
+   rsprintf("<input type=submit class=\"primary\" value=\"%s\">\n", loc("Search"));
    rsprintf("<input type=reset value=\"%s\">\n", loc("Reset Form"));
    rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("Back"));
    rsprintf("<input type=hidden name=jcmd value=\"\">\n");
@@ -14646,7 +14827,7 @@ void show_config_page(LOGBOOK *lbs) {
        || atoi(str) == 1)
       rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("Change password"));
 
-   rsprintf("<input type=submit name=cmd value=\"%s\" onClick=\"return chkrem();\">\n", loc("Remove user"));
+   rsprintf("<input type=submit name=cmd value=\"%s\" class=\"danger\" onClick=\"return chkrem();\">\n", loc("Remove user"));
 
    if (is_admin_user(lbs, getparam("unm"))) {
       rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("New user"));
@@ -14901,7 +15082,7 @@ void show_forgot_pwd_page(LOGBOOK *lbs) {
       rsprintf("<input type=hidden name=cmd value=%s>\n", loc("Forgot"));
       rsprintf("<input type=text size=40 name=login_name></td></tr>\n");
 
-      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit value=\"%s\">\n", loc("Submit"));
+      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit class=\"primary\" value=\"%s\">\n", loc("Submit"));
 
       rsprintf("</td></tr></table>\n\n");
       show_bottom_text(lbs);
@@ -15149,7 +15330,7 @@ void show_elog_delete(LOGBOOK *lbs, int message_id) {
          rsprintf("<input type=hidden name=nextmsg value=%d>\n", next);
       }
 
-      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit name=confirm value=\"%s\">\n",
+      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit class=\"danger\" name=confirm value=\"%s\">\n",
                loc("Yes"));
       rsprintf("<input type=submit name=confirm value=\"%s\">\n", loc("No"));
       rsprintf("</td></tr>\n\n");
@@ -15200,7 +15381,7 @@ void show_logbook_delete(LOGBOOK *lbs) {
       rsprintf("%s</td></tr>\n", str);
 
       rsprintf("<tr><td align=center class=\"dlgform\">");
-      rsprintf("<input type=submit name=confirm value=\"%s\">\n", loc("Yes"));
+      rsprintf("<input type=submit class=\"danger\" name=confirm value=\"%s\">\n", loc("Yes"));
       rsprintf("<input type=submit name=confirm value=\"%s\">\n", loc("No"));
       rsprintf("</td></tr>\n\n");
    }
@@ -18364,7 +18545,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
 
       if (locked_by && locked_by[0]) {
          sprintf(str, "%s %s", loc("Entry is currently edited by"), locked_by);
-         rsprintf("<img src=\"stop.png\" alt=\"%s\" title=\"%s\">&nbsp;", str, str);
+         rsprintf("<span class=\"eicon-warn\">%s</span>&nbsp;", svg_img("alert-octagon", str));
       }
 
       /* show select box */
@@ -18407,11 +18588,9 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
       else {
          /* display standard icons */
          if (level == 0)
-            rsprintf("\n<img border=0 src=\"entry.png\" alt=\"%s\" title=\"%s\">\n&nbsp;", loc("Entry"),
-                     loc("Entry"));
+            rsprintf("\n%s\n&nbsp;", svg_img("file-text", loc("Entry")));
          else
-            rsprintf("\n<img border=0 src=\"reply.png\" alt=\"%s\" title=\"%s\">\n&nbsp;", loc("Reply"),
-                     loc("Reply"));
+            rsprintf("\n%s\n&nbsp;", svg_img("corner-down-right", loc("Reply")));
       }
       if (highlight != message_id)
          rsprintf("</a>\n");
@@ -18444,7 +18623,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (highlight != message_id)
             rsprintf("<a href=\"%s\">", ref);
          rsprintf("<b>%dx", n);
-         rsprintf("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\"></b></a>");
+         rsprintf("%s</b></a>", svg_img("paperclip", NULL));
       } else {
          for (i = 0; i < MAX_ATTACHMENTS; i++)
             if (attachment && attachment[i][0]) {
@@ -18454,9 +18633,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                url_encode(ref, sizeof(ref));    /* for file names with special characters like "+" */
 
                rsprintf("<a href=\"%s\" target=\"_blank\">", ref);
-               rsprintf
-                       ("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\" alt=\"%s\" title=\"%s\"></a>",
-                        attachment[i] + 14, attachment[i] + 14);
+               rsprintf("%s</a>", svg_img("paperclip", attachment[i] + 14));
             }
       }
 
@@ -18484,11 +18661,9 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (strieq(disp_attr[index], loc("ID"))) {
             if (strieq(mode, "Threaded")) {
                if (level == 0)
-                  rsprintf("\n<img border=0 src=\"entry.png\" alt=\"%s\" title=\"%s\">&nbsp;", loc("Entry"),
-                           loc("Entry"));
+                  rsprintf("\n%s&nbsp;", svg_img("file-text", loc("Entry")));
                else
-                  rsprintf("\n<img border=0 src=\"reply.png\" alt=\"%s\" title=\"%s\">&nbsp;", loc("Reply"),
-                           loc("Reply"));
+                  rsprintf("\n%s&nbsp;", svg_img("corner-down-right", loc("Reply")));
 
             } else {
 
@@ -18496,7 +18671,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
 
                if (locked_by && locked_by[0]) {
                   sprintf(str, "%s %s", loc("Entry is currently edited by"), locked_by);
-                  rsprintf("\n<img src=\"stop.png\" alt=\"%s\" title=\"%s\">&nbsp;", str, str);
+                  rsprintf("\n<span class=\"eicon-warn\">%s</span>&nbsp;", svg_img("alert-octagon", str));
                }
 
                if (draft && draft[0]) {
@@ -18543,16 +18718,14 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (strieq(disp_attr[index], loc("Edit"))) {
             if (!strieq(mode, "Threaded")) {
                rsprintf("\n<td class=\"%s\" %s><a href=\"%s?cmd=%s\">", rowstyle, nowrap, ref, loc("Edit"));
-               rsprintf("\n<img src=\"edit.png\" border=0 alt=\"%s\" title=\"%s\"></a></td>\n",
-                        loc("Edit entry"), loc("Edit entry"));
+               rsprintf("\n%s</a></td>\n", svg_img("edit-2", loc("Edit entry")));
             }
          }
 
          if (strieq(disp_attr[index], loc("Delete"))) {
             if (!strieq(mode, "Threaded")) {
                rsprintf("\n<td class=\"%s\" %s><a href=\"%s?cmd=%s\">", rowstyle, nowrap, ref, loc("Delete"));
-               rsprintf("\n<img src=\"delete.png\" border=0 alt=\"%s\" title=\"%s\"></a></td>\n",
-                        loc("Delete entry"), loc("Delete entry"));
+               rsprintf("\n%s</a></td>\n", svg_img("trash-2", loc("Delete entry")));
             }
          }
 
@@ -18789,7 +18962,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
             if (highlight != message_id)
                rsprintf("<a href=\"%s\">", ref);
             rsprintf("<b>%dx", n);
-            rsprintf("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\"></b></a>");
+            rsprintf("%s</b></a>", svg_img("paperclip", NULL));
          } else {
             for (i = 0; i < MAX_ATTACHMENTS; i++)
                if (attachment && attachment[i][0]) {
@@ -18799,9 +18972,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                   url_encode(ref, sizeof(ref)); /* for file names with special characters like "+" */
 
                   rsprintf("<a href=\"%s\" target=\"_blank\">", ref);
-                  rsprintf
-                          ("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\" alt=\"%s\" title=\"%s\"></a>",
-                           attachment[i] + 14, attachment[i] + 14);
+                  rsprintf("%s</a>", svg_img("paperclip", attachment[i] + 14));
                }
          }
 
@@ -18913,7 +19084,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (highlight != message_id)
             rsprintf("<a href=\"%s\">", ref);
          rsprintf("<b>%dx", n);
-         rsprintf("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\"></b></a>");
+         rsprintf("%s</b></a>", svg_img("paperclip", NULL));
       } else {
          for (i = 0; i < MAX_ATTACHMENTS; i++)
             if (attachment && attachment[i][0]) {
@@ -18923,9 +19094,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                url_encode(ref, sizeof(ref));    /* for file names with special characters like "+" */
 
                rsprintf("<a href=\"%s\" target=\"_blank\">", ref);
-               rsprintf
-                       ("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\" alt=\"%s\" title=\"%s\"></a>",
-                        attachment[i] + 14, attachment[i] + 14);
+               rsprintf("%s</a>", svg_img("paperclip", attachment[i] + 14));
             }
       }
 
@@ -19620,10 +19789,7 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
             ref[0] = 0;
          build_ref(ref, sizeof(ref), "full", "", "", "");
 
-         if (strieq(mode, "full"))
-            rsprintf("&nbsp;%s&nbsp;|", loc("Full"));
-         else
-            rsprintf("&nbsp;<a href=\"%s\">%s</a>&nbsp;|", ref, loc("Full"));
+         rsmenu_item(lbs, strieq(mode, "full") ? NULL : ref, "Full", loc("Full"), strieq(mode, "full"));
       }
 
       if (page_n != 1)
@@ -19632,10 +19798,7 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
          ref[0] = 0;
       build_ref(ref, sizeof(ref), "summary", "", "", "");
 
-      if (strieq(mode, "summary"))
-         rsprintf("&nbsp;%s&nbsp;|", loc("Summary"));
-      else
-         rsprintf("&nbsp;<a href=\"%s\">%s</a>&nbsp;|", ref, loc("Summary"));
+      rsmenu_item(lbs, strieq(mode, "summary") ? NULL : ref, "Summary", loc("Summary"), strieq(mode, "summary"));
 
       if (page_n != 1)
          sprintf(ref, "page%d", page_n);
@@ -19643,10 +19806,8 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
          ref[0] = 0;
       build_ref(ref, sizeof(ref), "threaded", "", "", "");
 
-      if (strieq(mode, "threaded"))
-         rsprintf("&nbsp;%s&nbsp;", loc("Threaded"));
-      else
-         rsprintf("&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Threaded"));
+      rsmenu_item(lbs, strieq(mode, "threaded") ? NULL : ref, "Threaded", loc("Threaded"), strieq(mode, "threaded"));
+      rsprintf("<span class=\"menusep\"></span>\n");
 
       if (strieq(mode, "full")) {
          if (page_n != 1)
@@ -19664,10 +19825,10 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
 
          if (cur_exp) {
             build_ref(ref, sizeof(ref), "", "", "0", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Hide attachments"));
+            rsmenu_item(lbs, ref, "Hide attachments", loc("Hide attachments"), FALSE);
          } else {
             build_ref(ref, sizeof(ref), "", "", "1", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Show attachments"));
+            rsmenu_item(lbs, ref, "Show attachments", loc("Show attachments"), FALSE);
          }
       }
 
@@ -19686,9 +19847,9 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
          if (cur_exp > 0) {
             sprintf(str, "%d", cur_exp > 0 ? cur_exp - 1 : 0);
             build_ref(ref, sizeof(ref), "", str, "", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Collapse"));
+            rsmenu_item(lbs, ref, "Collapse", loc("Collapse"), FALSE);
          } else
-            rsprintf("|&nbsp;%s&nbsp;", loc("Collapse"));
+            rsmenu_item(lbs, NULL, "Collapse", loc("Collapse"), FALSE);
 
          if (cur_exp < 3) {
             if (page_n != 1)
@@ -19697,9 +19858,9 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
                ref[0] = 0;
             sprintf(str, "%d", cur_exp < 3 ? cur_exp + 1 : 3);
             build_ref(ref, sizeof(ref), "", str, "", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Expand"));
+            rsmenu_item(lbs, ref, "Expand", loc("Expand"), FALSE);
          } else
-            rsprintf("|&nbsp;%s&nbsp;", loc("Expand"));
+            rsmenu_item(lbs, NULL, "Expand", loc("Expand"), FALSE);
       }
 
       rsprintf("</td>\n");
@@ -19742,14 +19903,14 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
    ref[0] = 0;
    if (!isparam("new_entries") || atoi(getparam("new_entries")) == 0) {
       build_ref(ref, sizeof(ref), "", "", "", "1");
-      rsprintf
-              ("<a href=\"%s\"><img align=\"middle\" border=\"0\" src=\"new_entry.png\" alt=\"%s\" title=\"%s\"></a>&nbsp;&nbsp;",
-               ref, loc("Show only new entries"), loc("Show only new entries"));
+      rsprintf("<a class=\"menucmd iconcmd\" href=\"%s\" title=\"%s\">", ref, loc("Show only new entries"));
+      rsicon_svg("star", 18, loc("Show only new entries"));
+      rsprintf("</a>\n");
    } else {
       build_ref(ref, sizeof(ref), "", "", "", "0");
-      rsprintf
-              ("<a href=\"%s\"><img align=\"middle\" border=\"0\" src=\"all_entry.png\" alt=\"%s\" title=\"%s\"></a>&nbsp;&nbsp;",
-               ref, loc("Show all entries"), loc("Show all entries"));
+      rsprintf("<a class=\"menucmd iconcmd current\" href=\"%s\" title=\"%s\">", ref, loc("Show all entries"));
+      rsicon_svg("star", 18, loc("Show all entries"));
+      rsprintf("</a>\n");
    }
 
    if (getcfg(lbs->name, "Quick filter", str, sizeof(str))) {
@@ -19923,12 +20084,12 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
 
       /* show button if JavaScript is switched off */
       rsprintf("<noscript>\n");
-      rsprintf("<input type=submit value=\"%s\">\n", loc("Search"));
+      rsprintf("<input type=submit class=\"primary\" value=\"%s\">\n", loc("Search"));
       rsprintf("</noscript>\n");
 
       /* show submit button for IE (otherwise <Return> will not work) */
       if (strstr(browser, "MSIE"))
-         rsprintf("<input type=submit value=\"%s\">\n", loc("Search"));
+         rsprintf("<input type=submit class=\"primary\" value=\"%s\">\n", loc("Search"));
    }
 
    rsprintf("&nbsp;<b>%d %s</b>&nbsp;", n_msg, loc("Entries"));
@@ -20046,7 +20207,7 @@ void show_select_navigation(LOGBOOK *lbs) {
    rsprintf("<input type=button value=\"%s\" onClick=\"ToggleAll();\">\n", loc("Toggle all"));
 
    if (!getcfg(lbs->name, "Menu commands", str, sizeof(str)) || stristr(str, "Delete")) {
-      rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("Delete"));
+      rsprintf("<input type=submit class=\"danger\" name=cmd value=\"%s\">\n", loc("Delete"));
    }
 
    if (!getcfg(lbs->name, "Menu commands", str, sizeof(str)) || stristr(str, "Edit")) {
@@ -20633,7 +20794,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
            page_mid, page_mid_head, level, refresh, disp_attr_flags[MAX_N_ATTR + 4];
    char date[80], attrib[MAX_N_ATTR][NAME_LENGTH], disp_attr[MAX_N_ATTR + 4][NAME_LENGTH], *list, *text,
            *text1, in_reply_to[80], reply_to[MAX_REPLY_TO * 10], attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH],
-           encoding[80], locked_by[256], str[NAME_LENGTH+100], ref[1700], img[80], comment[NAME_LENGTH], mode[80],
+           encoding[80], locked_by[256], str[NAME_LENGTH+100], ref[1700], img[1024], comment[NAME_LENGTH], mode[80],
            mid[80], menu_str[1000], menu_item[MAX_N_LIST][NAME_LENGTH], param[NAME_LENGTH], format[80],
            sort_attr[MAX_N_ATTR + 4][NAME_LENGTH], mode_cookie[256], charset[25], sort_item[NAME_LENGTH],
            refr[80], str2[80], draft[256], attr[NAME_LENGTH];
@@ -21707,17 +21868,20 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          for (i = 0; i < n; i++) {
             if (is_user_allowed(lbs, menu_item[i])) {
                if (strieq(menu_item[i], "Last x")) {
+                  char href[256];
                   if (past_n > 0) {
                      sprintf(str, loc("Last %d days"), past_n * 2);
-                     rsprintf("&nbsp;<a href=\"past%d?mode=%s\">%s</a>&nbsp;|\n", past_n * 2, mode, str);
+                     snprintf(href, sizeof(href), "past%d?mode=%s", past_n * 2, mode);
                   } else {
                      strlcpy(str, loc("Last day"), sizeof(str));
-                     rsprintf("&nbsp;<a href=\"past1?mode=%s\">%s</a>&nbsp;|\n", mode, str);
+                     snprintf(href, sizeof(href), "past1?mode=%s", mode);
                   }
+                  rsmenu_item(lbs, href, "Last x", str, FALSE);
 
                   if (last_n) {
                      sprintf(str, loc("Last %d entries"), last_n * 2);
-                     rsprintf("&nbsp;<a href=\"last%d?mode=%s\">%s</a>&nbsp;|\n", last_n * 2, mode, str);
+                     snprintf(href, sizeof(href), "last%d?mode=%s", last_n * 2, mode);
+                     rsmenu_item(lbs, href, "Last x", str, FALSE);
                   }
                } else if (strieq(menu_item[i], "Select")) {
                   strlcpy(str, getparam("cmdline"), sizeof(str));
@@ -21735,17 +21899,16 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                      else
                         strlcat(str, "?select=1", sizeof(str));
                   }
-                  rsprintf("&nbsp;<a href=\"");
-                  rsputs3(str);
-                  rsprintf("\">%s</a>&nbsp;|\n", loc("Select"));
+                  char href[sizeof(str) * 2];
+                  strencode2(href, str, sizeof(href));
+                  rsmenu_item(lbs, href, "Select", loc("Select"),
+                              isparam("select") && atoi(getparam("select")) == 1);
                } else {
+                  char href[sizeof(str) + 10];
                   strlcpy(str, loc(menu_item[i]), sizeof(str));
                   url_encode(str, sizeof(str));
-
-                  if (i < n - 1)
-                     rsprintf("&nbsp;<a href=\"?cmd=%s\">%s</a>&nbsp;|\n", str, loc(menu_item[i]));
-                  else
-                     rsprintf("&nbsp;<a href=\"?cmd=%s\">%s</a>&nbsp;\n", str, loc(menu_item[i]));
+                  snprintf(href, sizeof(href), "?cmd=%s", str);
+                  rsmenu_item(lbs, href, menu_item[i], loc(menu_item[i]), FALSE);
                }
             }
          }
@@ -22212,10 +22375,9 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
             img[0] = 0;
             if (isparam("sort") && strcmp(getparam("sort"), disp_attr[i]) == 0)
-               sprintf(img, "<img align=top src=\"up.png\" alt=\"%s\" title=\"%s\">", loc("up"), loc("up"));
+               strlcpy(img, svg_img("chevron-up", loc("up")), sizeof(img));
             else if (isparam("rsort") && strcmp(getparam("rsort"), disp_attr[i]) == 0)
-               sprintf(img, "<img align=top src=\"down.png\" alt=\"%s\" title=\"%s\">", loc("down"),
-                       loc("down"));
+               strlcpy(img, svg_img("chevron-down", loc("down")), sizeof(img));
 
             strlcpy(attr, disp_attr[i], sizeof(attr));
             sprintf(str, "Tooltip %s", attr);
@@ -22237,8 +22399,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             rsprintf("<th class=\"listtitle2\">%s</th>\n", loc("Text"));
 
          if (show_att_column)
-            rsprintf("<th class=\"listtitle3\"><img src=\"attachment.png\" alt=\"%s\" title=\"%s\"</th>",
-                     loc("Attachments"), loc("Attachments"));
+            rsprintf("<th class=\"listtitle3\">%s</th>", svg_img("paperclip", loc("Attachments")));
 
          rsprintf("</tr>\n\n");
       }
@@ -25237,7 +25398,6 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
    BOOL first, show_text, display_inline, subtable, email, att_links;
    struct tm *pts;
    struct tm ts;
-   struct stat st;
    time_t ltime, entry_ltime;
 
    message_id = atoi(dec_path);
@@ -25437,7 +25597,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
          rsprintf("<body>\n");
       } else {
          sprintf(ref, "%d", message_id);
-         strlcpy(script, "OnLoad=\"document.onkeypress=browse;\"", sizeof(script));
+         strlcpy(script, "OnLoad=\"document.onkeydown=browse;\"", sizeof(script));
          if (str[0])
             show_standard_header(lbs, TRUE, str, ref, FALSE, NULL, script, 0);
          else
@@ -25466,26 +25626,20 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
       if (!getcfg(lbs->name, "Enable browsing", str, sizeof(str)) || atoi(str) == 1) {
          rsprintf("<td class=\"menu1a\">\n");
 
-         /* check if first.png exists, just put link there if not */
-         strlcpy(file_name, resource_dir, sizeof(file_name));
-         if (file_name[0] && file_name[strlen(file_name) - 1] != DIR_SEPARATOR)
-            strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-         strlcat(file_name, "themes", sizeof(file_name));
-         strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-         if (theme_name[0]) {
-            strlcat(file_name, theme_name, sizeof(file_name));
-            strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-         }
-         strlcat(file_name, "first.png", sizeof(file_name));
-         if (stat(file_name, &st) >= 0) {
-            rsprintf("<input type=image name=cmd_first alt=\"%s\"  title=\"%s\" src=\"first.png\">\n",
-                     loc("First entry, Ctrl-Home"), loc("First entry, Ctrl-Home"));
-            rsprintf("<input type=image name=cmd_previous alt=\"%s\"  title=\"%s\" src=\"previous.png\">\n",
-                     loc("Previous entry, Ctrl-PgUp"), loc("Previous entry, Ctrl-PgUp"));
-            rsprintf("<input type=image name=cmd_next alt=\"%s\" title=\"%s\" src=\"next.png\">\n",
-                     loc("Next entry, Ctrl-PgDn"), loc("Next entry, Ctrl-PgDn"));
-            rsprintf("<input type=image name=cmd_last alt=\"%s\" title=\"%s\" src=\"last.png\">\n",
-                     loc("Last entry, Ctrl-End"), loc("Last entry, Ctrl-End"));
+         /* use icons if they exist, else just put links there */
+         if (svg_icon_body("chevrons-left")[0]) {
+            static const char *nav[4][3] = {
+               {"cmd_first", "chevrons-left", "First entry, Ctrl-Home"},
+               {"cmd_previous", "chevron-left", "Previous entry, Ctrl-PgUp"},
+               {"cmd_next", "chevron-right", "Next entry, Ctrl-PgDn"},
+               {"cmd_last", "chevrons-right", "Last entry, Ctrl-End"}
+            };
+            for (i = 0; i < 4; i++) {
+               rsprintf("<button type=\"submit\" class=\"navbtn\" name=\"%s\" value=\"1\" title=\"%s\" aria-label=\"%s\">",
+                        nav[i][0], loc(nav[i][2]), loc(nav[i][2]));
+               rsicon_svg(nav[i][1], 18, NULL);
+               rsprintf("</button>\n");
+            }
          } else {
             rsprintf("<a href=\"%d?cmd=%s\">|&lt;</a>&nbsp;\n", message_id, loc("First"));
             rsprintf("<a href=\"%d?cmd=%s\">&lt;</a>&nbsp;\n", message_id, loc("Previous"));
@@ -25509,7 +25663,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             continue;
 
          if (strieq(cmd, "Copy to") || strieq(cmd, "Move to")) {
-            rsprintf("&nbsp;<input type=submit name=cmd value=\"%s\">\n", loc(cmd));
+            rsprintf("<span class=\"menugroup\"><input type=submit name=cmd value=\"%s\">\n", loc(cmd));
             if (strieq(cmd, "Copy to"))
                rsprintf("<select name=destc>\n");
             else
@@ -25534,26 +25688,21 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
                   rsprintf("<option value=\"%s\">%s\n", str, str);
                }
             }
-            rsprintf("</select>\n");
+            rsprintf("</select></span>\n");
 
-            if (i < n - 1)
-               rsprintf("&nbsp|\n");
          } else {
+            char href[sizeof(str) + 40];
             strlcpy(str, loc(menu_item[i]), sizeof(str));
             url_encode(str, sizeof(str));
 
             if (strieq(menu_item[i], "list")) {
                if (getcfg(lbs->name, "Back to main", str, sizeof(str)) && atoi(str) == 1)
-                  rsprintf("&nbsp;<a href=\"../\">%s</a>&nbsp;\n", loc(menu_item[i]));
+                  strlcpy(href, "../", sizeof(href));
                else
-                  rsprintf("&nbsp;<a href=\".?id=%d\">%s</a>&nbsp;\n", message_id, loc(menu_item[i]));
+                  snprintf(href, sizeof(href), ".?id=%d", message_id);
             } else
-               rsprintf("&nbsp;<a href=\"%d?cmd=%s\">%s</a>&nbsp;\n", message_id, str, loc(menu_item[i]));
-
-            if (i < n - 1)
-               rsprintf("|\n");
-            else
-               rsprintf("\n");
+               snprintf(href, sizeof(href), "%d?cmd=%s", message_id, str);
+            rsmenu_item(lbs, href, menu_item[i], loc(menu_item[i]), FALSE);
          }
       }
 
@@ -25670,8 +25819,8 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
       if (locked_by[0]) {
          sprintf(str, "%s %s", loc("Entry is currently edited by"), locked_by);
          rsprintf
-                 ("<tr><td nowrap colspan=2 class=\"errormsg\"><img src=\"stop.png\" alt=\"%s\"  title=\"%s\">\n",
-                  loc("stop"), loc("stop"));
+                 ("<tr><td nowrap colspan=2 class=\"errormsg\"><span class=\"eicon-warn\">%s</span>\n",
+                  svg_img("alert-octagon", loc("stop")));
          rsprintf("%s.<br>%s.<br>%s.</td></tr>\n", str,
                   loc("You can \"steal\" the lock by editing this entry"),
                   loc("You might however then overwrite each other's modifications"));
@@ -27166,19 +27315,17 @@ void show_login_page(LOGBOOK *lbs, const char *redir, int fail) {
       strencode2(str, getparam("unm"), sizeof(str));
 
    rsprintf("<tr><td class=\"login_form\">\n");
-   rsprintf("<span class=\"overlay_wrapper\">\n");
-   rsprintf("<label for=\"uname\" id=\"uname\" class=\"overlabel\">%s</label>\n", loc("Username"));
-   rsprintf(
-           "<input type=\"text\" class=\"login_input\" name=\"uname\" value=\"%s\" title=\"%s\" onInput=\"document.getElementById('uname').style.display='none';\">\n",
-           isparam("unm") ? str : "", loc("Username"));
-   rsprintf("</span></td></tr>\n");
+   /* placeholders disappear as soon as a field has a value, also when a password manager fills it in */
+   rsprintf("<input type=\"text\" class=\"login_input\" name=\"uname\" id=\"uname\" value=\"%s\" "
+            "placeholder=\"%s\" aria-label=\"%s\" autocomplete=\"username\" autocapitalize=\"off\" spellcheck=\"false\">\n",
+            isparam("unm") ? str : "", loc("Username"), loc("Username"));
+   rsprintf("</td></tr>\n");
 
    rsprintf("<tr><td class=\"login_form\">\n");
-   rsprintf("<span class=\"overlay_wrapper\">\n");
-   rsprintf("<label for=\"upassword\" id=\"upassword\" class=\"overlabel\">%s</label>\n", loc("Password"));
-   rsprintf(
-           "<input type=\"password\" class=\"login_input\" name=\"upassword\" onInput=\"document.getElementById('upassword').style.display='none';\">\n");
-   rsprintf("</span></td></tr>\n");
+   rsprintf("<input type=\"password\" class=\"login_input\" name=\"upassword\" id=\"upassword\" "
+            "placeholder=\"%s\" aria-label=\"%s\" autocomplete=\"current-password\">\n",
+            loc("Password"), loc("Password"));
+   rsprintf("</td></tr>\n");
 
    if (!getcfg(lbs->name, "Login expiration", str, sizeof(str)) || atof(str) > 0) {
       rsprintf("<tr><td align=center class=\"login_form\">");
@@ -27231,7 +27378,7 @@ void show_login_page(LOGBOOK *lbs, const char *redir, int fail) {
       rsprintf("</td></tr>\n");
 
    rsprintf(
-           "<tr><td align=center class=\"login_form_bottom\"><input type=\"submit\" class=\"login_submit\" value=\"%s\"></td></tr>",
+           "<tr><td align=center class=\"login_form_bottom\"><input type=\"submit\" class=\"login_submit primary\" value=\"%s\"></td></tr>",
            loc("Submit"));
 
    rsprintf("</table>\n");
@@ -27458,9 +27605,7 @@ void show_logbook_node(LBLIST plb, LBLIST pparent, int level, int btop) {
 
          if ((getcfg(lb_list[index].name, "Password file", str, sizeof(str)) &&
               !getcfg(lb_list[index].name, "Guest menu commands", str, sizeof(str))))
-            rsprintf("&nbsp;&nbsp;<img src=\"lock.png\" alt=\"%s\" title=\"%s\">",
-                     loc("This logbook requires authentication"),
-                     loc("This logbook requires authentication"));
+            rsprintf("&nbsp;&nbsp;%s", svg_img("lock", loc("This logbook requires authentication")));
          rsprintf("<br>\n");
 
          if (!getcfg(plb->name, "Hide Comments", str, sizeof(str)) || atoi(str) == 0) {
@@ -27815,16 +27960,14 @@ void show_calendar(LOGBOOK *lbs) {
    /* link to previous year */
    rsprintf("&nbsp;&nbsp;");
    rsprintf("<a href=\"?i=%s&amp;m=%d&amp;y=%d\">", index, cur_mon, cur_year - 1);
-   rsprintf("<img border=0 align=\"absmiddle\" src=\"cal_prev.png\" alt=\"%s\" title=\"%s\"></a>",
-            loc("Previous Year"), loc("Previous Year"));
+   rsprintf("%s</a>", svg_img("chevrons-left", loc("Previous Year")));
 
    /* current year */
    rsprintf("&nbsp;%d&nbsp;", cur_year);
 
    /* link to next year */
    rsprintf("<a href=\"?i=%s&amp;m=%d&amp;y=%d\">", index, cur_mon, cur_year + 1);
-   rsprintf("<img border=0 align=\"absmiddle\" src=\"cal_next.png\" alt=\"%s\" title=\"%s\"></a>",
-            loc("Next Year"), loc("Next Year"));
+   rsprintf("%s</a>", svg_img("chevrons-right", loc("Next Year")));
 
    /* go to first day of month */
    ts->tm_mday = 1;
@@ -28106,7 +28249,7 @@ void show_uploader_finished(LOGBOOK *lbs) {
 
    show_html_header(lbs, FALSE, loc("Image uploaded successfully"), FALSE, FALSE, NULL, FALSE, 0, 200);
 
-   rsprintf("<script type=\"text/javascript\" src=\"../elcode.js\"></script>\n\n");
+   rsprintf("<script type=\"text/javascript\" src=\"../elcode.js?v=%s\"></script>\n\n", script_version());
 
    rsprintf("</head>\n");
    rsprintf("<body OnLoad=\"update();\">\n");
@@ -28634,7 +28777,7 @@ void interprete(char *lbook, const char *path)
 
    /* deliver icons without password */
    if (chkext(path, ".gif") || chkext(path, ".jpg") || chkext(path, ".png") || chkext(path, ".ico")
-       || chkext(path, ".htm") || chkext(path, ".css")) {
+       || chkext(path, ".htm") || chkext(path, ".css") || chkext(path, ".svg")) {
       /* check if file in resource directory */
       strlcpy(str, resource_dir, sizeof(str));
       strlcat(str, path, sizeof(str));
@@ -28910,7 +29053,7 @@ void interprete(char *lbook, const char *path)
                                                                        && pfile[13] == '/')
        || chkext(pfile, ".gif") || chkext(pfile, ".ico") || chkext(pfile, ".jpg")
        || chkext(pfile, ".jpeg") || chkext(pfile, ".png") || chkext(pfile, ".css") || chkext(pfile, ".js")
-       || chkext(pfile, ".html")) {
+       || chkext(pfile, ".html") || chkext(pfile, ".svg")) {
       if ((strlen(pfile) > 13 && pfile[6] == '_' && pfile[13] == '_') || (strlen(pfile) > 13 && pfile[6]
                                                                                                 == '_' &&
                                                                           pfile[13] == '/')) {
@@ -28979,13 +29122,13 @@ void interprete(char *lbook, const char *path)
    }
 
    /* correct for image buttons */
-   if (isparam("cmd_first.x"))
+   if (isparam("cmd_first.x") || isparam("cmd_first"))
       strcpy(command, loc("First"));
-   if (isparam("cmd_previous.x"))
+   if (isparam("cmd_previous.x") || isparam("cmd_previous"))
       strcpy(command, loc("Previous"));
-   if (isparam("cmd_next.x"))
+   if (isparam("cmd_next.x") || isparam("cmd_next"))
       strcpy(command, loc("Next"));
-   if (isparam("cmd_last.x"))
+   if (isparam("cmd_last.x") || isparam("cmd_last"))
       strcpy(command, loc("Last"));
    /* check if command allowed for current user */
    if (command[0] && !is_user_allowed(lbs, command)) {

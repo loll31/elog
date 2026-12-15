@@ -14,22 +14,22 @@
 
 /* simple line icons, 24x24, drawn with currentColor */
 var md_icons = {
-   bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7.5a3.5 3.5 0 0 1 0 7H7z"/>',
-   italic: '<path d="M11 5h7M6 19h7M14.5 5l-5 14"/>',
+   bold: '<path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"></path><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"></path>',
+   italic: '<line x1="19" y1="4" x2="10" y2="4"></line><line x1="14" y1="20" x2="5" y2="20"></line><line x1="15" y1="4" x2="9" y2="20"></line>',
    strike: '<path d="M4 12h16"/><path d="M16.5 7.5C16 6 14.3 5 12 5 9.5 5 7.5 6.3 7.5 8.3c0 1.5 1 2.6 3 3.2"/><path d="M8 16.5c.6 1.5 2.3 2.5 4.5 2.5 2.6 0 4.5-1.3 4.5-3.3 0-.9-.3-1.7-1-2.2"/>',
    heading: '<path d="M6 5v14M16 5v14M6 12h10"/><path d="M19.5 13.5l1.5-1v7"/>',
-   link: '<path d="M10 13.5a4 4 0 0 0 5.7.3l2.8-2.8a4 4 0 0 0-5.7-5.7l-1.3 1.3"/><path d="M14 10.5a4 4 0 0 0-5.7-.3l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3"/>',
-   image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 15.5l-4.5-4.5-9.5 8.5"/>',
-   code: '<path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5"/>',
-   codeblock: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M10 9.5L7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>',
+   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>',
+   image: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline>',
+   code: '<polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline>',
+   codeblock: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9.5L7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>',
    quote: '<path d="M5 5.5v13"/><path d="M9.5 8h9.5M9.5 12h9.5M9.5 16h6"/>',
    ul: '<path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/><circle cx="5" cy="6.5" r="1.1" fill="currentColor"/><circle cx="5" cy="12" r="1.1" fill="currentColor"/><circle cx="5" cy="17.5" r="1.1" fill="currentColor"/>',
    ol: '<path d="M10.5 6.5H20M10.5 12H20M10.5 17.5H20"/><path d="M4.5 4.5h1.2v4M4.3 8.5h2.6"/><path d="M4.2 14.6c.3-.7 1-1.1 1.6-1 .8.1 1.2.8.9 1.5L4.2 19h2.8"/>',
    task: '<rect x="3.5" y="4.5" width="6" height="6" rx="1.2"/><path d="M5 7.5l1.2 1.2 2-2.4"/><rect x="3.5" y="13.5" width="6" height="6" rx="1.2"/><path d="M13 7.5h7.5M13 16.5h7.5"/>',
-   table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M10 9.5v10"/>',
+   table: '<path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"></path>',
    hr: '<path d="M3.5 12h17"/><path d="M7 7h10M7 17h10" stroke-opacity=".35"/>',
-   time: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-   help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.8" r=".9" fill="currentColor" stroke="none"/>'
+   time: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+   help: '<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line>'
 };
 
 var md_text = null;

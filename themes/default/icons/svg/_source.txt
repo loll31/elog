@@ -1,0 +1,12 @@
+Icons used by elogd for menus, buttons and toolbars.
+
+Most are Feather icons (https://feathericons.com/, MIT license), the same set
+as used by MIDAS: 24x24 grid, stroke width 2px, no fill, round caps and joins.
+
+These were drawn for ELOG in the same style:
+  heading, quote, list-ordered, list-bullet, list-task, strikethrough,
+  code-block, image-original, rule
+
+elogd puts the icons inline into the HTML page and replaces the stroke colour
+by "currentColor", so the colour is set in elog.css (class "eicon"). A theme
+can replace any icon by a file of the same name in themes/<theme>/icons/svg/.

@@ -881,6 +881,16 @@ Guest menu commands = List, Find, Login, Help
       page, plus <i>New</i> if it is contained in <b>Guest Menu commands</b>.
    </li>
    <li>
+      <b><code>Menu icons = 0|1</code></b><br>
+      Menu commands are shown with a small icon in front of their text. The
+      icons are SVG files in the directory <i>icons/svg</i> of the theme and are
+      coloured by <i>elog.css</i>. A theme can replace an icon by a file of the
+      same name. Commands without an icon, like ones added by the
+      <b>Menu commands</b> option for user defined pages, are shown with text
+      only. Setting this option to <b>0</b> shows all menu commands with text
+      only. Default is <b>1</b>.
+   </li>
+   <li>
       <b><code>Menu text = &lt;file&gt;</code></b><br>
       If this option is present, and additional menu row above the message
       gets displayed with the contents of &lt;file&gt;. This file can contain
