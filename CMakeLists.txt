@@ -256,9 +256,11 @@ set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA ${CMAKE_BINARY_DIR}/packaging/postinst ${
 # source archive, without build directories and local files
 set(CPACK_SOURCE_GENERATOR "TGZ")
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "elog-${ELOG_VERSION}-Source")
+# a literal dot is written as [.], because a backslash ends up unescaped in
+# CPackConfig.cmake and makes CPack warn about an invalid escape sequence
 set(CPACK_SOURCE_IGNORE_FILES
-    "/\\.git" "/\\.idea/" "/build.*/" "/cmake-build-.*/" "/xcode/" "/mkdocs/site/"
-    "\\.DS_Store$" "~$" "/src/git-revision\\.h$" "/compile_commands\\.json$")
+    "/[.]git" "/[.]idea/" "/build.*/" "/cmake-build-.*/" "/xcode/" "/mkdocs/site/"
+    "[.]DS_Store$" "~$" "/src/git-revision[.]h$" "/compile_commands[.]json$")
 
 if (CMAKE_SYSTEM_NAME MATCHES Linux)
   set(CPACK_GENERATOR "")
