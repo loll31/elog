@@ -625,7 +625,7 @@ int xvasprintf(char **ptr, const char *format, va_list ap) {
 #ifdef va_copy
    va_copy(save, ap);
 #else
-                                                                                                                           #ifdef __va_copy
+#ifdef __va_copy
    __va_copy(save, ap);
 #else
    save = ap;
@@ -633,6 +633,7 @@ int xvasprintf(char **ptr, const char *format, va_list ap) {
 #endif
 
    n = vasprintf(ptr, format, save);
+   va_end(save);
 
    if (n == -1 || !*ptr) {
       printf("Not enough memory");
@@ -931,7 +932,7 @@ int my_shell(char *cmd, char *result, int size) {
       /* read back result */
       memset(result, 0, size);
       fh = open(tmp_filename, O_RDONLY);
-      if (fh > 0) {
+      if (fh >= 0) {
          read(fh, result, size - 1);
          close(fh);
       }
@@ -1897,6 +1898,8 @@ int recv_string(int sock, char *buffer, int buffer_size, int millisec) {
 
 /*-------------------------------------------------------------------*/
 
+#define MAX_SESSIONS 10000      /* upper limit of concurrent sessions */
+
 SESSION_ID *_sid = NULL;
 int _n_sid;
 
@@ -1954,15 +1957,21 @@ int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
       if (exp < 24)
          exp = 24;              /* one day minimum for dangling edit pages */
 
-      /* search for expired sid */
+      /* search for expired sid, remember least recently used one */
+      int lru_i = 0;
       for (i = 0; i < _n_sid; i++) {
          if (_sid[i].time + exp * 3600 < now) {
             new_i = i;
             break;
          }
+         if (_sid[i].time < _sid[lru_i].time)
+            lru_i = i;
       }
 
-      if (i == _n_sid) {
+      if (i == _n_sid && _n_sid >= MAX_SESSIONS) {
+         /* table full, replace least recently used session */
+         new_i = lru_i;
+      } else if (i == _n_sid) {
          _sid = (SESSION_ID *) xrealloc(_sid, sizeof(SESSION_ID) * (_n_sid + 1));
          new_i = _n_sid;
          _n_sid++;
@@ -4808,7 +4817,7 @@ int el_submit_attachment(LOGBOOK *lbs, const char *afilename, const char *buffer
          strlcat(str, ext_file_name, sizeof(str));
 
          fh = open(str, O_RDONLY, 0644);
-         if (fh > 0) {
+         if (fh >= 0) {
             close(fh);
             strlcpy(str, ext_file_name, sizeof(str));
             if (strchr(str, '.')) {
@@ -4825,7 +4834,7 @@ int el_submit_attachment(LOGBOOK *lbs, const char *afilename, const char *buffer
             }
             strlcpy(ext_file_name, str, sizeof(ext_file_name));
          }
-      } while (fh > 0);
+      } while (fh >= 0);
 
       if (full_name)
          strlcpy(full_name, ext_file_name, MAX_PATH_LENGTH);
@@ -8981,7 +8990,7 @@ int exist_file(char *file_name) {
    int fh;
 
    fh = open(file_name, O_RDONLY | O_BINARY);
-   if (fh > 0) {
+   if (fh >= 0) {
       close(fh);
       return 1;
    }
@@ -8996,7 +9005,7 @@ void send_file_direct(char *file_name, bool allow_html) {
 
    getcwd(dir, sizeof(dir));
    fh = open(file_name, O_RDONLY | O_BINARY);
-   if (fh > 0) {
+   if (fh >= 0) {
       lseek(fh, 0, SEEK_END);
       length = TELL(fh);
       lseek(fh, 0, SEEK_SET);
@@ -12641,7 +12650,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
             /* check if file exists */
             fh = open(file_name, O_RDONLY | O_BINARY);
-            if (fh > 0) {
+            if (fh >= 0) {
                length = lseek(fh, 0, SEEK_END);
                lseek(fh, 0, SEEK_SET);
                buffer = (char *)xmalloc(length + 1);
@@ -14022,6 +14031,12 @@ int delete_logbook(LOGBOOK *lbs, char *error) {
 
    /* find logbook config */
    p1 = (char *) find_section(buf, lbs->name);
+   if (p1 == NULL) {
+      sprintf(error, loc("Logbook \"%s\" not found in configuration file"), lbs->name);
+      close(fh);
+      xfree(buf);
+      return 0;
+   }
    p2 = (char *) find_next_section(p1 + 1);
 
    if (p2) {
@@ -16929,7 +16944,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
          strlcat(file_name, attachment[i], sizeof(file_name));
 
          fh = open(file_name, O_RDONLY | O_BINARY);
-         if (fh > 0) {
+         if (fh >= 0) {
             lseek(fh, 0, SEEK_END);
             size = TELL(fh);
             close(fh);
@@ -16996,7 +17011,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
          strlcat(file_name, attachment[i], sizeof(file_name));
 
          fh = open(file_name, O_RDONLY | O_BINARY);
-         if (fh > 0) {
+         if (fh >= 0) {
             lseek(fh, 0, SEEK_END);
             size = TELL(fh);
             lseek(fh, 0, SEEK_SET);
@@ -18063,6 +18078,12 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
             sprintf(str, loc("Logbook \"%s\" does not exist on remote server"), lbs->name);
 
             mprint(lbs, mode, str);
+
+            if (buffer)
+               xfree(buffer);
+            xfree(md5_remote);
+            if (md5_cache)
+               xfree(md5_cache);
             continue;
 
          }
@@ -23123,7 +23144,7 @@ int max_attachment_size(LOGBOOK *lbs, int message_id) {
       }
 
       fh = open(file_name, O_RDONLY | O_BINARY);
-      if (fh > 0) {
+      if (fh >= 0) {
          off_t size = lseek(fh, 0L, SEEK_END);
          max_size = size > max_size ? size : max_size;
          close(fh);
@@ -23204,7 +23225,7 @@ void format_email_attachments(LOGBOOK *lbs, int message_id, int attachment_type,
 
       fh = open(file_name, O_RDONLY | O_BINARY);
       length = strlen(mail_text);
-      if (fh > 0) {
+      if (fh >= 0) {
          do {
             n = my_read(fh, buffer, 45);
             if (n <= 0)
@@ -25117,7 +25138,7 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
             strlcat(file_name, attachment + i * MAX_PATH_LENGTH, sizeof(file_name));
 
             fh = open(file_name, O_RDONLY | O_BINARY);
-            if (fh > 0) {
+            if (fh >= 0) {
                lseek(fh, 0, SEEK_END);
                size = TELL(fh);
                lseek(fh, 0, SEEK_SET);
@@ -25145,7 +25166,7 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
 
             if (thumb_status == 1) {
                fh = open(thumb_name, O_RDONLY | O_BINARY);
-               if (fh > 0) {
+               if (fh >= 0) {
                   lseek(fh, 0, SEEK_END);
                   size = TELL(fh);
                   lseek(fh, 0, SEEK_SET);
@@ -25170,7 +25191,7 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
                   get_thumb_name(file_name, thumb_name, sizeof(thumb_name), j);
                   if (thumb_name[0]) {
                      fh = open(thumb_name, O_RDONLY | O_BINARY);
-                     if (fh > 0) {
+                     if (fh >= 0) {
                         lseek(fh, 0, SEEK_END);
                         size = TELL(fh);
                         lseek(fh, 0, SEEK_SET);
@@ -26536,7 +26557,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
 
                length = 0;
                fh = open(file_name, O_RDONLY | O_BINARY);
-               if (fh > 0) {
+               if (fh >= 0) {
                   lseek(fh, 0, SEEK_END);
                   length = TELL(fh);
                   close(fh);
@@ -26807,7 +26828,7 @@ BOOL convert_password_file(char *file_name) {
    strlcpy(name, file_name, sizeof(name));
    strlcat(name, "_bak", sizeof(name));
    fh = open(name, O_WRONLY | O_BINARY | O_CREAT | O_TRUNC, 0644);
-   if (fh > 0) {
+   if (fh >= 0) {
       write(fh, buf, len);
       close(fh);
    }
@@ -31685,6 +31706,12 @@ void server_loop(void) {
          /* receive data */
          if (_sock > 0) {
 
+            /* give back memory of a previous large request */
+            if (net_buffer_size > 100000) {
+               net_buffer_size = 100000;
+               net_buffer = (char *)xrealloc(net_buffer, net_buffer_size);
+            }
+
             memset(net_buffer, 0, net_buffer_size);
             len = 0;
             more_requests = 0;
@@ -31740,17 +31767,17 @@ void server_loop(void) {
 
                         /* check if net_buffer needs to be increased */
                         if (len >= net_buffer_size - 1) {
+                           if (net_buffer_size >= 1024*1024*1024) {
+                              sprintf(str, "Error: Request extends 1 GB, dropped");
+                              show_error(str);
+                              break;
+                           }
+
                            net_buffer = (char *)xrealloc(net_buffer, net_buffer_size + 100000);
                            if (net_buffer == NULL) {
                               sprintf(str,
                                       "Error: Cannot increase net_buffer, out of memory, net_buffer_size = %d",
                                       net_buffer_size);
-                              show_error(str);
-                              break;
-                           }
-
-                           if (net_buffer_size >= 1024*1024*1024) {
-                              sprintf(str, "Error: Request extends 1 GB, dropped");
                               show_error(str);
                               break;
                            }
@@ -32686,7 +32713,7 @@ int main(int argc, char *argv[]) {
 
       /* check if local config file exists */
       fh = open(config_file, (O_RDONLY | O_BINARY));
-      if (fh > 0) {
+      if (fh >= 0) {
          close(fh);
          eprintf("Overwrite local \"%s\"? [y]/n:  ", CFGFILE);
          fgets(str, sizeof(str), stdin);

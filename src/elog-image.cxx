@@ -235,8 +235,10 @@ static unsigned char *transform(unsigned char *img, int *w, int *h, int n, int c
    int dw = code >= 5 ? sh : sw;
    int dh = code >= 5 ? sw : sh;
    unsigned char *dst = (unsigned char *) malloc((size_t) dw * dh * n);
-   if (dst == NULL)
+   if (dst == NULL) {
+      free(img);
       return NULL;
+   }
 
    for (int y = 0; y < dh; y++)
       for (int x = 0; x < dw; x++) {
