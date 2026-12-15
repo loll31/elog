@@ -848,7 +848,9 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
          p += strlen(p);
          memcpy(p, buffer[i], buffer_size[i]);
          p += buffer_size[i];
-         strcpy(p, boundary);
+         /* CRLF before boundary belongs to the delimiter, not to the file */
+         strcpy(p, "\r\n");
+         strcat(p, boundary);
          strcat(p, "\r\n");
 
          content_length += buffer_size[i] + strlen(p);
@@ -1209,6 +1211,10 @@ int main(int argc, char *argv[])
       lseek(fh, 0, SEEK_SET);
       if (att_size[i] < 0) {
          printf("Cannot determine size of attachment file \"%s\".\n", attachment[i]);
+         return 1;
+      }
+      if (att_size[i] == 0) {
+         printf("Attachment file \"%s\" is empty.\n", attachment[i]);
          return 1;
       }
 

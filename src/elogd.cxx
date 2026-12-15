@@ -16772,7 +16772,9 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
 
             memcpy(p, buffer, size);
             p += size;
-            strcpy(p, boundary);
+            /* CRLF before boundary belongs to the delimiter, not to the file */
+            strcpy(p, "\r\n");
+            strcat(p, boundary);
             strcat(p, "\r\n");
 
             content_length += size + strlen(p);
@@ -29917,7 +29919,7 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
                } while (TRUE);
 
                /* check attachment size */
-               if (file_name[0] && (p - string) == 0) {
+               if (file_name[0] && (p - string) <= 0) {
 
                   /* check for URL */
                   if (stristr(file_name, "http://") || stristr(file_name, "https://")) {
