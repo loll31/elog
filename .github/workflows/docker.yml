@@ -56,9 +56,11 @@ jobs:
             --form-string Author=CI --form-string Type=Type1 --form-string Category=One \
             --form-string Subject="PDF attachment" --form-string Text="PDF thumbnail test" \
             -F "attfile1=@test.pdf;type=application/pdf" http://localhost:8081/Test_Notes/
+          # elogd creates the thumbnail when the entry is shown: <name>-0.png for page 1
+          curl -s -o /dev/null -w "entry page: HTTP %{http_code}\n" http://localhost:8081/Test_Notes/1
           docker logs elog-pdf
           docker exec elog-pdf sh -c 'ls -R /usr/local/elog/logbooks/Test_Notes'
-          docker exec elog-pdf sh -c 'ls -R /usr/local/elog/logbooks/Test_Notes | grep -E "test\.pdf.*\.png$"'
+          docker exec elog-pdf sh -c 'ls -R /usr/local/elog/logbooks/Test_Notes | grep -E "_test-0\.png$"'
           echo "PDF thumbnail OK"
 
       - name: Log in with LDAP
