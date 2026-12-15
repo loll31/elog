@@ -295,7 +295,6 @@ No logbook defined on this server = Не са определени дневници в този сървър
 Synchronize all logbooks = Синхронизиране на всички дневници
 Expand all = Разгъване на всичко
 ELOG registration = ELOG регистрация
-Calendar = Календар
 Previous Year = Предишна година
 Next Year = Следваща година
 Error: Command "<b>%s</b>" not allowed = Грешка: Командата "<b>%s</b>" не е позволена
@@ -540,3 +539,11 @@ Heading 3 = Заглавие 3
 Normal text = Нормален текст
 Really remove user \"%s\"? = Наистина ли да бъде премахнат потребителят \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Клонирането не е разрешено. Задайте "Allow clone" на 1, за да разрешите клонирането.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

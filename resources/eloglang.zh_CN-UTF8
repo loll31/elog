@@ -202,7 +202,6 @@ Entry deleted remotely = 已删除远程记录
 All entries identical = 所有记录匹配
 Invalid mirror_id or entry_date = 无效的 mirror_id 或 entry_date
 Synchronize all logbooks = 同步所有的记录本
-Calendar = 日历
 Remote entry received = 已接收远程记录
 Pick a date = 选择一个日期
 Please select at least one '%s' = 请选择至少一个 '%s'
@@ -538,3 +537,11 @@ Heading 3 = 标题 3
 Normal text = 正文
 Really remove user \"%s\"? = 确实要删除用户 \"%s\" 吗?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = 不允许克隆。要启用克隆, 请将 "Allow clone" 设置为 1。
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

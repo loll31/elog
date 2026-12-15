@@ -202,7 +202,6 @@ Entry deleted remotely = Bericht op andere server gewist
 All entries identical = Alle berichten identiek
 Invalid mirror_id or entry_date = Ongeldige mirror_id of entry_date
 Synchronize all logbooks = Synchroniseer alle logboeken
-Calendar = Kalender
 Remote entry received = Bericht van andere server ontvangen
 Pick a date = Kies een datum
 Please select at least one '%s' = Kies minstens een '%s'
@@ -537,3 +536,11 @@ Heading 3 = Kop 3
 Normal text = Normale tekst
 Really remove user \"%s\"? = Gebruiker \"%s\" echt verwijderen?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonen is niet toegestaan. Zet "Allow clone" op 1 om klonen toe te staan.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

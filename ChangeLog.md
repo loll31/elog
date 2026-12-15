@@ -30,6 +30,8 @@ New features
 - Import dates written by the CSV and XML export
 - Substitute attributes in "Edit Page title"
 - Answer HTTP HEAD requests with the headers of the matching GET
+- New date picker: a calendar below the date fields with keyboard
+  operation instead of a pop-up window
 - Redesigned help pages in all languages with direct links to the
   configuration documentation and an option lookup, created by
   helpgen/make_help.py ("make helppages")

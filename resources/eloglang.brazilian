@@ -202,7 +202,6 @@ Entry deleted remotely = Entrada removida remotamente
 All entries identical = Todas as entradas são idênticas
 Invalid mirror_id or entry_date = Inválidos mirror_id ou entry_date
 Synchronize all logbooks = Sincroniza todos os logbooks
-Calendar = Calendário
 Remote entry received = Recebida entrada remota 
 Pick a date = Escolha uma data 
 Please select at least one '%s' = Por favor, selecione ao menos um '%s' 
@@ -540,3 +539,11 @@ Heading 3 = Título 3
 Normal text = Texto normal
 Really remove user \"%s\"? = Remover realmente o usuário \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Clonagem não permitida. Defina "Allow clone" como 1 para permitir a clonagem.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

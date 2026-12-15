@@ -183,7 +183,6 @@ Entry deleted remotely = Posten borttagen från fjärranslutning
 All entries identical = Alla poster identiska
 Invalid mirror_id or entry_date = Ogiltigt mirror_id eller entry_id
 Synchronize all logbooks = Synkronisera alla loggböcker
-Calendar = Kalender
 Remote entry received = Posten från fjärranslutning är mottagen
 Pick a date = Välj ett datum
 Entry time = Datum
@@ -539,3 +538,11 @@ Heading 3 = Rubrik 3
 Normal text = Normal text
 Really remove user \"%s\"? = Vill du verkligen ta bort användaren \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Kloning är inte tillåten. Sätt "Allow clone" till 1 för att tillåta kloning.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

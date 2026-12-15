@@ -202,7 +202,6 @@ Entry deleted remotely = Entri dihapus dari jauh
 All entries identical = Semua entri sama
 Invalid mirror_id or entry_date = mirror_id atau entry_date tidak benar
 Synchronize all logbooks = Sinkronisasi semua logbook
-Calendar = Kalender
 Remote entry received = Entri dari jauh diterima
 Pick a date = Pilih tanggal
 Please select at least one '%s' = Silahkan pilih paling tidak satu '%s'
@@ -538,3 +537,11 @@ Heading 3 = Judul 3
 Normal text = Teks normal
 Really remove user \"%s\"? = Benar-benar hapus pengguna \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Kloning tidak diizinkan. Atur "Allow clone" ke 1 untuk mengizinkan kloning.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

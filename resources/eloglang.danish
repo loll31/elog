@@ -202,7 +202,6 @@ Entry deleted remotely = Indlæg slettet remote
 All entries identical = Alle indlæg identiske
 Invalid mirror_id or entry_date = Ugyldigt mirror_id eller indlæg_dato
 Synchronize all logbooks = Synkroniser alle logbøger
-Calendar = Kalender
 Remote entry received = Remote indlæg modtaget
 Pick a date = Vælg dato
 Please select at least one '%s' = Vælg mindst en '%s' 
@@ -540,3 +539,11 @@ Heading 3 = Overskrift 3
 Normal text = Normal tekst
 Really remove user \"%s\"? = Vil du virkelig fjerne brugeren \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Kloning er ikke tilladt. Sæt "Allow clone" til 1 for at tillade kloning.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

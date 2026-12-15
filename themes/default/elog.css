@@ -633,77 +633,148 @@ input[type=submit].login_submit {
    opacity:1;
 }
 
-.calwindow {
-  margin:0px;
-  color:black;
-  background-color:white;
-  font-family:sans-serif;
-}
-
-.caltitle {
-  background-color:#4682B4;
+/* date picker (scripts/datepicker.js) */
+.dp-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  vertical-align:middle;
+  margin:0 6px 0 4px;
   padding:3px;
-  font-size:medium;
+  border:1px solid transparent;
+  border-radius:5px;
+  background:transparent;
+  cursor:pointer;
+}
+
+.dp-button:hover, .dp-button[aria-expanded="true"] {
+  background-color:#EEF1F6;
+  border-color:#D5DCE8;
+}
+
+.dp-button:hover .eicon, .dp-button[aria-expanded="true"] .eicon {
+  color:#486090;
+}
+
+.dp-popup {
+  position:absolute;
+  z-index:1000;
+  width:248px;
+  padding:10px;
+  background-color:white;
+  border:1px solid #D5DCE8;
+  border-radius:8px;
+  box-shadow:0 8px 24px rgba(16,24,40,0.16), 0 2px 6px rgba(16,24,40,0.08);
+  font-family:sans-serif;
+  font-size:13px;
+  color:#1F2A44;
+}
+
+.dp-head {
+  display:flex;
+  align-items:center;
+  gap:2px;
+  margin-bottom:6px;
+}
+
+.dp-title {
+  flex:1;
   text-align:center;
+  font-size:14px;
   font-weight:bold;
+}
+
+.dp-nav {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:28px;
+  padding:0;
+  border:none;
+  border-radius:6px;
+  background:transparent;
+  color:#486090;
+  cursor:pointer;
+}
+
+.dp-nav:hover {
+  background-color:#EEF1F6;
+}
+
+.dp-grid {
+  display:grid;
+  grid-template-columns:repeat(7, 1fr);
+  gap:2px;
+}
+
+.dp-weekday {
+  padding:4px 0;
+  text-align:center;
+  font-size:11px;
+  color:#5B6474;
+}
+
+.dp-day {
+  height:32px;
+  padding:0;
+  border:none;
+  border-radius:50%;
+  background:transparent;
+  font-family:inherit;
+  font-size:13px;
+  color:#1F2A44;
+  cursor:pointer;
+}
+
+.dp-day:hover {
+  background-color:#EEF1F6;
+}
+
+.dp-weekend {
+  color:#A23B3B;
+}
+
+.dp-other {
+  color:#A0A8B8;
+}
+
+.dp-today {
+  box-shadow:inset 0 0 0 1.5px #486090;
+  font-weight:bold;
+}
+
+.dp-selected, .dp-selected:hover {
+  background-color:#486090;
   color:white;
 }
 
-.calhead {
-  background-color:#468284;
-  color:white;
-  padding:0px;
-  font-size:12px;
-  text-align:center;
-  font-weight:bold;
+.dp-day:focus-visible, .dp-nav:focus-visible, .dp-link:focus-visible, .dp-button:focus-visible {
+  outline:2px solid #7FA0D8;
+  outline-offset:1px;
 }
 
-.calday {
-  background-color:#CCFFCC;
-  padding:0px;
-  font-size:16px;
-  font-weight:bold;
-  text-align:center;
+.dp-foot {
+  display:flex;
+  justify-content:space-between;
+  margin-top:8px;
+  padding-top:6px;
+  border-top:1px solid #EEF1F6;
+}
+
+.dp-link {
+  padding:4px 8px;
+  border:none;
+  border-radius:5px;
+  background:transparent;
+  font-family:inherit;
+  font-size:13px;
+  color:#486090;
   cursor:pointer;
 }
 
-.calcurday {
-  background-color:#4040A0;
-  padding:0px;
-  font-size:16px;
-  text-align:center;
-  font-weight:bold;
-  color:white;
-  cursor:pointer;
-}
-
-.calsel {
-  background-color:#208020;
-  padding:0px;
-  font-size:16px;
-  text-align:center;
-  font-weight:bold;
-  color:white;
-  cursor:pointer;
-}
-
-.calsat {
-  background-color:#90C090;
-  padding:0px;
-  font-size:16px;
-  font-weight:bold;
-  text-align:center;
-  cursor:pointer;
-}
-
-.calsun {
-  background-color:#90C090;
-  padding:0px;
-  font-size:16px;
-  font-weight:bold;
-  text-align:center;
-  color:red;
-  cursor:pointer;
+.dp-link:hover {
+  background-color:#EEF1F6;
 }
 
 .uploadwindow {
@@ -772,7 +843,7 @@ input[type=submit].login_submit {
 /* Buttons: one flat style for all of them. "primary" is the main action
    of a form (Submit, Search, Login), "danger" a destructive one (Delete) */
 input[type=submit], input[type=button], input[type=reset],
-button:not(.ck):not(.md-button):not(.md-menu-item):not(.toolbtn):not(.navbtn) {
+button:not(.ck):not(.md-button):not(.md-menu-item):not(.toolbtn):not(.navbtn):not(.dpbtn) {
   -webkit-appearance:none;
   appearance:none;
   font-family:verdana,tahoma,sans-serif;
@@ -790,13 +861,13 @@ button:not(.ck):not(.md-button):not(.md-menu-item):not(.toolbtn):not(.navbtn) {
 }
 
 input[type=submit]:hover, input[type=button]:hover, input[type=reset]:hover,
-button:not(.ck):not(.md-button):not(.md-menu-item):not(.toolbtn):not(.navbtn):hover {
+button:not(.ck):not(.md-button):not(.md-menu-item):not(.toolbtn):not(.navbtn):not(.dpbtn):hover {
   background-color:#F1F4F9;
   border-color:#8D99AE;
 }
 
 input[type=submit]:active, input[type=button]:active, input[type=reset]:active,
-button:not(.ck):not(.md-button):not(.md-menu-item):not(.toolbtn):not(.navbtn):active {
+button:not(.ck):not(.md-button):not(.md-menu-item):not(.toolbtn):not(.navbtn):not(.dpbtn):active {
   background-color:#E3E8F0;
 }
 
@@ -874,7 +945,7 @@ a:hover .eicon {
   color:#1E3A78;
 }
 
-.caltitle .eicon, .title1 .eicon, .dlgtitle .eicon {
+.title1 .eicon, .dlgtitle .eicon {
   color:white;
 }
 

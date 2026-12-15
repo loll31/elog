@@ -224,8 +224,10 @@ Attributes of type **`date`** are treated as a date. Their display
 format can be controlled by the **`Date format`** option (or
 **`Date format <attribute>`** for a single attribute). Upon entry,
 drop-down boxes are displayed which let the user select the day, month
-and year. Alternatively, a pop-up date picker using a calendar can be
-displayed if JavaScript is enabled. Date attributes are saved
+and year. Alternatively, the calendar button next to them opens a
+calendar below the fields, where a day can be picked with the mouse or
+the keyboard (arrow keys, Page Up/Down for months, Enter to select,
+Escape to close). Date attributes are saved
 internally as seconds since 1.1.1970, and can therefore be sorted
 properly by clicking on the header of a logbook entry list. On the
 find page, dates can be searched for via a start and end date. If date

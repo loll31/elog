@@ -204,7 +204,6 @@ Entry deleted remotely = Entfernter Eintrag gelöscht
 All entries identical = Alle Einträge identisch
 Invalid mirror_id or entry_date = Falsche mirror_id oder entry_date
 Synchronize all logbooks = Alle Logbücher synchronisieren
-Calendar = Kalender
 Remote entry received = Entfernter Eintrag empfangen
 Pick a date = Datum auswählen
 Please select at least one '%s' = Bitte mindestens ein '%s' auswählen
@@ -220,7 +219,7 @@ From = Von
 After = Nach
 to = bis
 Before = vor 
-Previous Year = Voriges Jahr 
+Previous Year = Voriges Jahr
 Next Year = Nächstes Jahr
 Please enter numeric value for '%s' = Bitte numerischen Wert für '%s' eingeben
 Error: Attribute <b>%s</b> must be numeric = Fehler: Attribut <b>%s</b> muß numerisch sein
@@ -541,3 +540,8 @@ Normal text = Normaler Text
 
 Really remove user \"%s\"? = Benutzer \"%s\" wirklich entfernen?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonen nicht erlaubt. Setzen Sie "Allow clone" auf 1, um das Klonen zu erlauben.
+
+Today = Heute
+Clear = Leeren
+Previous month = Voriger Monat
+Next month = Nächster Monat

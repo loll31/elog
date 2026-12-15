@@ -9641,6 +9641,48 @@ BOOL is_cond_attr(int index) {
 
 /*------------------------------------------------------------------*/
 
+/* write a JavaScript string literal */
+void rsputs_js_string(const char *str) {
+   char c[2];
+   int i;
+
+   rsputs("\"");
+   c[1] = 0;
+   for (i = 0; str[i]; i++) {
+      if (str[i] == '"' || str[i] == '\\')
+         rsputs("\\");
+      if (str[i] == '<')
+         rsputs("\\x3C");      /* no "</script>" */
+      else if (str[i] == '\n')
+         rsputs("\\n");
+      else {
+         c[0] = str[i];
+         rsputs(c);
+      }
+   }
+   rsputs("\"");
+}
+
+/* abbreviated weekday names Sunday to Saturday, in the locale of the server */
+void weekday_names_js(void) {
+   struct tm tms;
+   char str[80];
+   int i;
+
+   memset(&tms, 0, sizeof(tms));
+   for (i = 0; i < 7; i++) {
+      tms.tm_wday = i;
+      strftime(str, sizeof(str), "%a", &tms);
+      rsputs_js_string(str);
+      if (i < 6)
+         rsprintf(", ");
+   }
+}
+
+BOOL _datepicker_written;      /* datepicker.js already included in this page */
+
+const char *svg_img(const char *name, const char *title);
+
 void show_date_selector(int day, int month, int year, const char *index) {
    int i;
 
@@ -9673,22 +9715,35 @@ void show_date_selector(int day, int month, int year, const char *index) {
    else
       rsprintf("<input type=\"text\" size=5 maxlength=5 name=\"y%s\">", index);
 
-   rsprintf("\n<script language=\"javascript\" type=\"text/javascript\">\n");
-   rsprintf("<!--\n");
-   rsprintf("function opencal(i)\n");
-   rsprintf("{\n");
-   rsprintf("  window.open(\"cal.html?i=\"+i, \"\",\n");
-   rsprintf("  \"top=280,left=350,width=300,height=195,dependent=yes,menubar=no,status=no,");
-   rsprintf("scrollbars=no,location=no,resizable=yes\");\n");
-   rsprintf("}\n\n");
+   /* calendar button, opened by datepicker.js */
+   rsprintf("<button type=\"button\" class=\"dpbtn dp-button\" data-index=\"%s\" aria-haspopup=\"dialog\" "
+            "aria-expanded=\"false\" title=\"%s\">%s</button>\n", index, loc("Pick a date"),
+            svg_img("calendar", NULL));
 
-   rsprintf("  document.write(\"&nbsp;&nbsp;\");\n");
-   rsprintf("  document.write(\"<a href=\\\"javascript:opencal('%s')\\\">\");\n", index);
-   rsprintf("  document.writeln(\"<img class=\\\"eicon-img\\\" src=\\\"icons/svg/calendar.svg\\\" width=\\\"18\\\" height=\\\"18\\\" ");
-   rsprintf("alt=\\\"%s\\\" title=\\\"%s\\\"></a>\");\n", loc("Pick a date"), loc("Pick a date"));
-
-   rsprintf("//-->\n");
-   rsprintf("</script>&nbsp;&nbsp;\n");
+   /* texts and script, once per page */
+   if (!_datepicker_written) {
+      _datepicker_written = TRUE;
+      rsprintf("<script type=\"text/javascript\">\nwindow.elogDateText = {months: [");
+      for (i = 0; i < 12; i++) {
+         rsputs_js_string(month_name(i));
+         rsprintf(i < 11 ? ", " : "], days: [");
+      }
+      weekday_names_js();
+      rsprintf("], today: ");
+      rsputs_js_string(loc("Today"));
+      rsprintf(", clear: ");
+      rsputs_js_string(loc("Clear"));
+      rsprintf(", prevMonth: ");
+      rsputs_js_string(loc("Previous month"));
+      rsprintf(", nextMonth: ");
+      rsputs_js_string(loc("Next month"));
+      rsprintf(", prevYear: ");
+      rsputs_js_string(loc("Previous Year"));
+      rsprintf(", nextYear: ");
+      rsputs_js_string(loc("Next Year"));
+      rsprintf("};\n</script>\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../datepicker.js?v=%s\"></script>\n", script_version());
+   }
 }
 
 /*------------------------------------------------------------------*/
@@ -9743,13 +9798,10 @@ void show_time_selector(int hour, int min, int sec, const char *index) {
    rsprintf("  document.form1.c%s.value = d.getSeconds();\n", index);
    rsprintf("}\n\n");
 
-   rsprintf("  document.write(\"&nbsp;&nbsp;\");\n");
-   rsprintf("  document.write(\"<a href=\\\"javascript:settime_%s()\\\">\");\n", index);
-   rsprintf("  document.writeln(\"<img class=\\\"eicon-img\\\" src=\\\"icons/svg/clock.svg\\\" width=\\\"18\\\" height=\\\"18\\\" ");
-   rsprintf("alt=\\\"%s\\\" title=\\\"%s\\\"></a>\");\n", loc("Insert current time"), loc("Insert current time"));
-
    rsprintf("//-->\n");
    rsprintf("</script>\n");
+   rsprintf("<button type=\"button\" class=\"dpbtn dp-button\" onclick=\"settime_%s()\" title=\"%s\">%s</button>\n",
+            index, loc("Insert current time"), svg_img("clock", NULL));
 
 }
 
@@ -27985,143 +28037,6 @@ int do_self_register(LOGBOOK *lbs, char *command)
 
 /*------------------------------------------------------------------*/
 
-void show_day(const char *css_class, const char *day) {
-   if (day[0]) {
-      rsprintf("<td class=\"%s\" ", css_class);
-      rsprintf("onClick='submit_day(\"%s\")' ", day);
-      rsprintf("onMouseOver=\"this.className='calsel';\" ");
-      rsprintf("onMouseOut=\"this.className='%s';\" ", css_class);
-      rsprintf(">%s</td>\n", day);
-   } else {
-      /* empty cell */
-      rsprintf("<td class=\"%s\">&nbsp;</td>\n", css_class);
-   }
-}
-
-void show_calendar(LOGBOOK *lbs) {
-   int i, j, cur_mon, cur_year, today_day, today_mon, today_year;
-   time_t now, stime;
-   struct tm *ts;
-   char str[256], index[10];
-
-   time(&now);
-   ts = localtime(&now);
-   assert(ts);
-   today_mon = ts->tm_mon + 1;
-   today_day = ts->tm_mday;
-   today_year = ts->tm_year + 1900;
-
-   if (isparam("m") && isparam("y")) {
-      cur_mon = atoi(getparam("m"));
-      cur_year = atoi(getparam("y"));
-      ts->tm_mday = 1;
-      ts->tm_mon = cur_mon - 1;
-      ts->tm_year = cur_year - 1900;
-      mktime(ts);
-   } else {
-      cur_mon = ts->tm_mon + 1;
-      cur_year = ts->tm_year + 1900;
-   }
-   if (isparam("i"))
-      strencode2(index, getparam("i"), sizeof(index));
-   else
-      strcpy(index, "1");
-
-   show_html_header(lbs, FALSE, loc("Calendar"), TRUE, FALSE, NULL, FALSE, 0, 200);
-   rsprintf("<body class=\"calwindow\"><form name=\"form1\" method=\"GET\" action=\"cal.html\">\n");
-   rsprintf("<input type=hidden name=\"i\" value=\"%s\">\n", index);
-   rsprintf("<input type=hidden name=\"y\" value=\"%d\">\n", cur_year);
-
-   rsprintf("<script type=\"text/javascript\">\n\n");
-   rsprintf("function submit_day(day)\n");
-   rsprintf("{\n");
-   rsprintf("  opener.document.form1.d%s.value = day;\n", index, cur_year);
-   rsprintf("  opener.document.form1.m%s.value = \"%d\";\n", index, cur_mon);
-   rsprintf("  opener.document.form1.y%s.value = \"%d\";\n", index, cur_year);
-   rsprintf("  window.close();\n");
-   rsprintf("}\n");
-   rsprintf("</script>\n\n");
-
-   rsprintf("<table border=1 width=300><tr>");
-   rsprintf("<td colspan=7 class=\"caltitle\">\n");
-
-   rsprintf("<select name=\"m\" onChange=\"document.form1.submit()\">\n");
-   for (i = 0; i < 12; i++)
-      if (i + 1 == cur_mon)
-         rsprintf("<option selected value=\"%d\">%s\n", i + 1, month_name(i));
-      else
-         rsprintf("<option value=\"%d\">%s\n", i + 1, month_name(i));
-   rsprintf("</select>\n");
-
-   /* link to previous year */
-   rsprintf("&nbsp;&nbsp;");
-   rsprintf("<a href=\"?i=%s&amp;m=%d&amp;y=%d\">", index, cur_mon, cur_year - 1);
-   rsprintf("%s</a>", svg_img("chevrons-left", loc("Previous Year")));
-
-   /* current year */
-   rsprintf("&nbsp;%d&nbsp;", cur_year);
-
-   /* link to next year */
-   rsprintf("<a href=\"?i=%s&amp;m=%d&amp;y=%d\">", index, cur_mon, cur_year + 1);
-   rsprintf("%s</a>", svg_img("chevrons-right", loc("Next Year")));
-
-   /* go to first day of month */
-   ts->tm_mday = 1;
-   stime = mktime(ts);
-   if (stime < 0) {
-      rsprintf("<tr><td>Invalid date</td></tr>");
-      rsprintf("</table>\n</form></body></html>\n");
-      return;
-   }
-
-   /* go to last sunday */
-   stime = stime - 3600 * 24 * ts->tm_wday;
-
-   rsprintf("<tr>\n");
-   for (i = 0; i < 7; i++) {
-      ts = localtime(&stime);
-      assert(ts);
-      strftime(str, sizeof(str), "%a", ts);
-      rsprintf("<td class=\"calhead\">%s</td>\n", str);
-      stime += 3600 * 24;
-   }
-   rsprintf("</tr>\n");
-   stime -= 3600 * 24 * 7;
-   ts = localtime(&stime);
-   assert(ts);
-
-   for (i = 0; i < 6; i++) {
-      rsprintf("<tr>\n");
-
-      for (j = 0; j < 7; j++) {
-         if (ts->tm_mon + 1 == cur_mon)
-            sprintf(str, "%d", ts->tm_mday);
-         else
-            strcpy(str, "");
-
-         if (ts->tm_mday == today_day && ts->tm_mon + 1 == today_mon && ts->tm_year + 1900 == today_year)
-            show_day("calcurday", str);
-         else {
-            if (j == 0)
-               show_day("calsun", str);
-            else if (j == 6)
-               show_day("calsat", str);
-            else
-               show_day("calday", str);
-         }
-         stime += 3600 * 24;
-         ts = localtime(&stime);
-         assert(ts);
-      }
-
-      rsprintf("</tr>\n");
-      if (ts->tm_mon + 1 != cur_mon)
-         break;
-   }
-
-   rsprintf("</table>\n</form></body></html>\n");
-}
-
 /*------------------------------------------------------------------*/
 
 /*------------------------------------------------------------------*/
@@ -29112,11 +29027,6 @@ void interprete(char *lbook, const char *path)
       return;
    }
 
-   /* check for calender */
-   if (strieq(dec_path, "cal.html")) {
-      show_calendar(lbs);
-      return;
-   }
 
    /* check for rss-feed */
    if (strieq(dec_path, "elog.rdf")) {
@@ -30374,6 +30284,7 @@ int process_http_request(const char *crequest, int i_conn, int received) {
 
    memset(return_buffer, 0, return_buffer_size);
    strlen_retbuf = 0;
+   _datepicker_written = FALSE;
    if (strncmp(request, "GET", 3) != 0 && strncmp(request, "POST", 4) != 0) {
       xfree(str);
       xfree(request);

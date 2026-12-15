@@ -201,7 +201,6 @@ Entry deleted remotely = Položka byla vzdáleně smazána
 All entries identical = Všechny položky jsou stejné
 Invalid mirror_id or entry_date = Neplatný mirror_id nebo entry_date
 Synchronize all logbooks = Synchronizuj všechny logbooky
-Calendar = Kalendář
 Remote entry received = Přijata vzdálená položka
 Pick a date = Vložte datum
 Please select at least one '%s' = Vyberte nejméně jednu '%s'
@@ -537,3 +536,11 @@ Heading 3 = Nadpis 3
 Normal text = Normální text
 Really remove user \"%s\"? = Opravdu odstranit uživatele \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonování není povoleno. Pro povolení klonování nastavte "Allow clone" na 1.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

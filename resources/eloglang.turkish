@@ -204,7 +204,6 @@ Entry deleted remotely = Girdi uzakta silindi
 All entries identical = Tüm girdiler eþ
 Invalid mirror_id or entry_date = Geçersiz yansý numarasý veya girdi tarihi
 Synchronize all logbooks = Tüm kayýt defterlerini eþleþtir
-Calendar = Takvim
 Remote entry received = Uzak girdi alýndý
 Pick a date = Tarih seç
 Please select at least one '%s' = Lütfen en az bir '%s' seçin
@@ -539,3 +538,11 @@ Heading 3 = Baþlýk 3
 Normal text = Normal metin
 Really remove user \"%s\"? = \"%s\" kullanýcýsý gerçekten silinsin mi?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonlamaya izin verilmiyor. Klonlamayý etkinleþtirmek için "Allow clone" deðerini 1 yapýn.
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 

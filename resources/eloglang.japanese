@@ -196,7 +196,6 @@ Entries = 件の記事
 Last submission = 最後の投稿
 Expand all = 全てを展開
 ELOG registration = ELOG登録
-Calendar = カレンダー
 New = 新規
 Edit = 編集
 Reply = 返信
@@ -536,3 +535,11 @@ Heading 3 = 見出し 3
 Normal text = 標準テキスト
 Really remove user \"%s\"? = ユーザー \"%s\" を本当に削除しますか?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = クローンは許可されていません。クローンを有効にするには "Allow clone" を 1 に設定してください。
+
+#
+#---- please translate following items and then remove this comment ----#
+#
+Today = 
+Clear = 
+Previous month = 
+Next month = 
