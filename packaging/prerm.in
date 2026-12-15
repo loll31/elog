@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run before removing the RPM ("0") or Debian ("remove") package, not on upgrades.
+case "$1" in
+   0|remove)
+      if [ -d /run/systemd/system ]; then
+         systemctl --no-reload disable --now elogd.service >/dev/null 2>&1
+      fi
+      ;;
+esac
+exit 0

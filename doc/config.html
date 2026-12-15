@@ -135,6 +135,26 @@ Use Mail Subject = Location
       section and the elogd server has to be restarted after a change.
    </li>
    <li>
+      <b><code>Verify SSL certificates = &lt;0 | 1&gt;</code></b><br>
+      Applies to connections elogd makes to other servers via
+      <code><b>https://...</b></code>, like for the synchronization with a
+      <code><b>Mirror server</b></code>. By default (<code><b>0</b></code>),
+      an invalid server certificate only produces a warning on the console.
+      If set to <code><b>1</b></code>, the certificate chain and the host name
+      of the server are verified, and the connection fails if the certificate
+      is invalid, expired, self-signed or issued for another host name.
+   </li>
+   <li>
+      <b><code>SSL CA file = &lt;file&gt;</code></b><br>
+      <b><code>SSL CA path = &lt;directory&gt;</code></b><br>
+      Trusted CA certificates (PEM format) for
+      <code><b>Verify SSL certificates = 1</b></code>. If neither option is
+      given, the default locations of the OpenSSL installation are used. On
+      Windows, these usually do not exist, so a CA file has to be specified there.
+      To trust a server with a self-signed certificate, put the certificate of
+      that server into the CA file.
+   </li>
+   <li>
       <b><code>Interface = &lt;interface&gt;</code></b><br>
       Specified network interface to listen at. Can be used if several network
       cards are in a computer, or if one wants to restrict access to the
@@ -414,6 +434,30 @@ elogd -t &lt;your password&gt;
       this setting must be set to <b>1</b>. If turned on, the DNS server is
       contacted on each HTTP request to elog, which can slow down the server
       considerably for slow DNS servers.
+   </li>
+   <li>
+      <b><code>Trusted proxies = &lt;list&gt;</code></b><br>
+      Comma separated list of IP addresses of reverse proxies (like Apache or nginx)
+      in front of elogd, such as <code>Trusted proxies = 127.0.0.1</code>.
+      The HTTP headers <code>X-Forwarded-For</code>, <code>X-Forwarded-Host</code> and
+      <code>X-Forwarded-User</code> are then only accepted from these addresses and
+      ignored for all other clients. If this option is not present, these headers are
+      accepted from any client, as in previous versions. Since anybody who can connect
+      directly to elogd can send these headers, it is <b>strongly recommended</b> to set
+      this option whenever elogd runs behind a proxy, especially together with
+      <code>Authentication = Webserver</code>, where <code>X-Forwarded-User</code>
+      logs in a user without password.
+   </li>
+   <li>
+      <b><code>Frame ancestors = &lt;list&gt;</code></b><br>
+      By default, elogd tells browsers that its pages may only be embedded
+      (in a frame or iframe) by pages of the same server. This protects
+      against <i>clickjacking</i>, where a foreign web site shows ELOG pages in a
+      hidden frame and tricks users into clicking buttons there. If ELOG
+      pages should be embedded into pages of other web sites, for example
+      an experiment dashboard, list these sites here, separated by commas,
+      like <code>Frame ancestors = https://dashboard.example.org, *.example.org</code>.
+      Only list sites which you trust.
    </li>
 </ul>
 <hr>
@@ -849,7 +893,10 @@ Guest menu commands = List, Find, Login, Help
    </li>
    <li>
       <b><code>Guest List Menu commands = &lt;list&gt;</code></b><br>
-      Same as <b>Guest Menu commands</b> but for the find result page.
+      Same as <b>Guest Menu commands</b> but for the find result page. If
+      <b>Guest Menu commands</b> is present but this option is not, guests get
+      only the commands <i>Find, Select, Last x, Help</i> and <i>Login</i> on this
+      page, plus <i>New</i> if it is contained in <b>Guest Menu commands</b>.
    </li>
    <li>
       <b><code>Menu text = &lt;file&gt;</code></b><br>
@@ -1017,12 +1064,13 @@ Guest menu commands = List, Find, Login, Help
    </li>
    <li>
       <b><code>Thumbnail size = &lt;size&gt;</code></b><br>
-      This option determines the default thumbnail size. To make the
-      automatic generation of thumbnails working, the ImageMagick package
-      has to be installed. Refer to the <a href="adminguilde.html#imagemagick">
+      This option determines the default thumbnail size. Thumbnails of
+      JPEG, PNG, GIF and BMP images are created by ELOG itself. For PDF,
+      PostScript, TIFF and SVG files the ImageMagick package has to be
+      installed. Refer to the <a href="adminguide.html#imagemagick">
       admin guide</a> for installation instructions. The thumbnail size
-      <b><code>size</code></b> gets passed to the <b><code>-thumbnail</code></b>
-      option of the conversion. A value of <b><code>300</code></b> converts
+      <b><code>size</code></b> uses the syntax of the <b><code>-thumbnail</code></b>
+      option of ImageMagick. A value of <b><code>300</code></b> converts
       all pictures to thumbnails 300 pixels wide. A value of
       <b><code>300&gt;</code></b> converts all pictures to thumbnails 300
       pixels wide if they are larger than 300 pixels initially, and leaves
@@ -1042,9 +1090,11 @@ Guest menu commands = List, Find, Login, Help
    <li>
       <b><code>Thumbnail options = &lt;options&gt;</code></b><br>
       With this option one can pass additional parameters to the ImageMagick
-      package. They are passes 1:1 to the <b>convert</b> program. Commonly
-      used is the <b>-density</b> option to increase the image quality when
-      converting from PDF or EPS files.<p>
+      package. They are passes 1:1 to the <b>magick</b> or <b>convert</b> program.
+      Commonly used is the <b>-density</b> option to increase the image quality when
+      converting from PDF or EPS files. If this option is set and ImageMagick is
+      installed, ImageMagick is also used for JPEG, PNG, GIF and BMP images instead
+      of the built-in functions.<p>
    </li>
 </ul>
 <a name="attrib" id="attrib"></a>
@@ -2312,6 +2362,11 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
    Elogd is then accepting the username set in the Request-Header "X-Forwarded-User" as already logged in.<br/>
    To make this work, you need to configure the webserver correctly, as describe in the adminguide.
 </p>
+<p>
+   Since any client connecting directly to elogd could send this header, set
+   <b><code>Trusted proxies</code></b> in the [global] section to the IP address of the
+   webserver, so that the header is only accepted from there.
+</p>
 
 
 <h2>
@@ -2329,8 +2384,9 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
 
 <ul>
    <li>
-      Enable LDAP authentication in the <b><code>Makefile</code></b> by setting
-      <b><code>USE_LDAP = 1</code></b>
+      Compile <b><code>elogd</code></b> with LDAP support by adding
+      <b><code>-DUSE_LDAP=ON</code></b> to the cmake command (see the admin guide). The
+      RPM and Debian packages are built with LDAP support.
    </li>
    <li>
       Change elogd.cf to contain LDAP authentication:
@@ -2362,9 +2418,9 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
 
 <ul>
    <li>
-      Compile <b><code>elogd</code></b> with PAM support, by either setting <b><code>USE_PAM = 1</code></b> in the
-      <b><code>Makefile</code></b>, or by specifying it when invoking <b><code>make</code></b>. If you compile
-      via CMake, set USE_PAM via ccmake.
+      Compile <b><code>elogd</code></b> with PAM support by adding
+      <b><code>-DUSE_PAM=ON</code></b> to the cmake command (see the admin guide). The
+      RPM and Debian packages are built with PAM support.
    </li>
    <li>
       Enable PAM authentication in <b><code>elogd.cfg</code></b>:
@@ -2605,7 +2661,7 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
       set to <b>1</b>. Set to <b>0</b> for <a href=
                                                       "http://elog.psi.ch/elog/elcode_en.html">ELCode</a> encoding, to
       <b>2</b> for HTML encoding. The default is <b>2</b>, which activates
-      the built in FCKeditor automatically for new installations. If this
+      the built in CKEditor 5 automatically for new installations. If this
       editor is not wanted or people are concerned about cross site scripting,
       the default encoding should be set to <b>0</b> or <b>1</b>.
    </li>

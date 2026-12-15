@@ -76,6 +76,21 @@ with ELOG is only meant for testing: its private key is public. These
 options have to be placed into the [global] section and the elogd server
 has to be restarted after a change.
 
+### `Verify SSL certificates = <0 | 1>`
+Applies to connections elogd makes to other servers via **`https://...`**,
+like for the synchronization with a **`Mirror server`**. By default
+(**`0`**), an invalid server certificate only produces a warning on the
+console. If set to **`1`**, the certificate chain and the host name of the
+server are verified, and the connection fails if the certificate is
+invalid, expired, self-signed or issued for another host name.
+
+### `SSL CA file = <file>`, `SSL CA path = <directory>`
+Trusted CA certificates (PEM format) for **`Verify SSL certificates = 1`**.
+If neither option is given, the default locations of the OpenSSL
+installation are used. On Windows, these usually do not exist, so a CA
+file has to be specified there. To trust a server with a self-signed
+certificate, put the certificate of that server into the CA file.
+
 ### `Interface = <interface>`
 Specified network interface to listen at. Can be used if several network
 cards are in a computer, or if one wants to restrict access to the local
@@ -284,6 +299,28 @@ default, only IP numbers are stored in any log file. If the
 must be set to **1**. If turned on, the DNS server is contacted on each
 HTTP request to elog, which can slow down the server considerably for
 slow DNS servers.
+
+### `Trusted proxies = <list>`
+Comma separated list of IP addresses of reverse proxies (like Apache or
+nginx) in front of elogd, such as `Trusted proxies = 127.0.0.1`. The HTTP
+headers `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-User` are
+then only accepted from these addresses and ignored for all other
+clients. If this option is not present, these headers are accepted from
+any client, as in previous versions. Since anybody who can connect
+directly to elogd can send these headers, it is **strongly recommended**
+to set this option whenever elogd runs behind a proxy, especially
+together with `Authentication = Webserver`, where `X-Forwarded-User` logs
+  in a user without password.
+
+### `Frame ancestors = <list>`
+By default, elogd tells browsers that its pages may only be embedded
+(in a frame or iframe) by pages of the same server. This protects
+against *clickjacking*, where a foreign web site shows ELOG pages in a
+hidden frame and tricks users into clicking buttons there. If ELOG
+pages should be embedded into pages of other web sites, for example
+an experiment dashboard, list these sites here, separated by commas,
+like `Frame ancestors = https://dashboard.example.org, *.example.org`.
+Only list sites which you trust.
 
 ## Groups of logbooks
 
@@ -617,7 +654,10 @@ Here are the available options, by broad categories:
   restrict the access to the find result page as well.
 
 ### `Guest List Menu commands = <list>`
-  Same as **Guest Menu commands** but for the find result page.
+  Same as **Guest Menu commands** but for the find result page. If
+  **Guest Menu commands** is present but this option is not, guests get
+  only the commands *Find, Select, Last x, Help* and *Login* on this
+  page, plus *New* if it is contained in **Guest Menu commands**.
 
 ### `Menu text = <file>`
   If this option is present, and additional menu row above the message
@@ -766,12 +806,13 @@ Here are the available options, by broad categories:
   specified with this number, the default value is **`500`**.
 
 ### `Thumbnail size = <size>`
-  This option determines the default thumbnail size. To make the
-  automatic generation of thumbnails working, the ImageMagick package
-  has to be installed. Refer to the [admin
+  This option determines the default thumbnail size. Thumbnails of
+  JPEG, PNG, GIF and BMP images are created by ELOG itself. For PDF,
+  PostScript, TIFF and SVG files the ImageMagick package has to be
+  installed. Refer to the [admin
   guide](adminguide.md#installing-imagemagick) for installation instructions.
-  The thumbnail size **`size`** gets passed to the **`-thumbnail`**
-  option of the conversion. A value of **`300`** converts all pictures
+  The thumbnail size **`size`** uses the syntax of the **`-thumbnail`**
+  option of ImageMagick. A value of **`300`** converts all pictures
   to thumbnails 300 pixels wide. A value of **`300>`** converts all
   pictures to thumbnails 300 pixels wide if they are larger than 300
   pixels initially, and leaves them untouched if they are smaller. A
@@ -786,9 +827,11 @@ Here are the available options, by broad categories:
 
 ### `Thumbnail options = <options>`
   With this option one can pass additional parameters to the ImageMagick
-  package. They are passes 1:1 to the **convert** program. Commonly used
-  is the **-density** option to increase the image quality when
-  converting from PDF or EPS files.
+  package. They are passes 1:1 to the **magick** or **convert** program.
+  Commonly used is the **-density** option to increase the image quality
+  when converting from PDF or EPS files. If this option is set and
+  ImageMagick is installed, ImageMagick is also used for JPEG, PNG, GIF
+  and BMP images instead of the built-in functions.
 
 ## Attributes
 
@@ -1758,6 +1801,10 @@ Elogd is then accepting the username set in the Request-Header
 To make this work, you need to configure the webserver correctly, as
 describe in the adminguide.
 
+Since any client connecting directly to elogd could send this header, set
+**`Trusted proxies`** in the [global] section to the IP address of the
+webserver, so that the header is only accepted from there.
+
 ## LDAP authentication
 
 LDAP (lightweight Directory Access Protocol) has been implemented by
@@ -1768,8 +1815,9 @@ link above:
 
 To use LDAP authentication, do the following:
 
-- Enable LDAP authentication in the **`Makefile`** by setting
-  **`USE_LDAP = 1`**
+- Compile **`elogd`** with LDAP support by adding **`-DUSE_LDAP=ON`**
+  to the cmake command (see the admin guide). The RPM and Debian
+  packages are built with LDAP support.
 - Change elogd.cf to contain LDAP authentication:
   - **`Authentication = LDAP`**
   - **`LDAP server = ldap://example.org:389`**
@@ -1790,9 +1838,9 @@ database from within ELOG.
 PAM (Pluggable authentication modules) support has been implemented by
 Jan Christoph Terasa. To use PAM in elogd, do the following:
 
-- Compile **`elogd`** with PAM support, by either setting
-  **`USE_PAM = 1`** in the **`Makefile`**, or by specifying it when
-  invoking **`make`**. If you compile via CMake, set USE_PAM via ccmake.
+- Compile **`elogd`** with PAM support by adding **`-DUSE_PAM=ON`** to
+  the cmake command (see the admin guide). The RPM and Debian packages
+  are built with PAM support.
 - Enable PAM authentication in **`elogd.cfg`**:
   - **`Authentication = PAM`**
   - **`Password file = elogd.passwd`**
@@ -1952,7 +2000,7 @@ ELOG logbook used in email notifications. This can be useful if no
   set to **1**. Set to **0** for
   [ELCode](http://elog.psi.ch/elog/elcode_en.html) encoding, to **2**
   for HTML encoding. The default is **2**, which activates the built in
-  FCKeditor automatically for new installations. If this editor is not
+  CKEditor 5 automatically for new installations. If this editor is not
   wanted or people are concerned about cross site scripting, the default
   encoding should be set to **0** or **1**.
 ### `Allowed encoding = <n>`

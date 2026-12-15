@@ -9,11 +9,23 @@
 
 ### Installation from the RPM file
 
-Since version 2.0, ELOG contains a RPM file which eases the
-installation. Get the file
-**`elog-x.x.x-x.i386.rpm`** from the `[download](http://elog.psi.ch/elog/download/RPMS/)` section and execute as root **`"rpm -i elog-x.x.x-x.i386.rpm"`**. This will install the `**elogd**` daemon in **`/usr/local/sbin`** and the **`elog`** and **`elconv`** programs in **`/usr/local/bin`**. The sample configuration file **`elogd.cfg`** together with the sample logbook will be installed under **`/usr/local/elog`** and the documentation goes to **`/usr/share/doc`**. The elogd startup script will be installed at **`/etc/rc.d/init.d/elogd`**. To start the daemon, enter `
+ELOG is available as RPM package (Red Hat, Rocky, Alma, Fedora) and as
+Debian package (Debian, Ubuntu). Get the file
+**`elog-x.x.x-x.x86_64.rpm`** or **`elog_x.x.x-x_amd64.deb`** from the
+[download](http://elog.psi.ch/elog/download/) section and execute as
+root **`dnf install ./elog-x.x.x-x.x86_64.rpm`** or
+**`apt install ./elog_x.x.x-x_amd64.deb`**. This will install the
+**`elogd`** daemon in **`/usr/local/sbin`** and the **`elog`** and
+**`elconv`** programs in **`/usr/local/bin`**. The sample configuration
+file **`elogd.cfg`** together with the sample logbook will be installed
+under **`/usr/local/elog`**. An existing **`elogd.cfg`** is never
+overwritten. The package creates the user **`elog`**, under which elogd
+runs, and a certificate for https in **`/usr/local/elog/ssl`**. To start
+the daemon now and at each boot, enter
 
-- `/etc/rc.d/init.d/elogd start`
+``` text
+systemctl enable --now elogd
+```
 
 It will listen under the port specified in
 **`/usr/local/elog/elogd.cfg`** which is 8080 by default. So one can
@@ -45,7 +57,35 @@ Make sure you have the **libssl-dev** package installed. Consult your
 distribution for details.
 
 Expand the compressed TAR file with
-**`tar -xzvf elog-x.x.x.tar.gz`**. This creates a subdirectory **`elog-x.x.x`** where x.x.x is the version number. In that directory execute **`make`**, which creates the executables **`elogd`**, **`elog`** and **`elconv`**. On some systems like OpenBSD you have to execut **`gmake`**. These executables can then be copied to a convenient place like **`/usr/local/bin`** or **`~/bin`**. Alternatively, a **`"make install"`** will copy the daemon **`elogd`** to **`SDESTDIR`** (by default **`/usr/local/sbin`**) and the other files to **`DESTDIR`** (by default **`/usr/local/bin`**). These directories can be changed in the Makefile. The **`elogd`** executable can be started manually for testing with : `
+**`tar -xzvf elog-x.x.x-Source.tar.gz`** or clone the git repository as
+described on the [download](download_info.md) page. ELOG is built with
+[CMake](https://cmake.org):
+
+``` text
+cd elog
+cmake -S . -B build
+cmake --build build
+```
+
+This creates the executables **`elogd`**, **`elog`** and **`elconv`** in
+the directory **`build`**. Optional features are turned on or off with
+**`-DUSE_SSL=ON/OFF`** (https, on by default), **`-DUSE_LDAP=ON`**,
+**`-DUSE_PAM=ON`** and **`-DUSE_KRB5=ON`** in the first cmake command.
+The executables can then be copied to a convenient place like
+**`/usr/local/bin`** or **`~/bin`**. Alternatively,
+**`sudo cmake --install build`** installs the daemon **`elogd`** to
+**`/usr/local/sbin`**, the other programs to **`/usr/local/bin`** and
+the other files to **`/usr/local/elog`**, without overwriting an
+existing configuration. Another directory can be chosen with
+**`-DCMAKE_INSTALL_PREFIX=<dir>`**.
+
+**`cmake --build build --target dist`** creates a package for the system
+it runs on (a Debian package if **`dpkg`** is installed, an RPM package
+if **`rpmbuild`** is installed) and a source archive in the directory
+**`build`**. The package release number can be set with
+**`-DELOG_RELEASE=<n>`**.
+
+The **`elogd`** executable can be started manually for testing with : `
 
 `elogd -p 8080`
 
@@ -115,15 +155,13 @@ Under Mac OSX, **ELOG** must be compiled from the source code. The OSX
 command line tools (compiler & Co) must be available, which can be done
 thought he free Xcode package which can be obtained though the App
 Store. Once Xcode is installed, you can do a `xcode-select --install` to
-install the command line tools. After that, a simple `make` in in the
-elog directory does the job of compiling ELOG. If SSL support is needed
-(access via https://\...), you have to install OpenSSL and turn on SSL
-support in the Makefile by setting `USE_SSL = 1`. You can install
-OpenSSL for example through the [MacPorts](https://www.macports.org)
-project. After having installed MacPorts, you do a
-`sudo port install openssl`.
+install the command line tools. ELOG is then compiled with CMake as
+described above. SSL support (access via https://\...) needs OpenSSL,
+which can be installed for example with [Homebrew](https://brew.sh)
+(`brew install openssl cmake`). Without OpenSSL, add `-DUSE_SSL=OFF` to
+the first cmake command.
 
-After successful compilation, you do a `sudo make install` to install
+After successful compilation, you do a `sudo cmake --install build` to install
 all required files under the installation directory, which is by default
 `/usr/local/`. A subdirectory `/usr/local/elog` is created which
 contains a simple example logbook. The ELOG server can now be started
@@ -135,13 +173,13 @@ or through the daemon service with
 
 ``` text
 sudo launchctl enable system/ch.psi.elogd
-sudo launchctl bootstrap system /Library/LaunchDaemons/ch.psi.elogd.plist/elogd.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/ch.psi.elogd.plist
 ```
 
 To stop the service, use
 
 ``` text
-sudo launchctl bootout system /Library/LaunchDaemons/ch.psi.elogd.plist/elogd.plist
+sudo launchctl bootout system /Library/LaunchDaemons/ch.psi.elogd.plist
 sudo launchctl disable system/ch.psi.elogd
 ```
 
@@ -217,6 +255,14 @@ Authentication:
 
 This triggers elogd to use the environment variable "X-Forwarded-User"
 as the logged in user.
+Since any client which can connect directly to elogd could send this
+header, also add the IP address of the webserver to the [global] section,
+so that the header is only accepted from there (strongly recommended):
+
+``` text
+Trusted proxies = 127.0.0.1
+```
+
 A simple example of a apache configuration (including the proxy) is :
 
 
@@ -243,22 +289,26 @@ ProxyPass /elog/ http://your.host.domain:8080/
 
 ## Installing ImageMagick  
 
-When images are attached to ELOG entries, thumbnails can be created for
-quick preview. This works also for PDF and PostScript files. ELOG
-forwards any image operation to the ImageMagic and GhostScript packages,
-which must be installed for this to work. While these packages are
-installed on most Linux systems, windows users have to download and
-install these pagages manually. ImageMagick can be obtained from
+When images are attached to ELOG entries, thumbnails are created for
+quick preview, which can be resized and rotated. For JPEG, PNG, GIF and
+BMP images this is built into ELOG and needs no additional software.
+Thumbnails of PDF and PostScript files (and of TIFF and SVG images)
+are created with the ImageMagick and GhostScript packages, which must
+be installed for this to work. While these packages are installed on
+most Linux systems, windows users have to download and install these
+packages manually. ELOG uses the **`magick`** command of ImageMagick 7
+if it is available, otherwise the **`convert`** and **`identify`**
+commands of ImageMagick 6. ImageMagick can be obtained from
 [www.imagemagick.org](http://www.imagemagick.org/) and GhostScript can
 be obtained from <http://pages.cs.wisc.edu/~ghost/>. After the
 installation, it has to be made sure that both packages are in the path.
 This can be checked to open a command prompt and typing
-**`identify -version`**. This command should return someting like:
+**`magick -version`**. This command should return someting like:
 
 ``` text
-C:\>identify -version
-Version: ImageMagick 6.3.8 01/25/08 Q16 http://www.imagemagick.org
-Copyright: Copyright (C) 1999-2008 ImageMagick Studio LLC
+C:\>magick -version
+Version: ImageMagick 7.1.2-15 Q16-HDRI x64 https://imagemagick.org
+Copyright: (C) 1999 ImageMagick Studio LLC
 ```
 
 When ELOG is started interactively, it checks for the ImageMagick
@@ -267,13 +317,13 @@ installation and shows a note if it is found:
 ``` text
 C:\Program Files\ELOG>elogd
 elogd 2.7.2 built Feb 21 2008, 20:00:42 revision 2051
-ImageMagick detected
+ImageMagick detected, using "magick"
 Indexing logbooks ... done
 Server listening on port 8080 ...
 ```
 
-If ImageMagick is not installed, the thumbnail functions are simply
-disabled, but ELOG can otherwise run normally.
+If ImageMagick is not installed, thumbnails are only created for JPEG,
+PNG, GIF and BMP images, but ELOG can otherwise run normally.
 
 ## Installing and running in Windows  
 
@@ -295,6 +345,11 @@ menu shortcuts.
 While the pre-2.5.3 methods of installing elogd.exe as a daemon (namely
 FireDaemon and srvany.exe) are still possible, they are not recommended
 any more.
+
+The Windows executables and the installer can also be built from the
+source code with the MinGW-w64 compiler, for example cross-compiled on
+macOS or Linux. See
+[Building the Windows version](download_info.md#building-the-windows-version).
 
 Under Windows, the ports below 1024 can be used without restriction. So
 if no web server is running on the same PC the **ELOG** daemon can be

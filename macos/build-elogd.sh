@@ -68,6 +68,7 @@ fi
 
 SOURCES=(
     "${ELOG_SRC}/src/elogd.cxx"
+    "${ELOG_SRC}/src/elog-image.cxx"
     "${ELOG_SRC}/src/auth.cxx"
     "${ELOG_SRC}/src/history.cxx"
     "${ELOG_SRC}/src/crypt.cxx"
@@ -76,7 +77,7 @@ SOURCES=(
 
 needs_build=0
 [[ -f "${WORK_DIR}/elogd" ]] || needs_build=1
-for file in "${SOURCES[@]}" "${ELOG_SRC}/src/elogd.h" "${ELOG_SRC}/src/history.h" "${WORK_DIR}/git-revision.h" "$0"; do
+for file in "${SOURCES[@]}" "${ELOG_SRC}/src/elogd.h" "${ELOG_SRC}/src/history.h" "${ELOG_SRC}/src/elog-image.h" "${WORK_DIR}/git-revision.h" "$0"; do
     [[ "${file}" -nt "${WORK_DIR}/elogd" ]] && needs_build=1
 done
 

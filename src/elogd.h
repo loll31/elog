@@ -63,16 +63,19 @@
 /* unused function parameters */
 #define UNUSED(expr) do { (void)(expr); } while (0)
 
-#ifdef _MSC_VER
+#ifdef _WIN32
+
+/* Windows is built with MinGW-w64 (cross-compiled, see cmake/mingw-w64-x86_64.cmake) */
 
 #define OS_WINNT
 
-#define DIR_SEPARATOR '\\'
+/* DIR_SEPARATOR is defined below after including mxml.h */
 #define DIR_SEPARATOR_STR "\\"
 
-#define snprintf _snprintf
 #define strcasestr StrStrIA
 
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <io.h>
 #include <conio.h>
@@ -81,7 +84,8 @@
 #include <sys/stat.h>
 #include <errno.h>
 
-#include <Shlwapi.h>
+#include <shlwapi.h>
+#include <bcrypt.h>
 
 #else
 
@@ -151,6 +155,12 @@ typedef int BOOL;
 /* local includes */
 #include "mxml.h"
 #include "strlcpy.h"
+
+#ifdef OS_WINNT
+/* mxml.h defines '/' for non-MSVC compilers, elogd needs '\\' on Windows */
+#undef DIR_SEPARATOR
+#define DIR_SEPARATOR '\\'
+#endif
 
 #define SYSLOG_PRIORITY LOG_NOTICE      /* Default priority for syslog facility */
 
@@ -304,7 +314,7 @@ int read_password(char *pwd, int size);
 int getcfg(const char *group, const char *param, char *value, int vsize);
 int build_subst_list(LOGBOOK * lbs, char list[][NAME_LENGTH], char value[][NAME_LENGTH],
                      char attrib[][NAME_LENGTH], BOOL format_date);
-void highlight_searchtext(regex_t * re_buf, char *src, char *dst, BOOL hidden);
+void highlight_searchtext(regex_t * re_buf, char *src, char *dst, int dst_size, BOOL hidden);
 int parse_config_file(char *config_file);
 PMXML_NODE load_password_file(LOGBOOK * lbs, char *error, int error_size);
 int load_password_files(void);

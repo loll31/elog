@@ -2,7 +2,7 @@
 # French translation by Fred Pacquier <fredp@dial.oleane.com>
 # (for 3.1.1+)
 # A more recent version may be available at :
-# https://bitbucket.org/ritt/elog/src/b4d2a375a1c1991daa94427455f57665f7497df0/resources/eloglang.french?at=master&fileviewer=file-view-default
+# https://gitea.psi.ch/ritt/elog/src/branch/master/resources/eloglang.french
 
 New = Créer
 Edit = Modifier

@@ -36,7 +36,7 @@
 #include <assert.h>
 #include <ctype.h>
 
-#ifdef _MSC_VER
+#ifdef _WIN32
 #include <windows.h>
 #include <io.h>
 #else

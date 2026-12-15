@@ -62,6 +62,45 @@ the build directory, from where they can be moved to a system directory like <b>
     <a href="http://elog.psi.ch/elog/download/ChangeLog">changelog</a>
 </p>
 
+<a name="windows-build"></a>
+<div class=Section><i>Building the Windows version</i></div>
+<p>The Windows executables are built with the <a href="https://www.mingw-w64.org">MinGW-w64</a>
+    compiler, which can cross-compile them on macOS or Linux. First install the compiler:</p>
+<p>
+    <code>
+        <b>$ brew install mingw-w64</b> &nbsp;&nbsp;&nbsp;(macOS)<br>
+        <b>$ sudo apt install mingw-w64</b> &nbsp;&nbsp;&nbsp;(Debian, Ubuntu)<br>
+    </code>
+</p>
+<p>Then build ELOG with the toolchain file for 64-bit Windows:</p>
+<p>
+    <code>
+        <b>$ cd elog</b><br>
+        <b>$ cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DUSE_SSL=OFF</b><br>
+        <b>$ cmake --build build-win</b><br>
+    </code>
+</p>
+<p>This creates <b><code>elogd.exe</code></b> and <b><code>elog.exe</code></b> in the directory
+    <b><code>build-win</code></b>. They are linked statically and run on Windows 10 and 11 without any
+    additional DLLs. For 32-bit Windows, use the toolchain file <b><code>cmake/mingw-w64-i686.cmake</code></b>
+    instead.</p>
+<p>For https support, OpenSSL has to be built for MinGW-w64 as well. Then replace
+    <b><code>-DUSE_SSL=OFF</code></b> by <b><code>-DOPENSSL_ROOT_DIR=/path/to/openssl-mingw64</code></b>.
+    Without <b><code>-DUSE_SSL=OFF</code></b> or an OpenSSL for MinGW-w64, CMake stops with the error
+    "Could NOT find OpenSSL".</p>
+<p>The Windows installer is created from the executables with <a href="https://nsis.sourceforge.io">NSIS</a>:</p>
+<p>
+    <code>
+        <b>$ brew install makensis</b> &nbsp;&nbsp;&nbsp;(macOS)<br>
+        <b>$ sudo apt install nsis</b> &nbsp;&nbsp;&nbsp;(Debian, Ubuntu)<br>
+        <b>$ makensis -DVERSION=&lt;version&gt; elog.nsi</b><br>
+    </code>
+</p>
+<p>This creates <b><code>elog&lt;version&gt;.exe</code></b>. If the executables are not in
+    <b><code>build-win</code></b>, add <b><code>-DBUILD_DIR=&lt;dir&gt;</code></b>. If <b><code>makensis</code></b>
+    aborts with "<i>std::bad_alloc</i>" on macOS, the shell has no locale set; start it with
+    <b><code>LC_ALL=en_US.UTF-8 makensis ...</code></b>.</p>
+
 <div class=Section><i>Windows Binaries</i></div>
 <p>
 
@@ -69,10 +108,6 @@ the build directory, from where they can be moved to a system directory like <b>
     <a href="http://elog.psi.ch/elog/download/windows/elog-latest.exe">installer<a>. Execute
         the installer to install ELOG and to register the elogd server as a windows service. Previous
         windows versions can be found <a href="http://elog.psi.ch/elog/download/windows/">here</a>.
-</p>
-<p>
-    Note that the windows binaries are very much outdated and will be updated once the develop gets
-    access again to a Windows PC.
 </p>
 
 </frameset>

@@ -78,8 +78,8 @@ function asend() {
    // append text for CKEDITOR and textarea, respectively
    if (typeof f.delete == 'function') // not avalable in all browsers
       f.delete("Text");
-   if (typeof(CKEDITOR) != 'undefined')
-      t = CKEDITOR.instances.Text.getData();
+   if (window.elogEditor)
+      t = elogEditor.getData();
    else if (document.form1.Text != undefined)
       t = document.form1.Text.value;
    

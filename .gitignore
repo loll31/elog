@@ -9,7 +9,6 @@ elog.spec
 .DS_Store
 
 # Logbook generated files
-NT/Debug/
 locext
 git-revision.h
 *.tlog
@@ -20,10 +19,8 @@ git-revision.h
 *.suo
 *.user
 *.bak
-NT/elogd.opensdf
 vc110.idb
 elog*.exe
-NT/x64/Debug/
 
 # CLion
 .idea
@@ -31,3 +28,7 @@ cmake-build-debug
 cmake-build-release
 build
 xcode
+compile_commands.json
+
+# Docs, built on the web server with zensical
+mkdocs/site

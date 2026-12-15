@@ -38,8 +38,19 @@
 #include "elogd.h"
 #include "history.h"
 #include "git-revision.h"
+#include "elog-image.h"
 
 const char *_git_revision = GIT_REVISION;
+
+/* version tag appended to script URLs to bypass browser caches after an upgrade */
+const char *script_version() {
+   static char v[80] = "";
+   if (!v[0]) {
+      const char *p = strrchr(_git_revision, ' ');
+      snprintf(v, sizeof(v), "%s-%s", VERSION, p ? p + 1 : "");
+   }
+   return v;
+}
 
 BOOL running_as_daemon;         /* Running as a daemon/service? */
 int elog_tcp_port;              /* Server's TCP port            */
@@ -54,6 +65,8 @@ int strlen_retbuf;
 int keep_alive;
 char header_buffer[20000];
 int return_length;
+BOOL head_request;              /* current request is HEAD: send headers only */
+BOOL head_sent;                 /* headers of a HEAD request already sent by flush_return_buffer() */
 char host_name[256];
 char referer[256];
 char browser[256];
@@ -294,7 +307,7 @@ void strextract(const char *str, char delim, char *extr, int size)
 {
    int i;
 
-   for (i = 0; str[i] != delim && i < size - 1; i++)
+   for (i = 0; str[i] && str[i] != delim && i < size - 1; i++)
       extr[i] = str[i];
    extr[i] = 0;
 }
@@ -677,13 +690,16 @@ void print_syslog(const char *msg) {
 
    /* strip trailing \r and \n */
    p = xstrdup(msg);
-   while (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n')
+   while (p[0] && (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n'))
       p[strlen(p) - 1] = 0;
 
 #ifdef OS_UNIX
    syslog(SYSLOG_PRIORITY, "%s", p);
 #else
-   ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &p, NULL);
+   {
+      const char *pc = p;
+      ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &pc, NULL);
+   }
 #endif
 
    xfree(p);
@@ -700,13 +716,16 @@ void fputs_syslog(const char *buf) {
 
    /* strip trailing \r and \n */
    p = xstrdup(buf);
-   while (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n')
+   while (p[0] && (p[strlen(p) - 1] == '\r' || p[strlen(p) - 1] == '\n'))
       p[strlen(p) - 1] = 0;
 
 #ifdef OS_UNIX
    syslog(SYSLOG_PRIORITY, "%s", p);
 #else
-   ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &p, NULL);
+   {
+      const char *pc = p;
+      ReportEvent(hEventLog, EVENTLOG_INFORMATION_TYPE, 0, 0, NULL, 1, 0, &pc, NULL);
+   }
 #endif
 
    xfree(p);
@@ -817,7 +836,7 @@ int my_shell(char *cmd, char *result, int size) {
    siStartInfo.dwFlags = 0;
 
    /* command to execute */
-   sprintf(buffer, "cmd /q /c %s", cmd);
+   snprintf(buffer, sizeof(buffer), "cmd /q /c %s", cmd);
 
    if (!CreateProcess(NULL, buffer,     /* command line */
                       NULL,     /* process security attributes */
@@ -892,14 +911,16 @@ int my_shell(char *cmd, char *result, int size) {
 
    strlcpy(tmp_filename, "/tmp/elog_XXXXXX", sizeof(tmp_filename));
    fh = mkstemp(tmp_filename);
-   if (fh == 0) {
+   if (fh < 0) {
       eprintf("Error getting TMP file name.\n");
       return 0;
    }
    close(fh);
 
-   if ((child_pid = fork()) < 0)
+   if ((child_pid = fork()) < 0) {
+      remove(tmp_filename);
       return 0;
+   }
    else if (child_pid > 0) {
       /* parent process waits for child */
       do {
@@ -957,16 +978,28 @@ int my_shell(char *cmd, char *result, int size) {
             eprintf("Falling back to user \"%s\"\n", str);
       }
 
-      /* execute shell with redirection to /tmp/elog-shell */
-      sprintf(str, "/bin/sh -c \"%s\" > %s 2>&1", cmd, tmp_filename);
+      /* execute shell with redirection to /tmp/elog-shell, escape characters which are
+         special inside double quotes, so that /bin/sh -c receives cmd unchanged */
+      int cmd_size = 2 * strlen(cmd) + strlen(tmp_filename) + 64;
+      char *cmd_str = (char *) xmalloc(cmd_size);
+      char *pd;
+      strlcpy(cmd_str, "/bin/sh -c \"", cmd_size);
+      pd = cmd_str + strlen(cmd_str);
+      for (const char *ps = cmd; *ps; ps++) {
+         if (*ps == '\\' || *ps == '"' || *ps == '$' || *ps == '`')
+            *pd++ = '\\';
+         *pd++ = *ps;
+      }
+      *pd = 0;
+      snprintf(pd, cmd_size - (pd - cmd_str), "\" > %s 2>&1", tmp_filename);
 
       if (get_verbose() >= VERBOSE_INFO) {
          efputs("Going to execute: ");
-         efputs(str);
+         efputs(cmd_str);
          efputs("\n");
       }
 
-      system(str);
+      system(cmd_str);
       _exit(0);
    }
 
@@ -989,7 +1022,7 @@ void strsubst_list(char *string, int size, char name[][NAME_LENGTH], char value[
 
       /* copy leading characters */
       j = (int) (p - ps);
-      if (j >= (int) sizeof(tmp))
+      if ((int) (pt - tmp) + j + 8 >= (int) sizeof(tmp))
          return;
       memcpy(pt, ps, j);
       pt += j;
@@ -1040,7 +1073,7 @@ void strsubst_list(char *string, int size, char name[][NAME_LENGTH], char value[
 
       /* copy leading characters */
       j = (int) (p - ps);
-      if (j >= (int) sizeof(tmp))
+      if ((int) (pt - tmp) + j + 8 >= (int) sizeof(tmp))
          return;
       memcpy(pt, ps, j);
       pt += j;
@@ -1063,11 +1096,11 @@ void strsubst_list(char *string, int size, char name[][NAME_LENGTH], char value[
          }
 
          if (str[6] == '"') {
-            strcpy(str, p + 7);
+            strlcpy(str, p + 7, sizeof(str));
             if (strrchr(str, '\"'))
                *strrchr(str, '\"') = 0;
          } else {
-            strcpy(str, p + 6);
+            strlcpy(str, p + 6, sizeof(str));
             if (strrchr(str, ')'))
                *strrchr(str, ')') = 0;
          }
@@ -1280,11 +1313,14 @@ void base64_decode(char *s, char *d) {
       t = cind(*s) << 18;
       s++;
       t |= cind(*s) << 12;
-      s++;
+      if (*s)
+         s++;
       t |= cind(*s) << 6;
-      s++;
+      if (*s)
+         s++;
       t |= cind(*s) << 0;
-      s++;
+      if (*s)
+         s++;
 
       *(d + 2) = (char) (t & 0xFF);
       t >>= 8;
@@ -1846,7 +1882,7 @@ int recv_string(int sock, char *buffer, int buffer_size, int millisec) {
 
       n++;
 
-      if (n >= buffer_size)
+      if (n >= buffer_size - 1)
          break;
 
    } while (buffer[n - 1] && buffer[n - 1] != 10);
@@ -1859,6 +1895,33 @@ int recv_string(int sock, char *buffer, int buffer_size, int millisec) {
 SESSION_ID *_sid = NULL;
 int _n_sid;
 
+/* Fill buf with random bytes from the cryptographically secure random source of the
+   operating system. Falls back to rand() with a warning if that is not available. */
+void secure_random(unsigned char *buf, int size) {
+   static BOOL warned = FALSE;
+   BOOL ok = FALSE;
+   int i;
+
+#ifdef OS_WINNT
+   ok = BCRYPT_SUCCESS(BCryptGenRandom(NULL, buf, size, BCRYPT_USE_SYSTEM_PREFERRED_RNG));
+#else
+   int fh = open("/dev/urandom", O_RDONLY);
+   if (fh >= 0) {
+      ok = (read(fh, buf, size) == size);
+      close(fh);
+   }
+#endif
+
+   if (!ok) {
+      if (!warned) {
+         eprintf("Warning: no secure random source available, using rand()\n");
+         warned = TRUE;
+      }
+      for (i = 0; i < size; i++)
+         buf[i] = (unsigned char) (rand() & 0xFF);
+   }
+}
+
 int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
    double exp;
    time_t now;
@@ -1869,7 +1932,7 @@ int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
    new_i = 0;
 
    if (_sid == NULL) {
-      _sid = (SESSION_ID *) malloc(sizeof(SESSION_ID));
+      _sid = (SESSION_ID *) xmalloc(sizeof(SESSION_ID));
       _n_sid = 1;
       new_i = 0;
    } else {
@@ -1895,7 +1958,7 @@ int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
       }
 
       if (i == _n_sid) {
-         _sid = (SESSION_ID *) realloc(_sid, sizeof(SESSION_ID) * (_n_sid + 1));
+         _sid = (SESSION_ID *) xrealloc(_sid, sizeof(SESSION_ID) * (_n_sid + 1));
          new_i = _n_sid;
          _n_sid++;
       }
@@ -1903,8 +1966,11 @@ int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
 
    strlcpy(_sid[new_i].user_name, user, sizeof(_sid[0].user_name));
    strlcpy(_sid[new_i].host_ip, host, sizeof(_sid[0].host_ip));
-   for (i = 0; i < 4; i++)
-      sprintf(sid + i * 4, "%04X", rand() % 0x10000);
+   /* 16 hex digits from 64 random bits */
+   unsigned char rnd[8];
+   secure_random(rnd, sizeof(rnd));
+   for (i = 0; i < 8; i++)
+      sprintf(sid + i * 2, "%02X", rnd[i]);
    sid[16] = 0;
    strlcpy(_sid[new_i].session_id, sid, sizeof(_sid[0].session_id));
    _sid[new_i].time = now;
@@ -1997,7 +2063,7 @@ void compose_email_header(LOGBOOK *lbs, const char *subject, char *from, char *t
 
    strlcat(mail_text, "To: ", size);
 
-   if (getcfg(lbs->name, "Omit Email to", str, sizeof(str)) && atoi(str) == 1)
+   if (getcfg(lbs ? lbs->name : NULL, "Omit Email to", str, sizeof(str)) && atoi(str) == 1)
       strlcat(mail_text, "ELOG", size);
    else
       strlcat(mail_text, to, size);
@@ -2044,10 +2110,10 @@ void compose_email_header(LOGBOOK *lbs, const char *subject, char *from, char *t
    } else
       strlcpy(str, "elog.org", sizeof(str));
 
-   if (message_id)
+   if (message_id && lbs)
       snprintf(mail_text + strlen(mail_text), size - strlen(mail_text) - 1, "Message-ID: <%s-%d@%s>\r\n",
                lbs->name_enc, message_id, str);
-   if (reply_id)
+   if (reply_id && lbs)
       snprintf(mail_text + strlen(mail_text), size - strlen(mail_text) - 1, "In-Reply-To: <%s-%d@%s>\r\n",
                lbs->name_enc, reply_id, str);
 
@@ -2121,7 +2187,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
 
    /* connect to remote node port on SMTP port */
    int smtp_port = 25;
-   if (getcfg(lbs->name, "SMTP port", str, strsize))
+   if (getcfg(lbs ? lbs->name : NULL, "SMTP port", str, strsize))
       smtp_port = atoi(str);
 
    memset(&bind_addr, 0, sizeof(bind_addr));
@@ -2132,12 +2198,15 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
    if (phe == NULL) {
       if (error)
          strlcpy(error, loc("Cannot lookup server name"), error_size);
+      closesocket(s);
+      xfree(str);
       return -1;
    }
    memcpy((char *) &(bind_addr.sin_addr), phe->h_addr, phe->h_length);
 
    if (connect(s, (const struct sockaddr *) &bind_addr, sizeof(bind_addr)) < 0) {
       closesocket(s);
+      xfree(str);
       if (error)
          strlcpy(error, loc("Cannot connect to server"), error_size);
       return -1;
@@ -2157,7 +2226,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
       write_logfile(lbs, str);
    } while (str[0]);
 
-   if (getcfg(lbs->name, "SMTP username", str, strsize)) {
+   if (getcfg(lbs ? lbs->name : NULL, "SMTP username", str, strsize)) {
 
       snprintf(str, strsize - 1, "EHLO %s\r\n", host_name);
       send(s, str, strlen(str), 0);
@@ -2191,7 +2260,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
    }
 
    /* optional authentication */
-   if (getcfg(lbs->name, "SMTP username", str, strsize)) {
+   if (getcfg(lbs ? lbs->name : NULL, "SMTP username", str, strsize)) {
 
       snprintf(str, strsize - 1, "AUTH LOGIN\r\n");
       send(s, str, strlen(str), 0);
@@ -2207,6 +2276,8 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
             efputs(str);
          write_logfile(lbs, str);
       } else {
+         if (strlen(str) > 4 + 336)
+            str[4 + 336] = 0;   /* 'decoded' holds 336/4*3 = 252 chars + "\n" */
          base64_decode(str + 4, decoded);
          strcat(decoded, "\n");
          if (get_verbose() >= VERBOSE_INFO)
@@ -2216,7 +2287,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
       if (!check_smtp_error(str, 334, error, error_size))
          goto smtp_error;
 
-      getcfg(lbs->name, "SMTP username", decoded, sizeof(decoded));
+      getcfg(lbs ? lbs->name : NULL, "SMTP username", decoded, sizeof(decoded));
       base64_encode((unsigned char *) decoded, (unsigned char *) str, strsize);
       strcat(str, "\r\n");
       send(s, str, strlen(str), 0);
@@ -2226,6 +2297,8 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
       recv_string(s, str, strsize, 3000);
       if (strchr(str, '\r'))
          *strchr(str, '\r') = 0;
+      if (strlen(str) > 4 + 336)
+         str[4 + 336] = 0;
       base64_decode(str + 4, decoded);
       strcat(decoded, "\n");
       if (get_verbose() >= VERBOSE_INFO)
@@ -2234,7 +2307,7 @@ int sendmail(LOGBOOK *lbs, char *smtp_host, char *from, char *to, char *text, ch
       if (!check_smtp_error(str, 334, error, error_size))
          goto smtp_error;
 
-      getcfg(lbs->name, "SMTP password", str, strsize);
+      getcfg(lbs ? lbs->name : NULL, "SMTP password", str, strsize);
       strcat(str, "\r\n");
       send(s, str, strlen(str), 0);
       if (get_verbose() >= VERBOSE_INFO)
@@ -2366,14 +2439,17 @@ int elog_connect(char *host, int port) {
    phe = gethostbyname(host);
    if (phe == NULL) {
       perror("cannot get host name");
+      closesocket(sock);
       return -1;
    }
    memcpy((char *) &(bind_addr.sin_addr), phe->h_addr, phe->h_length);
 
    /* connect to server */
    status = connect(sock, (const struct sockaddr *) &bind_addr, sizeof(bind_addr));
-   if (status != 0)
+   if (status != 0) {
+      closesocket(sock);
       return -1;
+   }
 
    return sock;
 }
@@ -2382,14 +2458,23 @@ int elog_connect(char *host, int port) {
 
 #ifdef HAVE_SSL
 
-int ssl_connect(int sock, SSL **ssl_con) {
+/* Open SSL connection on sock to host. By default, an invalid server certificate only
+   produces a warning. With "Verify SSL certificates = 1" in [global], the certificate
+   chain and the host name are verified and the connection fails if they are invalid.
+   Trusted CA certificates are taken from "SSL CA file" or "SSL CA path" in [global],
+   or from the OpenSSL default locations. */
+int ssl_connect(int sock, SSL **ssl_con, const char *host) {
    SSL_METHOD *meth;
    SSL_CTX *ctx;
    X509 *cert = NULL;
+   char str[256], ca_file[MAX_PATH_LENGTH], ca_path[MAX_PATH_LENGTH];
    int i;
+   BOOL verify;
 
    SSL_library_init();
    SSL_load_error_strings();
+
+   verify = getcfg("global", "Verify SSL certificates", str, sizeof(str)) && atoi(str) == 1;
 
 #if OPENSSL_VERSION_NUMBER > 0x1010000fL
    meth = (SSL_METHOD *) TLS_method();
@@ -2397,19 +2482,69 @@ int ssl_connect(int sock, SSL **ssl_con) {
    meth = (SSL_METHOD *) TLSv1_2_method();
 #endif
    ctx = SSL_CTX_new(meth);
+   if (ctx == NULL) {
+      *ssl_con = NULL;
+      return -1;
+   }
+
+   if (verify) {
+      ca_file[0] = ca_path[0] = 0;
+      getcfg("global", "SSL CA file", ca_file, sizeof(ca_file));
+      getcfg("global", "SSL CA path", ca_path, sizeof(ca_path));
+      if (ca_file[0] || ca_path[0]) {
+         if (SSL_CTX_load_verify_locations(ctx, ca_file[0] ? ca_file : NULL, ca_path[0] ? ca_path : NULL) != 1)
+            eprintf("Cannot load CA certificates from \"%s%s\"\n", ca_file, ca_path);
+      } else
+         SSL_CTX_set_default_verify_paths(ctx);
+      SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
+   }
 
    *ssl_con = SSL_new(ctx);
-   SSL_set_fd(*ssl_con, sock);
-   if (SSL_connect(*ssl_con) <= 0)
+   SSL_CTX_free(ctx);   /* SSL object holds its own reference to the context */
+   if (*ssl_con == NULL)
       return -1;
+
+   if (verify) {
+      /* send server name (SNI) and let OpenSSL check the host name in the certificate */
+      SSL_set_tlsext_host_name(*ssl_con, host);
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+      SSL_set1_host(*ssl_con, host);
+#endif
+   }
+
+   SSL_set_fd(*ssl_con, sock);
+   if (SSL_connect(*ssl_con) <= 0) {
+      if (verify) {
+         i = SSL_get_verify_result(*ssl_con);
+         if (i != X509_V_OK)
+            eprintf("SSL certificate verification of \"%s\" failed: %s\n", host,
+                    X509_verify_cert_error_string(i));
+      }
+      return -1;
+   }
 
    cert = SSL_get_peer_certificate(*ssl_con);
    if (cert == NULL)
       return -1;
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
+   /* check host name for old OpenSSL versions */
+   if (verify && X509_check_host(cert, host, 0, 0, NULL) != 1) {
+      eprintf("SSL certificate of \"%s\" does not match host name\n", host);
+      X509_free(cert);
+      return -1;
+   }
+#endif
+   X509_free(cert);
+
    i = SSL_get_verify_result(*ssl_con);
-   if (i != X509_V_OK)
+   if (i != X509_V_OK) {
+      if (verify) {
+         eprintf("SSL certificate verification of \"%s\" failed: %s\n", host, X509_verify_cert_error_string(i));
+         return -1;
+      }
       printf("Possibly invalid certificate, continue on your own risk!\n");
+   }
 
    return 0;
 }
@@ -2438,6 +2573,7 @@ void split_url(const char *url, char *host, int *port, char *subdir, char *param
       p += 8;
 
    strncpy(str, p, sizeof(str)-1);
+   str[sizeof(str)-1] = 0;
    if (strchr(str, '/')) {
       if (subdir)
          strncpy(subdir, strchr(str, '/'), 256);
@@ -2473,7 +2609,7 @@ void split_url(const char *url, char *host, int *port, char *subdir, char *param
 /*-------------------------------------------------------------------*/
 
 int retrieve_url(LOGBOOK *lbs, const char *url, int ssl, char **buffer, BOOL send_unm) {
-   char str[1000], unm[256], upwd[256], host[256], subdir[256], param[256];
+   char str[2000], unm[256], upwd[256], host[256], subdir[256], param[256];
    int port, bufsize;
    int i, n;
    fd_set readfds;
@@ -2497,8 +2633,9 @@ int retrieve_url(LOGBOOK *lbs, const char *url, int ssl, char **buffer, BOOL sen
       return -1;
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, &ssl_con, host) < 0) {
          SSL_free(ssl_con);
+         closesocket(sock);
          printf("Error initiating SSL connection\n");
          return -1;
       }
@@ -2543,6 +2680,10 @@ int retrieve_url(LOGBOOK *lbs, const char *url, int ssl, char **buffer, BOOL sen
       select(FD_SETSIZE, (fd_set *) &readfds, NULL, NULL, (struct timeval *) &timeout);
 
       if (!FD_ISSET(sock, &readfds)) {
+#ifdef HAVE_SSL
+         if (ssl)
+            SSL_free(ssl_con);
+#endif
          closesocket(sock);
          sock = 0;
          xfree(*buffer);
@@ -2551,17 +2692,17 @@ int retrieve_url(LOGBOOK *lbs, const char *url, int ssl, char **buffer, BOOL sen
       }
 #ifdef HAVE_SSL
       if (ssl)
-         i = SSL_read(ssl_con, *buffer + n, bufsize - n);
+         i = SSL_read(ssl_con, *buffer + n, bufsize - n - 1);
       else
 #endif
-         i = recv(sock, *buffer + n, bufsize - n, 0);
+         i = recv(sock, *buffer + n, bufsize - n - 1, 0);
 
       if (i <= 0)
          break;
 
       n += i;
 
-      if (n >= bufsize) {
+      if (n >= bufsize - 1) {
          /* increase buffer size */
          bufsize += 10000;
          *buffer = (char *) xrealloc(*buffer, bufsize);
@@ -2577,7 +2718,9 @@ int retrieve_url(LOGBOOK *lbs, const char *url, int ssl, char **buffer, BOOL sen
    if (ssl)
       SSL_free(ssl_con);
 #endif
+   closesocket(sock);
 
+   (*buffer)[n] = 0;
    return n;
 }
 
@@ -2712,11 +2855,12 @@ void evaluate_conditions(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH]) {
          if (strchr(attr_options[index][i], '{') && strchr(attr_options[index][i], '}')) {
 
             strlcpy(str, attr_options[index][i], sizeof(str));
-            *strchr(str, '{') = 0;
+            if (strchr(str, '{'))
+               *strchr(str, '{') = 0;
 
             if (strieq(str, attrib[index])) {
                strlcpy(str, strchr(attr_options[index][i], '{') + 1, sizeof(str));
-               if (*strchr(str, '}'))
+               if (strchr(str, '}'))
                   *strchr(str, '}') = 0;
 
                if (condition[0] == 0)
@@ -2827,8 +2971,10 @@ int parse_config_file(char *file_name)
 
    /* open configuration file */
    fh = open(file_name, O_RDONLY | O_BINARY);
-   if (fh < 0)
+   if (fh < 0) {
+      xfree(str);
       return 0;
+   }
    length = lseek(fh, 0, SEEK_END);
    lseek(fh, 0, SEEK_SET);
    buffer = (char *)xmalloc(length + 1);
@@ -2973,7 +3119,7 @@ int getcfg_simple(const char *group, const char *param, char *value, int vsize, 
 
 int enumgrp(int index, char *group) {
    if (index < n_lb_config) {
-      strcpy(group, lb_config[index].section_name);
+      strlcpy(group, lb_config[index].section_name, 256);   /* all callers have at least 256 bytes */
       return 1;
    }
 
@@ -3038,8 +3184,11 @@ char *find_param(const char *buf, const char *group, const char *param) {
       if (*p == '[') {
          p++;
          pstr = str;
-         while (*p && *p != ']' && *p != '\n')
-            *pstr++ = *p++;
+         while (*p && *p != ']' && *p != '\n') {
+            if (pstr < str + 10000 - 1)
+               *pstr++ = *p;
+            p++;
+         }
          *pstr = 0;
          if (strieq(str, group)) {
             /* search parameter */
@@ -3049,8 +3198,11 @@ char *find_param(const char *buf, const char *group, const char *param) {
             while (p && *p && *p != '[') {
                pstr = str;
                pstart = p;
-               while (*p && *p != '=' && *p != '\n')
-                  *pstr++ = *p++;
+               while (*p && *p != '=' && *p != '\n') {
+                  if (pstr < str + 10000 - 1)
+                     *pstr++ = *p;
+                  p++;
+               }
                *pstr-- = 0;
                while (pstr > str && (*pstr == ' ' || *pstr == '=' || *pstr == '\t'))
                   *pstr-- = 0;
@@ -3190,6 +3342,10 @@ int check_language() {
          /* scan lines, setup orig-translated pointers */
          p = _locbuffer;
          n = 0;
+         xfree(_porig);
+         xfree(_ptrans);
+         _porig = (char **)xmalloc(sizeof(char *) * 2);
+         _ptrans = (char **)xmalloc(sizeof(char *) * 2);
          do {
             while (*p && (*p == '\r' || *p == '\n'))
                p++;
@@ -3200,10 +3356,7 @@ int check_language() {
                continue;
             }
 
-            if (n == 0) {
-               _porig = (char **)xmalloc(sizeof(char *) * 2);
-               _ptrans = (char **)xmalloc(sizeof(char *) * 2);
-            } else {
+            if (n > 0) {
                _porig = (char **)xrealloc(_porig, sizeof(char *) * (n + 2));
                _ptrans = (char **)xrealloc(_ptrans, sizeof(char *) * (n + 2));
             }
@@ -3212,7 +3365,7 @@ int check_language() {
             while (*p && (*p != '=' && *p != '\r' && *p != '\n'))
                p++;
 
-            if (*p && *p != '=')
+            if (*p != '=')
                continue;
 
             _ptrans[n] = p + 1;
@@ -3220,14 +3373,14 @@ int check_language() {
                _ptrans[n]++;
 
             /* remove '=' and surrounding blanks */
-            while (*p == '=' || *p == ' ' || *p == '\t')
+            while (p >= _porig[n] && (*p == '=' || *p == ' ' || *p == '\t'))
                *p-- = 0;
 
             p = _ptrans[n];
             while (*p && *p != '\n' && *p != '\r')
                p++;
 
-            if (p)
+            if (*p)
                *p++ = 0;
 
             n++;
@@ -3262,13 +3415,13 @@ const char *loc(const char *orig) {
 
    /* special case: "Change %s" */
    if (strstr(orig, "Change ") && strcmp(orig, "Change %s") != 0) {
-      sprintf(result, loc("Change %s"), orig + 7);
+      snprintf(result, sizeof(result), loc("Change %s"), orig + 7);
       return result;
    }
 
    /* special case: some intrinsic commands */
    if (strstr(orig, "GetPwdFile")) {
-      strcpy(result, orig);
+      strlcpy(result, orig, sizeof(result));
       return result;
    }
 
@@ -3298,10 +3451,15 @@ char *month_name(int m)
 
 /*-------------------------------------------------------------------*/
 
-time_t date_to_ltime(const char *date) {
+time_t date_to_ltime(const char *date_str) {
    struct tm tms;
    int i, date_zone, local_zone;
    time_t ltime;
+   char date[256];
+
+   /* work on zero padded copy, so that fixed offsets below never read beyond the string */
+   memset(date, 0, sizeof(date));
+   strlcpy(date, date_str, sizeof(date));
 
    memset(&tms, 0, sizeof(struct tm));
 
@@ -3390,7 +3548,9 @@ void retrieve_email_from(LOGBOOK *lbs, char *ret, char *ret_name, char attrib[MA
            full_name[256], user_email[256];
    int i;
 
-   if (getcfg(lbs->name, "Use Email from", str, sizeof(str))) {
+   const char *group = lbs ? lbs->name : NULL;
+
+   if (getcfg(group, "Use Email from", str, sizeof(str))) {
       if (str[0] != '<') {
          strlcpy(email_from, "<", sizeof(email_from));
          strlcat(email_from, str, sizeof(email_from));
@@ -3407,7 +3567,7 @@ void retrieve_email_from(LOGBOOK *lbs, char *ret, char *ret_name, char attrib[MA
       strlcpy(email_from, "<", sizeof(email_from));
       strlcat(email_from, user_email, sizeof(email_from));
       strlcat(email_from, ">", sizeof(email_from));
-   } else if (getcfg(lbs->name, "Default Email from", str, sizeof(str))) {
+   } else if (getcfg(group, "Default Email from", str, sizeof(str))) {
       if (str[0] != '<') {
          strlcpy(email_from, "<", sizeof(email_from));
          strlcat(email_from, str, sizeof(email_from));
@@ -3438,16 +3598,16 @@ void retrieve_email_from(LOGBOOK *lbs, char *ret, char *ret_name, char attrib[MA
          if (!enum_user_line(lbs, i, login_name, sizeof(login_name)))
             break;
          get_user_line(lbs, login_name, NULL, NULL, email_from, NULL, NULL, NULL);
-         sprintf(email_from_name, "%s <%s>", login_name, email_from);
+         snprintf(email_from_name, sizeof(email_from_name), "%s <%s>", login_name, email_from);
          if (is_admin_user(lbs, login_name) && strchr(email_from, '@'))
             break;
       }
    }
 
    if (ret)
-      strcpy(ret, email_from);
+      strlcpy(ret, email_from, 256);   /* all callers pass 256 byte buffers */
    if (ret_name)
-      strcpy(ret_name, email_from_name);
+      strlcpy(ret_name, email_from_name, 256);
 }
 
 /*------------------------------------------------------------------*/
@@ -3640,6 +3800,7 @@ int ss_file_find(const char *path, const char *pattern, char **plist)
    struct dirent *dp;
    int i;
 
+   *plist = NULL;
    if ((dir_pointer = opendir(path)) == NULL)
       return 0;
    *plist = (char *) xmalloc(MAX_PATH_LENGTH);
@@ -3658,33 +3819,25 @@ int ss_file_find(const char *path, const char *pattern, char **plist)
 #endif
 
 #ifdef OS_WINNT
-                                                                                                                           HANDLE pffile;
-   LPWIN32_FIND_DATA lpfdata;
-   char str[255];
-   int i, first;
+   HANDLE pffile;
+   WIN32_FIND_DATA fdata;
+   char str[MAX_PATH_LENGTH];
+   int i;
 
    strlcpy(str, path, sizeof(str));
    strlcat(str, "\\", sizeof(str));
    strlcat(str, pattern, sizeof(str));
-   first = 1;
    i = 0;
-   lpfdata = xmalloc(sizeof(WIN32_FIND_DATA));
    *plist = (char *) xmalloc(MAX_PATH_LENGTH);
-   pffile = FindFirstFile(str, lpfdata);
+   pffile = FindFirstFile(str, &fdata);
    if (pffile == INVALID_HANDLE_VALUE)
       return 0;
-   first = 0;
-   *plist = (char *) xrealloc(*plist, (i + 1) * MAX_PATH_LENGTH);
-   strncpy(*plist + (i * MAX_PATH_LENGTH), lpfdata->cFileName, strlen(lpfdata->cFileName));
-   *(*plist + (i * MAX_PATH_LENGTH) + strlen(lpfdata->cFileName)) = '\0';
-   i++;
-   while (FindNextFile(pffile, lpfdata)) {
+   do {
       *plist = (char *) xrealloc(*plist, (i + 1) * MAX_PATH_LENGTH);
-      strncpy(*plist + (i * MAX_PATH_LENGTH), lpfdata->cFileName, strlen(lpfdata->cFileName));
-      *(*plist + (i * MAX_PATH_LENGTH) + strlen(lpfdata->cFileName)) = '\0';
+      strlcpy(*plist + (i * MAX_PATH_LENGTH), fdata.cFileName, MAX_PATH_LENGTH);
       i++;
-   }
-   xfree(lpfdata);
+   } while (FindNextFile(pffile, &fdata));
+   FindClose(pffile);
    return i;
 #endif
    return 0;
@@ -3708,7 +3861,7 @@ void generate_subdir_name(char *file_name, char *subdir, int size) {
    int year;
 
    // extract path from file_name
-   strlcpy(path, file_name, size);
+   strlcpy(path, file_name, sizeof(path));
    if (strrchr(path, DIR_SEPARATOR))
       *(strrchr(path, DIR_SEPARATOR) + 1) = 0;
 
@@ -3840,6 +3993,7 @@ int parse_file(LOGBOOK *lbs, char *file_name) {
             lbs->el_index = (EL_INDEX *)xrealloc(lbs->el_index, sizeof(EL_INDEX) * (*lbs->n_el_index + 1));
             if (lbs->el_index == NULL) {
                eprintf("Not enough memory to allocate entry index\n");
+               xfree(buffer);
                return EL_MEM_ERROR;
             }
 
@@ -3851,7 +4005,7 @@ int parse_file(LOGBOOK *lbs, char *file_name) {
                strlcpy(str, strrchr(file_name, DIR_SEPARATOR) + 1, sizeof(str));
             else
                strlcpy(str, file_name, sizeof(str));
-            strcpy(lbs->el_index[*lbs->n_el_index].file_name, str);
+            strlcpy(lbs->el_index[*lbs->n_el_index].file_name, str, sizeof(lbs->el_index[0].file_name));
 
             el_decode(p, "Date: ", date, sizeof(date));
             el_decode_int(p, "In reply to: ", in_reply_to, sizeof(in_reply_to));
@@ -3891,7 +4045,8 @@ int parse_file(LOGBOOK *lbs, char *file_name) {
       } while (p);
 
       xfree(buffer);
-   }
+   } else
+      close(fh);
 
    return SUCCESS;
 }
@@ -3950,6 +4105,16 @@ int scan_dir_tree(LOGBOOK *lbs, const char *dir, char **file_list, int *n) {
 
 /*------------------------------------------------------------------*/
 
+static void update_shared_index(LOGBOOK *lbs)
+/* point other logbooks using the same data directory to the new index of lbs */
+{
+   int i;
+
+   for (i = 0; lb_list && lb_list[i].name[0]; i++)
+      if (&lb_list[i] != lbs && lb_list[i].n_el_index == lbs->n_el_index)
+         lb_list[i].el_index = lbs->el_index;
+}
+
 int el_build_index(LOGBOOK *lbs, BOOL rebuild)
 /* scan all ??????a.log files and build an index table in eli[] */
 {
@@ -3959,11 +4124,11 @@ int el_build_index(LOGBOOK *lbs, BOOL rebuild)
    unsigned char digest[16];
 
    if (rebuild) {
+      /* keep n_el_index, it can be shared with other logbooks using the same data directory */
       xfree(lbs->el_index);
-      xfree(lbs->n_el_index);
-   }
+   } else
+      lbs->n_el_index = (int *)xmalloc(sizeof(int));
 
-   lbs->n_el_index = (int *)xmalloc(sizeof(int));
    *lbs->n_el_index = 0;
    lbs->el_index = (EL_INDEX *)xmalloc(0);
 
@@ -3975,7 +4140,7 @@ int el_build_index(LOGBOOK *lbs, BOOL rebuild)
 
       load_config_section(lbs->name, &buffer, error_str);
       if (error_str[0])
-         eprintf(error_str);
+         eprintf("%s", error_str);
       else {
          remove_crlf(buffer);
          MD5_checksum(buffer, strlen(buffer), digest);
@@ -4005,6 +4170,8 @@ int el_build_index(LOGBOOK *lbs, BOOL rebuild)
       if (status != SUCCESS) {
          if (file_list)
             xfree(file_list);
+         if (rebuild)
+            update_shared_index(lbs);
          return status;
       }
    }
@@ -4026,6 +4193,9 @@ int el_build_index(LOGBOOK *lbs, BOOL rebuild)
       eprintf("Logbook files seem to have disappeared, aborting program.\n");
       assert(rebuild && n > 0);
    }
+
+   if (rebuild)
+      update_shared_index(lbs);
 
    return EL_SUCCESS;
 }
@@ -4316,6 +4486,14 @@ int el_search_message(LOGBOOK *lbs, int mode, int message_id, BOOL head_only)
 
 /*------------------------------------------------------------------*/
 
+/* The characters \001..\004 are used internally to mark search highlighting and are
+   rendered as '<', '>', '"' and ' '. Replace them in user supplied data by blanks. */
+void strip_markers(char *str) {
+   for (; *str; str++)
+      if (*str >= '\001' && *str <= '\004')
+         *str = ' ';
+}
+
 int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_ATTR][NAME_LENGTH],
                 char attrib[MAX_N_ATTR][NAME_LENGTH], int n_attr, char *text, int *textsize,
                 char *in_reply_to, char *reply_to, char attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH],
@@ -4394,6 +4572,9 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
    message[i] = 0;
    close(fh);
 
+   /* remove search highlighting markers, which would be rendered as HTML */
+   strip_markers(message);
+
    if (strncmp(message, "$@MID@$:", 8) != 0) {
       xfree(message);
       /* file might have been edited, rebuild index */
@@ -4427,7 +4608,7 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
 
    if (n_attr == -1) {
       /* derive attribute names from message */
-      for (i = 0;; i++) {
+      for (i = 0; i < MAX_N_ATTR; i++) {
          el_enum_attr(message, i, attr_list[i], attrib[i]);
          if (!attr_list[i][0])
             break;
@@ -4458,7 +4639,7 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
             p = strtok(nullptr, ",");
 
          if (p != nullptr)
-            strcpy(attachment[i], p);
+            strlcpy(attachment[i], p, MAX_PATH_LENGTH);
          else
             break;
       }
@@ -4992,6 +5173,7 @@ int el_submit(LOGBOOK *lbs, int message_id, BOOL bedit, const char *date, char a
       if (tail_size > 0)
          xfree(buffer);
       close(fh);
+      xfree(message);
       return -1;
    }
 
@@ -5030,16 +5212,17 @@ int el_submit(LOGBOOK *lbs, int message_id, BOOL bedit, const char *date, char a
 
       /* retrieve original message */
       size = TEXT_SIZE + 100;
-      el_retrieve(lbs, reply_id, date, attr_list, attr, n_attr, message, &size, in_reply_to, reply_to, att,
-                  enc, lock, draft);
+      if (el_retrieve(lbs, reply_id, date, attr_list, attr, n_attr, message, &size, in_reply_to, reply_to, att,
+                      enc, lock, draft) == EL_SUCCESS) {
 
-      if (reply_to[0])
-         strcat(reply_to, ", ");
-      snprintf(reply_to + strlen(reply_to), MAX_REPLY_TO * 10 - strlen(reply_to), "%d", message_id);
+         if (reply_to[0])
+            strlcat(reply_to, ", ", sizeof(reply_to));
+         snprintf(reply_to + strlen(reply_to), MAX_REPLY_TO * 10 - strlen(reply_to), "%d", message_id);
 
-      /* write modified message */
-      el_submit(lbs, reply_id, TRUE, date, attr_list, attr, n_attr, message, in_reply_to, reply_to, enc, att,
-                TRUE, lock, draft);
+         /* write modified message */
+         el_submit(lbs, reply_id, TRUE, date, attr_list, attr, n_attr, message, in_reply_to, reply_to, enc, att,
+                   TRUE, lock, draft);
+      }
    }
 
    xfree(message);
@@ -5058,8 +5241,10 @@ void remove_reference(LOGBOOK *lbs, int message_id, int remove_id, BOOL reply_to
    message = (char *) xmalloc(size);
    status = el_retrieve(lbs, message_id, date, attr_list, attr, lbs->n_attr, message, &size, in_reply_to,
                         reply_to, att, enc, lock, draft);
-   if (status != EL_SUCCESS)
+   if (status != EL_SUCCESS) {
+      xfree(message);
       return;
+   }
 
    if (reply_to_flag)
       p = reply_to;
@@ -5078,7 +5263,7 @@ void remove_reference(LOGBOOK *lbs, int message_id, int remove_id, BOOL reply_to
          ps++;
 
       if (atoi(p) == remove_id)
-         strcpy(p, ps);
+         memmove(p, ps, strlen(ps) + 1);
       else
          while (isdigit(*p))
             p++;
@@ -5200,7 +5385,7 @@ int el_delete_message(LOGBOOK *lbs, int message_id, BOOL delete_attachments,
 
          /* return old attachment if no new one */
          if (!attachment[i][0] && p)
-            strcpy(attachment[i], p);
+            strlcpy(attachment[i], p, MAX_PATH_LENGTH);
       }
 
       if (delete_attachments && p)
@@ -5212,7 +5397,7 @@ int el_delete_message(LOGBOOK *lbs, int message_id, BOOL delete_attachments,
    el_decode_int(message, "In reply to: ", in_reply_to, sizeof(in_reply_to));
 
    /* decoded attributes */
-   for (i = 0;; i++) {
+   for (i = 0; i < MAX_N_ATTR; i++) {
       el_enum_attr(message, i, attr_list[i], attrib[i]);
       if (!attr_list[i][0])
          break;
@@ -5392,8 +5577,11 @@ int el_move_message_thread(LOGBOOK *lbs, int message_id) {
    /* retrieve message */
    text = (char *)xmalloc(TEXT_SIZE);
    size = TEXT_SIZE;
-   el_retrieve(lbs, message_id, date, attr_list, attrib, lbs->n_attr, text, &size, in_reply_to, reply_to,
-               att_file, encoding, locked_by, draft);
+   if (el_retrieve(lbs, message_id, date, attr_list, attrib, lbs->n_attr, text, &size, in_reply_to, reply_to,
+                   att_file, encoding, locked_by, draft) != EL_SUCCESS) {
+      xfree(text);
+      return 0;
+   }
 
    /* submit as new message */
    date[0] = 0;
@@ -5432,8 +5620,10 @@ int el_move_message(LOGBOOK *lbs, int old_id, int new_id) {
    size = TEXT_SIZE;
    status = el_retrieve(lbs, old_id, date, attr_list, attrib, lbs->n_attr, text, &size, in_reply_to,
                         reply_to, att_file, encoding, locked_by, draft);
-   if (status != EL_SUCCESS)
+   if (status != EL_SUCCESS) {
+      xfree(text);
       return 0;
+   }
 
    /* submit as new message */
    status = el_submit(lbs, new_id, FALSE, date, attr_list, attrib, lbs->n_attr, text, in_reply_to, reply_to,
@@ -5458,15 +5648,17 @@ int el_move_message(LOGBOOK *lbs, int old_id, int new_id) {
 int el_lock_message(LOGBOOK *lbs, int message_id, char *user, BOOL lock)
 /* lock message for editing */
 {
-   int size;
+   int size, status;
    char date[80], attrib[MAX_N_ATTR][NAME_LENGTH], text[TEXT_SIZE], in_reply_to[80],
            reply_to[MAX_REPLY_TO * 10], encoding[80], locked_by[256], draft[256];
    char att_file[MAX_ATTACHMENTS][256];
 
    /* retrieve message */
    size = sizeof(text);
-   el_retrieve(lbs, message_id, date, attr_list, attrib, lbs->n_attr, text, &size, in_reply_to, reply_to,
-               att_file, encoding, locked_by, draft);
+   status = el_retrieve(lbs, message_id, date, attr_list, attrib, lbs->n_attr, text, &size, in_reply_to, reply_to,
+                        att_file, encoding, locked_by, draft);
+   if (status != EL_SUCCESS)
+      return status;
 
    /* submit message, unlocked if block == FALSE */
    el_submit(lbs, message_id, TRUE, date, attr_list, attrib, lbs->n_attr, text, in_reply_to, reply_to,
@@ -5480,15 +5672,17 @@ int el_lock_message(LOGBOOK *lbs, int message_id, char *user, BOOL lock)
 int el_draft_message(LOGBOOK *lbs, int message_id, char *user, BOOL bdraft)
 /* lock message for editing */
 {
-   int size;
+   int size, status;
    char date[80], attrib[MAX_N_ATTR][NAME_LENGTH], text[TEXT_SIZE], in_reply_to[80],
            reply_to[MAX_REPLY_TO * 10], encoding[80], locked_by[256], draft[256];
    char att_file[MAX_ATTACHMENTS][256];
 
    /* retrieve message */
    size = sizeof(text);
-   el_retrieve(lbs, message_id, date, attr_list, attrib, lbs->n_attr, text, &size, in_reply_to, reply_to,
-               att_file, encoding, locked_by, draft);
+   status = el_retrieve(lbs, message_id, date, attr_list, attrib, lbs->n_attr, text, &size, in_reply_to, reply_to,
+                        att_file, encoding, locked_by, draft);
+   if (status != EL_SUCCESS)
+      return status;
 
    /* submit message, undraft if bdraft == FALSE */
    el_submit(lbs, message_id, TRUE, date, attr_list, attrib, lbs->n_attr, text, in_reply_to, reply_to,
@@ -5679,13 +5873,14 @@ int is_full_html(char *file_name) {
    lseek(fh, 0, SEEK_SET);
    if (length > 1000)
       length = 1000;
-   buf = (unsigned char *)xmalloc(length);
-   read(fh, buf, length);
+   buf = (unsigned char *)xmalloc(length + 1);
+   i = read(fh, buf, length);
+   buf[i > 0 ? i : 0] = 0;
    close(fh);
 
    str = xstrdup((char *) buf);
 
-   for (i = 0; i < (int) strlen((char *) buf); i++)
+   for (i = 0; buf[i]; i++)
       str[i] = toupper(buf[i]);
    str[i] = 0;
 
@@ -5800,15 +5995,16 @@ void insert_breaks(char *str, int n, int size) {
 /*------------------------------------------------------------------*/
 
 void replace_inline_img(LOGBOOK *lbs, char *str) {
-   char *p, *pn, *pa, old[256], link[256], base_url[256], domain[256];
-   int index;
+   /* str must have a size of TEXT_SIZE */
+   char *p, *pn, *pa, old[256], link[256], base_url[256], domain[256], img[512];
+   int index, len_new;
 
    p = str;
    do {
       p = strstr(p, "<img ");
       if (p) {
          pn = strstr(p, "name=");
-         if (pn) {
+         if (pn && strlen(pn) >= 9) {
             pn += 9;
             index = atoi(pn);
             while (*pn && *pn != '>')
@@ -5816,8 +6012,13 @@ void replace_inline_img(LOGBOOK *lbs, char *str) {
             if (*pn == '>')
                pn++;
             retrieve_domain(domain, sizeof(domain));
-            sprintf(p, "<img border=\"0\" src=\"cid:att%d@%s\">", index, domain);
-            memmove(p + strlen(p), pn, strlen(pn) + 1);
+            snprintf(img, sizeof(img), "<img border=\"0\" src=\"cid:att%d@%s\">", index, domain);
+            len_new = strlen(img);
+            if ((int) (p - str) + len_new + (int) strlen(pn) + 1 > TEXT_SIZE)
+               break;
+            /* move tail first, then insert new img tag */
+            memmove(p + len_new, pn, strlen(pn) + 1);
+            memcpy(p, img, len_new);
 
             /* now change href to absolute link */
             pa = p - 1;
@@ -5834,7 +6035,7 @@ void replace_inline_img(LOGBOOK *lbs, char *str) {
                strlcat(link, old, sizeof(link));
                if (strchr(link, '?'))
                   *strchr(link, '?') = 0;
-               strsubst(pn + 6, TEXT_SIZE, old, link);
+               strsubst(pn + 6, TEXT_SIZE - (int) (pn + 6 - str), old, link);
                if (strlen(link) > strlen(old))
                   p += strlen(link) - strlen(old);
             }
@@ -5886,6 +6087,16 @@ void convert_elog_link(LOGBOOK *lbs, char *link, char *link_text, char *result, 
 
 /*------------------------------------------------------------------*/
 
+/* make sure return_buffer can hold at least 'needed' bytes, new space is zeroed */
+static void reserve_return_buffer(int needed) {
+   if (needed >= return_buffer_size) {
+      int size = needed + 100000;
+      return_buffer = (char *)xrealloc(return_buffer, size);
+      memset(return_buffer + return_buffer_size, 0, size - return_buffer_size);
+      return_buffer_size = size;
+   }
+}
+
 void rsputs(const char *str) {
    while (strlen_retbuf + (int) strlen(str) + 1 >= return_buffer_size) {
       return_buffer = (char *)xrealloc(return_buffer, return_buffer_size + (int) strlen(str) + 100000);
@@ -5901,9 +6112,78 @@ void rsputs(const char *str) {
 
 const char *key_list[] = {"http://", "https://", "ftp://", "mailto:", "elog:", "file://", ""};
 
+/* HTML-escape src into dst for use in element content or in a quoted attribute value.
+   Other characters (including the search highlighting markers \001..\004) are copied. */
+static void strencode_html(char *dst, int size, const char *src) {
+   int j = 0;
+   const char *e;
+
+   for (; *src && j < size - 1; src++) {
+      switch (*src) {
+         case '&':  e = "&amp;";  break;
+         case '<':  e = "&lt;";   break;
+         case '>':  e = "&gt;";   break;
+         case '"':  e = "&quot;"; break;
+         case '\'': e = "&#39;";  break;
+         default:   e = NULL;
+      }
+      if (e) {
+         if (j + (int) strlen(e) >= size - 1)
+            break;
+         strcpy(dst + j, e);
+         j += strlen(e);
+      } else
+         dst[j++] = *src;
+   }
+   dst[j] = 0;
+}
+
+/* return TRUE for URLs which execute code in the browser (javascript:, vbscript:, data:) */
+static BOOL is_script_url(const char *url) {
+   char scheme[16];
+   int n = 0;
+   const char *p;
+
+   for (p = url; *p && *p != ':' && n < (int) sizeof(scheme) - 1; p++) {
+      if ((unsigned char) *p <= ' ')
+         continue;              /* browsers ignore white space and control characters here */
+      scheme[n++] = tolower(*p);
+   }
+   if (*p != ':')
+      return FALSE;
+   scheme[n] = 0;
+   return strcmp(scheme, "javascript") == 0 || strcmp(scheme, "vbscript") == 0 || strcmp(scheme, "data") == 0;
+}
+
+/* check attributes of [table ...]: no event handlers (on...=), no characters which could
+   end the tag, and balanced quotes */
+static BOOL is_safe_table_attr(const char *attr) {
+   int i, n_dq = 0, n_sq = 0;
+
+   for (i = 0; attr[i]; i++) {
+      if (attr[i] == '<' || attr[i] == '>' || attr[i] == '`')
+         return FALSE;
+      if (attr[i] == '"')
+         n_dq++;
+      if (attr[i] == '\'')
+         n_sq++;
+      if ((attr[i] == 'o' || attr[i] == 'O') && (attr[i + 1] == 'n' || attr[i + 1] == 'N') &&
+          (i == 0 || !isalnum((unsigned char) attr[i - 1]))) {
+         const char *p = attr + i + 2;
+         while (isalnum((unsigned char) *p) || *p == '-' || *p == '_')
+            p++;
+         while (*p && (unsigned char) *p <= ' ')
+            p++;
+         if (p > attr + i + 2 && *p == '=')
+            return FALSE;
+      }
+   }
+   return (n_dq % 2) == 0 && (n_sq % 2) == 0;
+}
+
 void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
    int i, j, k, l, n;
-   char *p, *pd, link[1000], link_text[1000];
+   char *p, *pd, link[1000], link_text[1000], orig[1000], elink[6000], etext[6000];
 
    while (strlen_retbuf + (int) (2 * strlen(str) + 1000) >= return_buffer_size) {
       return_buffer = (char *)xrealloc(return_buffer, return_buffer_size + 100000);
@@ -5913,6 +6193,8 @@ void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
 
    j = strlen_retbuf;
    for (i = 0; i < (int) strlen(str); i++) {
+      /* one input character can produce several kB of output (links) */
+      reserve_return_buffer(j + 20000);
       for (l = 0; key_list[l][0]; l++) {
          if (strncmp(str + i, key_list[l], strlen(key_list[l])) == 0) {
 
@@ -5925,17 +6207,19 @@ void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
 
             p = (char *) (str + i + strlen(key_list[l]));
             i += strlen(key_list[l]);
-            for (k = 0; *p && strcspn(p, " \t\n\r({[)}]\"") && k < (int) sizeof(link); k++, i++)
+            for (k = 0; *p && strcspn(p, " \t\n\r({[)}]\"") && k < (int) sizeof(link) - 1; k++, i++)
                link[k] = *p++;
             link[k] = 0;
             i--;
 
             /* link may not end with a '.'/',' (like in a sentence) */
-            if (link[k - 1] == '.' || link[k - 1] == ',') {
+            if (k > 0 && (link[k - 1] == '.' || link[k - 1] == ',')) {
                link[k - 1] = 0;
                k--;
                i--;
             }
+
+            strlcpy(orig, link, sizeof(orig));
 
             /* check if link contains coloring */
             p = strchr(link, '\001');
@@ -5947,7 +6231,10 @@ void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
                while (*pd && *pd != '\002')
                   *p = *pd++;
 
-               memmove(p, pd + 1, strlen(pd + 1) + 1);
+               if (*pd)
+                  memmove(p, pd + 1, strlen(pd + 1) + 1);
+               else
+                  *p = 0;
 
                /* skip '</B>' */
                p = strchr(link, '\001');
@@ -5957,7 +6244,10 @@ void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
                   while (*pd && *pd != '\002')
                      *p = *pd++;
 
-                  memmove(p, pd + 1, strlen(pd + 1) + 1);
+                  if (*pd)
+                     memmove(p, pd + 1, strlen(pd + 1) + 1);
+                  else
+                     *p = 0;
                }
 
                /* correct link text */
@@ -5982,10 +6272,26 @@ void rsputs2(LOGBOOK *lbs, int absolute_link, const char *str) {
             } else
                strlcpy(link_text, link, sizeof(link_text));
 
+            if (strcmp(key_list[l], "elog:") == 0 || strcmp(key_list[l], "mailto:") == 0) {
+               /* these are printed directly, so escape link and link text, but keep highlighting */
+               strencode_html(elink, sizeof(elink), link);
+               strencode_html(etext, sizeof(etext), orig);
+               for (n = 0; etext[n]; n++) {
+                  if (etext[n] == '\001')
+                     etext[n] = '<';
+                  else if (etext[n] == '\002')
+                     etext[n] = '>';
+                  else if (etext[n] == '\003')
+                     etext[n] = '"';
+                  else if (etext[n] == '\004')
+                     etext[n] = ' ';
+               }
+            }
+
             if (strcmp(key_list[l], "elog:") == 0) {
-               convert_elog_link(lbs, link, link_text, return_buffer + j, absolute_link, _current_message_id);
+               convert_elog_link(lbs, elink, etext, return_buffer + j, absolute_link, _current_message_id);
             } else if (strcmp(key_list[l], "mailto:") == 0) {
-               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", link, link_text);
+               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", elink, etext);
             } else {
                sprintf(return_buffer + j, "<a href=\"%s", key_list[l]);
                j += strlen(return_buffer + j);
@@ -6206,7 +6512,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
    int i, j, k, l, m, elcode_disabled, elcode_disabled1, ordered_list, substituted, inside_table,
            smileys_enabled;
    char *p, *pd, link[1000], link_text[1000], tmp[1000], attrib[1000], hattrib[1024], value[1000],
-           subst[1000], base_url[256], param[256], *lstr, domain[256];
+           subst[1000], base_url[256], param[256], *lstr, domain[256], esc1[6200], esc2[6200];
 
    while (strlen_retbuf + (int) (2 * strlen(str) + 1000) >= return_buffer_size) {
       return_buffer = (char *)xrealloc(return_buffer, return_buffer_size + 100000);
@@ -6233,6 +6539,8 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
    *pd = 0;
 
    for (i = 0; i < (int) strlen(str); i++) {
+      /* one input character can produce several kB of output (links, quotes, tables) */
+      reserve_return_buffer(j + 20000);
 
       for (l = 0; key_list[l][0]; l++) {
          if (strncmp(lstr + i, key_list[l], strlen(key_list[l])) == 0) {
@@ -6246,13 +6554,13 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
 
             p = (char *) (str + i + strlen(key_list[l]));
             i += strlen(key_list[l]);
-            for (k = 0; *p && strcspn(p, " \t\n\r({[)}]\"") && k < (int) sizeof(link); k++, i++)
+            for (k = 0; *p && strcspn(p, " \t\n\r({[)}]\"") && k < (int) sizeof(link) - 1; k++, i++)
                link[k] = *p++;
             link[k] = 0;
             i--;
 
             /* link may not end with a '.'/',' (like in a sentence) */
-            if (link[k - 1] == '.' || link[k - 1] == ',') {
+            if (k > 0 && (link[k - 1] == '.' || link[k - 1] == ',')) {
                link[k - 1] = 0;
                k--;
                i--;
@@ -6268,7 +6576,10 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                while (*pd && *pd != '\002')
                   *p = *pd++;
 
-               memmove(p, pd + 1, strlen(pd + 1) + 1);
+               if (*pd)
+                  memmove(p, pd + 1, strlen(pd + 1) + 1);
+               else
+                  *p = 0;
 
                /* skip '</B>' */
                p = strchr(link, '\001');
@@ -6278,9 +6589,16 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                   while (*pd && *pd != '\002')
                      *p = *pd++;
 
-                  memmove(p, pd + 1, strlen(pd + 1) + 1);
+                  if (*pd)
+                     memmove(p, pd + 1, strlen(pd + 1) + 1);
+                  else
+                     *p = 0;
                }
             }
+
+            /* escaped link and link text for elog: and mailto: */
+            strencode_html(esc1, sizeof(esc1), link);
+            strencode_html(esc2, sizeof(esc2), link_text);
 
             if (strcmp(key_list[l], "elog:") == 0) {
                strlcpy(tmp, link, sizeof(tmp));
@@ -6297,23 +6615,23 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      compose_base_url(NULL, base_url, sizeof(base_url), TRUE);
                   else
                      strcpy(base_url, "../");
-                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, link, link_text);
+                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, esc1, esc2);
                } else if (link[0] == '/') {
                   if (email_notify)
                      compose_base_url(NULL, base_url, sizeof(base_url), TRUE);
                   else
                      base_url[0] = 0;
                   sprintf(return_buffer + j, "<a href=\"%s%s/%d%s\">elog:%s</a>", base_url, lbs->name_enc,
-                          _current_message_id, link, link_text);
+                          _current_message_id, esc1, esc2);
                } else {
                   if (email_notify)
                      compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                   else
                      base_url[0] = 0;
-                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, link, link_text);
+                  sprintf(return_buffer + j, "<a href=\"%s%s\">elog:%s</a>", base_url, esc1, esc2);
                }
             } else if (strcmp(key_list[l], "mailto:") == 0) {
-               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", link, link_text);
+               sprintf(return_buffer + j, "<a href=\"mailto:%s\">%s</a>", esc1, esc2);
             } else {
                sprintf(return_buffer + j, "<a href=\"%s", key_list[l]);
                j += strlen(return_buffer + j);
@@ -6364,7 +6682,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
 
             /* check for blank before smiley and if smileys are allowed */
             if (l <= 20 &&
-                ((str[i - 1] != ' ' && str[i - 1] != '\r' && str[i - 1] != '\n') ||
+                ((i > 0 && str[i - 1] != ' ' && str[i - 1] != '\r' && str[i - 1] != '\n') ||
                  (smileys_enabled == FALSE))) {
                strncpy(return_buffer + j, str + i, strlen(pattern_list[l].pattern));
                j += strlen(pattern_list[l].pattern);
@@ -6394,14 +6712,15 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
 
                      if (attrib[0] == '\"')
                         memmove(attrib, attrib + 1, strlen(attrib + 1) + 1);
-                     if (attrib[strlen(attrib) - 1] == '\"')
+                     if (attrib[0] && attrib[strlen(attrib) - 1] == '\"')
                         attrib[strlen(attrib) - 1] = 0;
 
-                     sprintf(value, loc("%s wrote"), attrib);
+                     strencode_html(esc1, sizeof(esc1), attrib);
+                     snprintf(esc2, sizeof(esc2), loc("%s wrote"), esc1);
                      if (email_notify)
-                        sprintf(return_buffer + j, email_quote_table, value);
+                        sprintf(return_buffer + j, email_quote_table, esc2);
                      else
-                        sprintf(return_buffer + j, pattern_list[l].subst, value);
+                        sprintf(return_buffer + j, pattern_list[l].subst, esc2);
                      j += strlen(return_buffer + j);
                   } else {
                      if (email_notify)
@@ -6449,7 +6768,10 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      i += strlen(value) - 1;
                      strlcpy(subst, pattern_list[l].subst, sizeof(subst));
                      *strchr(subst, '#') = 's';
-                     sprintf(return_buffer + j, subst, hattrib, value);
+                     /* block script URLs, escape URL and link text */
+                     strencode_html(esc1, sizeof(esc1), is_script_url(hattrib) ? "#" : hattrib);
+                     strencode_html(esc2, sizeof(esc2), value);
+                     sprintf(return_buffer + j, subst, esc1, esc2);
 
                      j += strlen(return_buffer + j);
 
@@ -6497,8 +6819,26 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      strlcpy(subst, pattern_list[l].subst, sizeof(subst));
                      if (email_notify && stristr(subst, "?thumb=1"))
                         strlcpy(subst, "<a href=\"%#\"><img border=0 src=\"%#\"></a>", sizeof(subst));
-                     strsubst(subst, sizeof(subst), "%#", hattrib);
-                     sprintf(return_buffer + j, subst, attrib);
+                     /* block script URLs, escape URL and text */
+                     strencode_html(esc1, sizeof(esc1), is_script_url(hattrib) ? "#" : hattrib);
+                     strencode_html(esc2, sizeof(esc2), attrib);
+
+                     /* substitute "%#" by hattrib and "%s" by attrib without using hattrib
+                        as part of a printf format (it may contain '%' characters) */
+                     pd = return_buffer + j;
+                     for (p = subst; *p; p++) {
+                        if (p[0] == '%' && p[1] == '#') {
+                           strcpy(pd, esc1);
+                           pd += strlen(pd);
+                           p++;
+                        } else if (p[0] == '%' && p[1] == 's') {
+                           strcpy(pd, esc2);
+                           pd += strlen(pd);
+                           p++;
+                        } else
+                           *pd++ = *p;
+                     }
+                     *pd = 0;
                      j += strlen(return_buffer + j);
                   }
 
@@ -6508,7 +6848,8 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                   i += strlen(pattern_list[l].pattern);
                   strextract(str + i, ']', attrib, sizeof(attrib));
                   i += strlen(attrib);
-                  sprintf(return_buffer + j, pattern_list[l].subst, attrib);
+                  strencode_html(esc1, sizeof(esc1), attrib);
+                  sprintf(return_buffer + j, pattern_list[l].subst, esc1);
                   j += strlen(return_buffer + j);
 
                } else if (pattern_list[l].pattern[strlen(pattern_list[l].pattern) - 1] == ' ') {
@@ -6517,7 +6858,8 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                   i += strlen(pattern_list[l].pattern);
                   strextract(str + i, ']', attrib, sizeof(attrib));
                   i += strlen(attrib);
-                  sprintf(return_buffer + j, pattern_list[l].subst, attrib);
+                  /* drop attributes with event handlers or which could break the tag */
+                  sprintf(return_buffer + j, pattern_list[l].subst, is_safe_table_attr(attrib) ? attrib : "");
                   j += strlen(return_buffer + j);
 
                } else if (strncmp(pattern_list[l].pattern, "[/list]", 7) == 0) {
@@ -6668,30 +7010,43 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
 
 void rsprintf(const char *format, ...) {
    va_list argptr;
-   char str[10000];
+   int n;
+
+   /* determine required size first, output is not limited in size */
+   va_start(argptr, format);
+   n = vsnprintf(NULL, 0, format, argptr);
+   va_end(argptr);
+   if (n < 0)
+      return;
+
+   reserve_return_buffer(strlen_retbuf + n + 1);
 
    va_start(argptr, format);
-   vsprintf(str, (char *) format, argptr);
+   vsnprintf(return_buffer + strlen_retbuf, n + 1, format, argptr);
    va_end(argptr);
 
-   while (strlen_retbuf + (int) strlen(str) + 1 >= return_buffer_size) {
-      return_buffer = (char *)xrealloc(return_buffer, return_buffer_size + 100000);
-      memset(return_buffer + return_buffer_size, 0, 100000);
-      return_buffer_size += 100000;
-   }
-
-   strcpy(return_buffer + strlen_retbuf, str);
-
-   strlen_retbuf += strlen(str);
+   strlen_retbuf += strlen(return_buffer + strlen_retbuf);
 }
 
 /*------------------------------------------------------------------*/
 
 void flush_return_buffer() {
+   int length = strlen_retbuf;
+
+   if (head_request) {
+      /* send only the header, the first time, and drop the body */
+      char *p = strstr(return_buffer, "\r\n\r\n");
+      if (head_sent || p == NULL)
+         length = 0;
+      else
+         length = (int) (p - return_buffer) + 4;
+      head_sent = TRUE;
+   }
+
 #ifdef HAVE_SSL
-   send_with_timeout(_ssl_con, _sock, return_buffer, strlen_retbuf);
+   send_with_timeout(_ssl_con, _sock, return_buffer, length);
 #else
-   send_with_timeout(NULL, _sock, return_buffer, strlen_retbuf);
+   send_with_timeout(NULL, _sock, return_buffer, length);
 #endif
    memset(return_buffer, 0, return_buffer_size);
    strlen_retbuf = 0;
@@ -6722,6 +7077,7 @@ int setparam(const char *param, const char *value) {
       }
 
       strlcpy(_mtext, value, TEXT_SIZE);
+      strip_markers(_mtext);
       return 1;
    }
 
@@ -6761,6 +7117,7 @@ int setparam(const char *param, const char *value) {
       }
 
       strlcpy(_value[i], value, NAME_LENGTH);
+      strip_markers(_value[i]);
    } else {
       sprintf(str, "Error: Too many parameters (> %d). Cannot perform operation.\n", MAX_PARAM);
       show_error(str);
@@ -6840,7 +7197,7 @@ void unsetparam(const char *param) {
 /*------------------------------------------------------------------*/
 
 void extract_path(char *str) {
-   char *p, str2[256];
+   char *p;
 
    p = NULL;
 
@@ -6855,9 +7212,8 @@ void extract_path(char *str) {
       if (*p == '/')
          p++;
 
-      strcpy(str2, p);
-      strcpy(str, str2);
-      if (str[strlen(str) - 1] == '/')
+      memmove(str, p, strlen(p) + 1);
+      if (str[0] && str[strlen(str) - 1] == '/')
          str[strlen(str) - 1] = 0;
    }
 }
@@ -6865,7 +7221,7 @@ void extract_path(char *str) {
 /*------------------------------------------------------------------*/
 
 void extract_host(char *str) {
-   char *p, *ph, str2[256];
+   char *p, *ph;
 
    p = NULL;
 
@@ -6880,8 +7236,7 @@ void extract_host(char *str) {
          p++;
       *p = 0;
 
-      strcpy(str2, ph);
-      strcpy(str, str2);
+      memmove(str, ph, strlen(ph) + 1);
    }
 }
 
@@ -6942,7 +7297,7 @@ void set_location(LOGBOOK *lbs, const char *rp) {
    if (strchr(rel_path, '\n'))
       *strchr(rel_path, '\n') = 0;
 
-   if (getcfg(lbs->name, "Relative redirect", str, sizeof(str)) && atoi(str) == 1) {
+   if (getcfg(lbs ? lbs->name : NULL, "Relative redirect", str, sizeof(str)) && atoi(str) == 1) {
 
       if (rel_path[0])
          strlcpy(str, rel_path, sizeof(str));
@@ -6983,7 +7338,7 @@ void set_location(LOGBOOK *lbs, const char *rp) {
                   *strchr(str, '?') = 0;
 
                /* strip rightmost '/' */
-               if (str[strlen(str) - 1] == '/')
+               if (str[0] && str[strlen(str) - 1] == '/')
                   str[strlen(str) - 1] = 0;
 
                /* extract last subdir */
@@ -7022,7 +7377,7 @@ void set_location(LOGBOOK *lbs, const char *rp) {
             }
 
             /* add trailing '/' if not present */
-            if (str[strlen(str) - 1] != '/')
+            if (str[0] == 0 || str[strlen(str) - 1] != '/')
                strlcat(str, "/", sizeof(str));
 
             /* add top group if existing and not logbook */
@@ -7067,7 +7422,7 @@ void set_location(LOGBOOK *lbs, const char *rp) {
             }
 
             /* add trailing '/' if not present */
-            if (str[strlen(str) - 1] != '/')
+            if (str[0] == 0 || str[strlen(str) - 1] != '/')
                strlcat(str, "/", sizeof(str));
 
             /* add top group if existing and not logbook */
@@ -7192,11 +7547,47 @@ const char *git_revision() {
 
 /*------------------------------------------------------------------*/
 
+/* Write HTTP headers which prevent clickjacking: by default, pages may only be embedded
+   (in frames or iframes) by pages of this server itself. The [global] option
+   "Frame ancestors = <list>" allows additional sites, e.g. "https://dashboard.example.org". */
+void rsprintf_frame_options() {
+   static BOOL warned = FALSE;
+   char str[1000], ancestors[1000];
+   char list[MAX_N_LIST][NAME_LENGTH];
+   int i, j, n;
+
+   ancestors[0] = 0;
+   if (getcfg("global", "Frame ancestors", str, sizeof(str))) {
+      n = strbreak(str, list, MAX_N_LIST, ",", FALSE);
+      for (i = 0; i < n; i++) {
+         /* only accept plain host sources, so nothing can be injected into the header */
+         for (j = 0; list[i][j]; j++)
+            if (!isalnum((unsigned char) list[i][j]) && !strchr(":/.-*_", list[i][j]))
+               break;
+         if (list[i][0] == 0 || list[i][j]) {
+            if (!warned)
+               eprintf("Ignoring invalid entry \"%s\" in \"Frame ancestors\"\n", list[i]);
+            warned = TRUE;
+            continue;
+         }
+         strlcat(ancestors, " ", sizeof(ancestors));
+         strlcat(ancestors, list[i], sizeof(ancestors));
+      }
+   }
+
+   /* X-Frame-Options cannot express a list of sites, browsers use frame-ancestors instead */
+   if (ancestors[0] == 0)
+      rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf("Content-Security-Policy: frame-ancestors 'self'%s\r\n", ancestors);
+}
+
+/*------------------------------------------------------------------*/
+
 void redirect(LOGBOOK *lbs, const char *rel_path) {
    /* redirect */
    rsprintf("HTTP/1.1 302 Found\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    if (keep_alive) {
       rsprintf("Connection: Keep-Alive\r\n");
       rsprintf("Keep-Alive: timeout=60, max=10\r\n");
@@ -7232,7 +7623,7 @@ int strbreak(char *str, char list[][NAME_LENGTH], int size, const char *brk, BOO
             if (*p == '"' && *(p + 1) == '"') {
                list[i][j++] = '"';
                p += 2;
-            } else if (*p == '"') {
+            } else if (*p == '"' || *p == 0) {
                break;
             } else
                list[i][j++] = *p++;
@@ -7241,7 +7632,8 @@ int strbreak(char *str, char list[][NAME_LENGTH], int size, const char *brk, BOO
          list[i][j] = 0;
 
          /* skip second '"' */
-         p++;
+         if (*p)
+            p++;
 
          /* skip blanks and break character */
          while (*p == ' ')
@@ -7269,7 +7661,7 @@ int strbreak(char *str, char list[][NAME_LENGTH], int size, const char *brk, BOO
             p++;
       }
 
-      while (list[i][strlen(list[i]) - 1] == ' ')
+      while (list[i][0] && list[i][strlen(list[i]) - 1] == ' ')
          list[i][strlen(list[i]) - 1] = 0;
 
       if (!*p)
@@ -7444,7 +7836,7 @@ void show_http_header(LOGBOOK *lbs, BOOL expires, const char *cookie, int code) 
       rsprintf("HTTP/1.1 200 Document follows\r\n");
 
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
 
    if (getcfg("global", "charset", str, sizeof(str)))
       rsprintf("Content-Type: text/html;charset=%s\r\n", str);
@@ -7471,7 +7863,7 @@ void show_plain_header(int size, const char *file_name) {
    /* header */
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    rsprintf("Accept-Ranges: bytes\r\n");
 
    if (keep_alive) {
@@ -8099,13 +8491,13 @@ void show_top_text(LOGBOOK *lbs) {
    char str[NAME_LENGTH];
    int size;
 
-   if (getcfg(lbs->name, "top text", str, sizeof(str)) && str[0]) {
+   if (getcfg(lbs ? lbs->name : NULL, "top text", str, sizeof(str)) && str[0]) {
       FILE *f;
       char file_name[256], *buf;
 
       /* check if file starts with an absolute directory */
       if (str[0] == DIR_SEPARATOR || str[1] == ':')
-         strcpy(file_name, str);
+         strlcpy(file_name, str, sizeof(file_name));
       else {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
@@ -8123,6 +8515,7 @@ void show_top_text(LOGBOOK *lbs) {
          fclose(f);
 
          rsputs(buf);
+         xfree(buf);
       } else
          rsputs(str);
    }
@@ -8143,7 +8536,7 @@ void show_bottom_text(LOGBOOK *lbs) {
       if (str[0]) {
          /* check if file starts with an absolute directory */
          if (str[0] == DIR_SEPARATOR || str[1] == ':')
-            strcpy(file_name, str);
+            strlcpy(file_name, str, sizeof(file_name));
          else {
             strlcpy(file_name, logbook_dir, sizeof(file_name));
             strlcat(file_name, str, sizeof(file_name));
@@ -8192,7 +8585,7 @@ void show_bottom_text_login(LOGBOOK *lbs) {
       if (str[0]) {
          /* check if file starts with an absolute directory */
          if (str[0] == DIR_SEPARATOR || str[1] == ':')
-            strcpy(file_name, str);
+            strlcpy(file_name, str, sizeof(file_name));
          else {
             strlcpy(file_name, logbook_dir, sizeof(file_name));
             strlcat(file_name, str, sizeof(file_name));
@@ -8240,7 +8633,7 @@ void show_error(const char *error) {
    /* header */
    rsprintf("HTTP/1.1 404 Not Found\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    if (getcfg("global", "charset", str, sizeof(str)))
       rsprintf("Content-Type: text/html;charset=%s\r\n", str);
    else
@@ -8307,7 +8700,7 @@ void set_sid_cookie(LOGBOOK *lbs, const char *sid, const char *full_name) {
 
    rsprintf("HTTP/1.1 302 Found\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    if (keep_alive) {
       rsprintf("Connection: Keep-Alive\r\n");
       rsprintf("Keep-Alive: timeout=60, max=10\r\n");
@@ -8372,7 +8765,7 @@ void send_file_direct(char *file_name, bool allow_html) {
 
       rsprintf("HTTP/1.1 200 Document follows\r\n");
       rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-      rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+      rsprintf_frame_options();
       rsprintf("Accept-Ranges: bytes\r\n");
 
       /* set expiration time to one day if no thumbnail */
@@ -8389,7 +8782,7 @@ void send_file_direct(char *file_name, bool allow_html) {
       }
 
       /* return proper header for file type */
-      for (i = 0; i < (int) strlen(file_name); i++)
+      for (i = 0; i < (int) strlen(file_name) && i < (int) sizeof(str) - 1; i++)
          str[i] = toupper(file_name[i]);
       str[i] = 0;
 
@@ -8639,7 +9032,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               sprintf(str, "Date format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                      strcpy(format, DEFAULT_DATE_FORMAT);
@@ -8652,7 +9045,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               sprintf(str, "Time format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                      strcpy(format, DEFAULT_TIME_FORMAT);
@@ -8714,7 +9107,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
    if (format_date) {
       ts = localtime(&t);
       assert(ts);
-      if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
+      if (!getcfg(lbs ? lbs->name : NULL, "Time format", format, sizeof(format)))
          strcpy(format, DEFAULT_TIME_FORMAT);
 
       my_strftime(str, sizeof(str), format, ts);
@@ -8727,7 +9120,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
    time(&t);
    if (format_date) {
       ts = gmtime(&t);
-      if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
+      if (!getcfg(lbs ? lbs->name : NULL, "Time format", format, sizeof(format)))
          strcpy(format, DEFAULT_TIME_FORMAT);
 
       my_strftime(str, sizeof(str), format, ts);
@@ -8884,9 +9277,11 @@ void show_change_pwd_page(LOGBOOK *lbs) {
          /* go though one redirection to avoid passwords to be shown in URL */
          if (wrong_pwd) {
             if (error_str[0])
-               sprintf(str, "?cmd=%s&config=%s&fail=%s", loc("Change password"), getparam("unm"), error_str);
+               snprintf(str, sizeof(str), "?cmd=%s&config=%s&fail=%s", loc("Change password"),
+                        isparam("unm") ? getparam("unm") : "", error_str);
             else
-               sprintf(str, "?cmd=%s&config=%s&fail=%d", loc("Change password"), getparam("unm"), wrong_pwd);
+               snprintf(str, sizeof(str), "?cmd=%s&config=%s&fail=%d", loc("Change password"),
+                        isparam("unm") ? getparam("unm") : "", wrong_pwd);
             redirect(lbs, str);
             return;
          }
@@ -9029,7 +9424,7 @@ BOOL is_author(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH], char *owner) 
       if (getcfg(lbs->name, str, preset, sizeof(preset))) {
          if (strstr(preset, "$short_name")) {
             if (!isparam("unm") || strstr(attrib[i], getparam("unm")) == NULL) {
-               strcpy(owner, attrib[i]);
+               strlcpy(owner, attrib[i], 256);
                return FALSE;
             } else
                break;
@@ -9047,7 +9442,7 @@ BOOL is_author(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH], char *owner) 
             if (getcfg(lbs->name, str, preset, sizeof(preset))) {
                if (strstr(preset, "$long_name")) {
                   if (strstr(attrib[i], full_name) == NULL) {
-                     strcpy(owner, attrib[i]);
+                     strlcpy(owner, attrib[i], 256);
                      return FALSE;
                   } else
                      break;
@@ -9072,7 +9467,7 @@ BOOL get_author(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH], char *author
       sprintf(str, "Preset %s", attr);
       if (getcfg(lbs->name, str, preset, sizeof(preset))) {
          if (stristr(preset, "$long_name")) {
-            strcpy(author, attrib[i]);
+            strlcpy(author, attrib[i], 256);
             return TRUE;
          }
       }
@@ -9084,7 +9479,7 @@ BOOL get_author(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH], char *author
       sprintf(str, "Preset %s", attr);
       if (getcfg(lbs->name, str, preset, sizeof(preset))) {
          if (stristr(preset, "$short_name")) {
-            strcpy(author, attrib[i]);
+            strlcpy(author, attrib[i], 256);
             return TRUE;
          }
       }
@@ -9370,7 +9765,7 @@ void compare_attributes(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NA
    }
 
    if (*n == 0)
-      memcpy(attrib, attr, sizeof(MAX_N_ATTR * NAME_LENGTH));
+      memcpy(attrib, attr, MAX_N_ATTR * NAME_LENGTH);
    else {
       for (i = 0; i < lbs->n_attr; i++)
          if (!strieq(attrib[i], attr + i * NAME_LENGTH))
@@ -9386,9 +9781,9 @@ void compare_attributes(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NA
       n_reply = strbreak(reply_to, (char (*)[NAME_LENGTH]) list, MAX_N_ATTR, ",", FALSE);
       for (i = 0; i < n_reply; i++) {
          compare_attributes(lbs, atoi(list + i * NAME_LENGTH), attrib, n);
-
-         xfree(list);
       }
+
+      xfree(list);
    }
 
    xfree(attr);
@@ -9515,7 +9910,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
            ua[NAME_LENGTH], mid[80], title[10100], login_name[256], full_name[256],
            orig_author[256], attr_moptions[MAX_N_LIST][NAME_LENGTH], ref[4400], file_enc[256], tooltip[1100],
            enc_attr[NAME_LENGTH], user_email[256], cmd[1000], thumb_name[256], thumb_ref[256], **user_list, fid[20],
-           upwd[80], subdir[256], draft[256], page_title[300], attr[NAME_LENGTH];
+           upwd[256], subdir[256], draft[256], page_title[300], attr[NAME_LENGTH];
    time_t now, ltime;
    char fl[8][NAME_LENGTH];
    struct tm *pts;
@@ -9546,12 +9941,13 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    if (!bedit && getcfg(lbs->name, "Custom new form", str, sizeof(str))) {
       /* check if file starts with an absolute directory */
       if (str[0] == DIR_SEPARATOR || str[1] == ':')
-         strcpy(file_name, str);
+         strlcpy(file_name, str, sizeof(file_name));
       else {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
       send_file_direct(str, true);
+      xfree(text);
       return;
    }
 
@@ -9559,12 +9955,13 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    if (bedit && getcfg(lbs->name, "Custom edit form", str, sizeof(str))) {
       /* check if file starts with an absolute directory */
       if (str[0] == DIR_SEPARATOR || str[1] == ':')
-         strcpy(file_name, str);
+         strlcpy(file_name, str, sizeof(file_name));
       else {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
       send_file_direct(str, true);
+      xfree(text);
       return;
    }
 
@@ -9640,6 +10037,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       sprintf(text, "%s %s", loc("Entry is currently edited by"), locked_by);
       sprintf(cmd, "?cmd=%s&steal=1", loc("Edit"));
       show_query(lbs, loc("Entry is locked"), text, loc("Edit anyhow"), cmd, loc("Cancel"), str);
+      xfree(text);
       return;
    }
 
@@ -9679,7 +10077,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    for (index = 0; index < lbs->n_attr; index++) {
 
       /* check for preset string */
-      sprintf(str, "Preset %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset %s", attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0) {
 
          if ((!bedit && !breply && !bduplicate) ||      /* don't subst on edit or reply */
@@ -9696,7 +10094,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                              == 0);
             strsubst_list(preset, sizeof(preset), slist, svalue, i);
-            strcpy(attrib[index], preset);
+            strlcpy(attrib[index], preset, NAME_LENGTH);
          }
       }
 
@@ -9716,7 +10114,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                                 == 0);
                strsubst_list(preset, sizeof(preset), slist, svalue, i);
-               strcpy(attrib[index], preset);
+               strlcpy(attrib[index], preset, NAME_LENGTH);
             }
          }
       }
@@ -9737,7 +10135,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                              == 0);
             strsubst_list(preset, sizeof(preset), slist, svalue, i);
-            strcpy(attrib[index], preset);
+            strlcpy(attrib[index], preset, NAME_LENGTH);
          }
       }
 
@@ -9757,7 +10155,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                              == 0);
             strsubst_list(preset, sizeof(preset), slist, svalue, i);
-            strcpy(attrib[index], preset);
+            strlcpy(attrib[index], preset, NAME_LENGTH);
          }
       }
 
@@ -9777,7 +10175,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                              == 0);
             strsubst_list(preset, sizeof(preset), slist, svalue, i);
-            strcpy(attrib[index], preset);
+            strlcpy(attrib[index], preset, NAME_LENGTH);
          }
       }
 
@@ -9817,7 +10215,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                                 == 0);
                strsubst_list(preset, sizeof(preset), slist, svalue, i);
-               strcpy(attrib[index], preset);
+               strlcpy(attrib[index], preset, NAME_LENGTH);
             }
          }
 
@@ -9837,7 +10235,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                                 == 0);
                strsubst_list(preset, sizeof(preset), slist, svalue, i);
-               strcpy(attrib[index], preset);
+               strlcpy(attrib[index], preset, NAME_LENGTH);
             }
          }
 
@@ -9857,7 +10255,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
                                                                 == 0);
                strsubst_list(preset, sizeof(preset), slist, svalue, i);
-               strcpy(attrib[index], preset);
+               strlcpy(attrib[index], preset, NAME_LENGTH);
             }
          }
       }
@@ -9956,7 +10354,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    /* header */
 
    if (getcfg(lbs->name, "Edit Page Title", str, sizeof(str))) {
-      i = build_subst_list(lbs, (char (*)[NAME_LENGTH]) slist, (char (*)[NAME_LENGTH]) svalue, NULL, TRUE);
+      strlcpy(page_title, str, sizeof(page_title));
+      i = build_subst_list(lbs, (char (*)[NAME_LENGTH]) slist, (char (*)[NAME_LENGTH]) svalue, attrib, TRUE);
       strsubst_list(page_title, sizeof(page_title), (char (*)[NAME_LENGTH]) slist,
                     (char (*)[NAME_LENGTH]) svalue, i);
       strip_html(page_title);
@@ -10251,14 +10650,14 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("function checkText()\n");
    rsprintf("{\n");
    if (autosave) {
-      // CKEDITOR cannot call mod(), so manually check if text has changed
+      // CKEditor cannot call mod(), so manually check if text has changed
       rsprintf("  if (checkTextTimer == null) {\n");
       rsprintf("    checkTextTimer = setTimeout(checkText, 1000);\n");
       rsprintf("    return;\n");
       rsprintf("  }\n");
       rsprintf("  clearTimeout(checkTextTimer);\n");
-      rsprintf("  if (typeof(CKEDITOR) != 'undefined')\n");
-      rsprintf("    t = CKEDITOR.instances.Text.getData();\n");
+      rsprintf("  if (window.elogEditor)\n");
+      rsprintf("    t = elogEditor.getData();\n");
       rsprintf("   else\n");
       rsprintf("    t = document.form1.Text.value;\n");
       rsprintf("  if (oldText == null)\n");
@@ -10277,8 +10676,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("  if (initialText != null) {\n");
    rsprintf("    if (confirm('%s'+'\\n'+'%s')) {\n", loc("Do you want to restore your original text?"),
             loc("This will overwrite your current modifications."));
-   rsprintf("      if (typeof(CKEDITOR) != 'undefined')\n");
-   rsprintf("        CKEDITOR.instances.Text.setData(initialText);\n");
+   rsprintf("      if (window.elogEditor)\n");
+   rsprintf("        elogEditor.setData(initialText);\n");
    rsprintf("      else\n");
    rsprintf("        document.form1.Text.value = initialText;\n");
    rsprintf("    }\n");
@@ -10327,8 +10726,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       rsprintf("   if (width < 300)\n");
       rsprintf("      width = 300;\n");
       rsprintf("   width = width - 8;\n");
-      rsprintf("   if (typeof(CKEDITOR) != 'undefined')\n");
-      rsprintf("      CKEDITOR.instances.Text.resize(width, height);\n");
+      rsprintf("   if (window.elogEditor)\n");
+      rsprintf("      elogEditorResize(width, height);\n");
       rsprintf("   else {\n");
       rsprintf("      document.form1.Text.style.height = height+6+\"px\";\n");
       rsprintf("      document.form1.Text.style.width = width-6+\"px\";\n");
@@ -10365,6 +10764,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    } else
       rsprintf("var CKEditorLang = 'en';\n");
 
+   /* localized labels for elog specific CKEditor buttons */
+   rsprintf("var CKEditorStrings = {submit: \"%s\", timestamp: \"%s\", upload: \"%s\", equation: \"%s\", smiley: \"%s\", cancel: \"%s\"};\n",
+            loc("Submit"), loc("Insert current time/date"), loc("Upload"), loc("Insert equation"),
+            loc("Insert smiley"), loc("Cancel"));
+
    /* strings for elcode.js */
    if (enc_selected == 0) {
       rsprintf("var linkText_prompt = \"%s\";\n", loc("Enter name of hyperlink"));
@@ -10390,9 +10794,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("//-->\n");
    rsprintf("</script>\n");
 
-   /* optionally load ImageMagic JavaScript code */
-   if (image_magick_exist)
-      rsprintf("<script type=\"text/javascript\" src=\"../im.js\"></script>\n\n");
+   /* JavaScript code for image buttons (built-in for JPEG/PNG/GIF/BMP, else ImageMagick) */
+   rsprintf("<script type=\"text/javascript\" src=\"../im.js?v=%s\"></script>\n\n", script_version());
 
    /* optionally load ELCode JavaScript code */
    if (enc_selected == 0)
@@ -10402,7 +10805,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    fixed_text = getcfg(lbs->name, "Fix text", str, sizeof(str)) && atoi(str) == 1 && bedit && message_id;
 
    if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text) {
-      rsprintf("<script type=\"text/javascript\" src=\"../ckeditor/ckeditor.js\"></script>\n");
+      rsprintf("<script type=\"text/javascript\" charset=\"utf-8\" src=\"../ckeditor/ckeditor5.umd.js?v=%s\"></script>\n", script_version());
+      rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../ckeditor/ckeditor5.css?v=%s\">\n", script_version());
    }
 
    rsprintf("<script type=\"text/javascript\" src=\"../jquery-1.11.1.min.js\"></script>\n");
@@ -10410,11 +10814,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../progress/progressjs.min.css\">\n");
 
    /* drag-and-drip script */
-   rsprintf("<script type=\"text/javascript\" src=\"../dnd.js\"></script>\n");
+   rsprintf("<script type=\"text/javascript\" src=\"../dnd.js?v=%s\"></script>\n", script_version());
 
    /* CKEDITOR */
    if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text)
-      rsprintf("<script type=\"text/javascript\" src=\"../load-ckeditor.js\"></script>\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../load-ckeditor.js?v=%s\"></script>\n", script_version());
 
    /* external script if requested */
    if (isparam("js")) {
@@ -10666,7 +11070,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
          if (attr_flags[index] & AF_DATE) {
 
-            sprintf(str, "Date format %s", attr_list[i]);
+            sprintf(str, "Date format %s", attr_list[index]);
             if (!getcfg(lbs->name, str, format, sizeof(format)))
                if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                   strcpy(format, DEFAULT_DATE_FORMAT);
@@ -10681,7 +11085,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
          } else if (attr_flags[index] & AF_DATETIME) {
 
-            sprintf(str, "Time format %s", attr_list[i]);
+            sprintf(str, "Time format %s", attr_list[index]);
             if (!getcfg(lbs->name, str, format, sizeof(format)))
                if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                   strcpy(format, DEFAULT_TIME_FORMAT);
@@ -11644,7 +12048,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
             /* check if file starts with an absolute directory */
             if (str[0] == DIR_SEPARATOR || str[1] == ':')
-               strcpy(file_name, str);
+               strlcpy(file_name, str, sizeof(file_name));
             else {
                strlcpy(file_name, logbook_dir, sizeof(file_name));
                strlcat(file_name, str, sizeof(file_name));
@@ -11689,6 +12093,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             rsprintf("</table><!-- show_standard_title -->\n");
             show_bottom_text(lbs);
             rsprintf("</form></body></html>\r\n");
+            xfree(text);
             return;
          }
 
@@ -11895,9 +12300,15 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                      ricon("delatt", loc("Delete attachment"), str);
                      rsprintf("&nbsp;&nbsp;\n");
 
-                     /* ImageMagick available, so get image size */
+                     /* show original image size */
                      strencode2(str, att[index], sizeof(str));
                      rsprintf("<b>%s</b>&nbsp;\n", str + 14);
+                     int img_w, img_h;
+                     if (eimg_size(file_name, &img_w, &img_h))
+                        snprintf(str, sizeof(str), "%dx%d", img_w, img_h);
+                     else if (!image_magick_exist)
+                        str[0] = 0;
+                     else {
                      if (chkext(file_name, ".pdf") || chkext(file_name, ".ps"))
                         sprintf(cmd, "%s -format '%%wx%%h' '%s[0]'", _identify_cmd, file_name);
                      else
@@ -11908,6 +12319,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                            cmd[i] = '\"';
 #endif
                      my_shell(cmd, str, sizeof(str));
+                     }
                      if (atoi(str) > 0)
                         rsprintf("<span class=\"bytes\">%s: %s</span>\n", loc("Original size"), str);
 
@@ -12533,15 +12945,18 @@ void show_find_form(LOGBOOK *lbs) {
 
 const char *find_section(const char *buf, const char *name) {
    const char *pstart;
-   char *pstr, str[80];
+   char *pstr, str[256];
 
    do {
       if (*buf == '[') {
          pstart = buf;
          buf++;
          pstr = str;
-         while (*buf && *buf != ']' && *buf != '\n' && *buf != '\r')
-            *pstr++ = *buf++;
+         while (*buf && *buf != ']' && *buf != '\n' && *buf != '\r') {
+            if (pstr < str + sizeof(str) - 1)
+               *pstr++ = *buf;
+            buf++;
+         }
          *pstr = 0;
          if (strieq(str, name))
             return pstart;
@@ -12780,7 +13195,7 @@ void adjust_crlf(char *buffer, int bufsize) {
                                                                                                                            char *tmpbuf;
 
    assert(bufsize);
-   tmpbuf = xmalloc(bufsize);
+   tmpbuf = (char *) xmalloc(bufsize);
 
    /* convert \n -> \r\n */
    p = buffer;
@@ -12825,13 +13240,19 @@ int save_admin_config(char *section, char *buffer, char *error) {
    /* read previous contents */
    length = lseek(fh, 0, SEEK_END);
    lseek(fh, 0, SEEK_SET);
-   buf = (char *)xmalloc(length + strlen(buffer) + 10);
+   buf = (char *)xmalloc(length + strlen(buffer) + strlen(section) + 20);
    read(fh, buf, length);
    buf[length] = 0;
 
    /* find previous logbook config */
    p1 = (char *) find_section(buf, section);
-   p2 = (char *) find_next_section(p1 + 1);
+   if (p1)
+      p2 = (char *) find_next_section(p1 + 1);
+   else {
+      /* section does not exist yet, so append it */
+      p1 = buf + strlen(buf);
+      p2 = NULL;
+   }
 
    /* save tail */
    buf2 = NULL;
@@ -12899,12 +13320,18 @@ int change_config_line(LOGBOOK *lbs, char *option, const char *old_value, const 
 
    /* find location of option */
    p1 = (char *) find_param(buf, lbs->name, option);
-   if (p1 == NULL)
+   if (p1 == NULL) {
+      close(fh);
+      xfree(buf);
       return 0;
+   }
 
    p2 = strchr(p1, '=');
-   if (p2 == 0)
+   if (p2 == 0) {
+      close(fh);
+      xfree(buf);
       return 0;
+   }
 
    p2++;
    while (*p2 == ' ' || *p2 == '\t')
@@ -13084,7 +13511,7 @@ int rename_logbook(LOGBOOK *lbs, char *new_name) {
 
    /* find logbook config */
    p1 = (char *) find_section(buf, lbs->name);
-   p2 = strchr(p1, ']');
+   p2 = p1 ? strchr(p1, ']') : NULL;
    if (p2 == NULL) {
       close(fh);
       xfree(buf);
@@ -13136,9 +13563,9 @@ int create_logbook(LOGBOOK *oldlbs, char *logbook, char *templ) {
 
    fh = open(config_file, O_RDWR | O_BINARY, 644);
    if (fh < 0) {
-      sprintf(str, loc("Cannot open file <b>%s</b>"), config_file);
-      strcat(str, ": ");
-      strcat(str, strerror(errno));
+      snprintf(str, sizeof(str), loc("Cannot open file <b>%s</b>"), config_file);
+      strlcat(str, ": ", sizeof(str));
+      strlcat(str, strerror(errno), sizeof(str));
       show_error(str);
       return 0;
    }
@@ -13149,7 +13576,7 @@ int create_logbook(LOGBOOK *oldlbs, char *logbook, char *templ) {
    /* read previous contents */
    length = lseek(fh, 0, SEEK_END);
    lseek(fh, 0, SEEK_SET);
-   bufsize = 2 * (2 * length + 1);
+   bufsize = 2 * (2 * length + 1) + strlen(logbook) + 20;
    buf = (char *) xmalloc(bufsize);
    read(fh, buf, length);
    buf[length] = 0;
@@ -13159,7 +13586,8 @@ int create_logbook(LOGBOOK *oldlbs, char *logbook, char *templ) {
    /* find template logbook */
    if (templ[0]) {
       p1 = (char *) find_section(buf, templ);
-      p2 = (char *) find_next_section(p1 + 1);
+      if (p1)
+         p2 = (char *) find_next_section(p1 + 1);
    } else
       p1 = NULL;
 
@@ -13176,7 +13604,7 @@ int create_logbook(LOGBOOK *oldlbs, char *logbook, char *templ) {
    }
 
    /* insert single blank line after last logbook */
-   p2 = buf + strlen(buf) - 1;
+   p2 = buf[0] ? buf + strlen(buf) - 1 : buf;
 
    while (p2 > buf && (*p2 == '\r' || *p2 == '\n' || *p2 == ' ' || *p2 == '\t')) {
       *p2 = 0;
@@ -13199,9 +13627,9 @@ int create_logbook(LOGBOOK *oldlbs, char *logbook, char *templ) {
    lseek(fh, 0, SEEK_SET);
    i = write(fh, buf, strlen(buf));
    if (i < (int) strlen(buf)) {
-      sprintf(str, loc("Cannot write to <b>%s</b>"), config_file);
-      strcat(str, ": ");
-      strcat(str, strerror(errno));
+      snprintf(str, sizeof(str), loc("Cannot write to <b>%s</b>"), config_file);
+      strlcat(str, ": ", sizeof(str));
+      strlcat(str, strerror(errno), sizeof(str));
       show_error(str);
       close(fh);
       xfree(buf);
@@ -13236,9 +13664,9 @@ int save_config(char *buffer, char *error) {
       return 0;
    }
 
-   buf = (char *) xmalloc(strlen(buffer) * 2);
-   strlcpy(buf, buffer, strlen(buffer) * 2);
-   adjust_crlf(buf, strlen(buffer) * 2);
+   buf = (char *) xmalloc(strlen(buffer) * 2 + 1);
+   strlcpy(buf, buffer, strlen(buffer) * 2 + 1);
+   adjust_crlf(buf, strlen(buffer) * 2 + 1);
 
    i = write(fh, buf, strlen(buf));
    if (i < (int) strlen(buf)) {
@@ -13246,12 +13674,14 @@ int save_config(char *buffer, char *error) {
       strcat(error, ": ");
       strcat(error, strerror(errno));
       close(fh);
+      xfree(buf);
       return 0;
    }
 
    TRUNCATE(fh);
 
    close(fh);
+   xfree(buf);
 
    /* force re-read of config file */
    check_config_file(TRUE);
@@ -13274,7 +13704,7 @@ int save_user_config(LOGBOOK *lbs, const char *user, BOOL new_user) {
       /* do not allow HTML in user name */
       strencode2(user_enc, http_user, sizeof(user_enc));
    } else {
-      strencode2(user_enc, user, sizeof(user_enc));
+      strencode2(user_enc, user ? user : "", sizeof(user_enc));
    }
 
    /* check for user name */
@@ -13427,7 +13857,13 @@ int save_user_config(LOGBOOK *lbs, const char *user, BOOL new_user) {
          mxml_add_node(node, "email", getparam("new_user_email"));
 
       if (!first_user && (self_register == 3 || self_register == 4)) {
-         code = rand() + (rand() << 16);
+         /* positive random activation code, 0 and 1 have special meanings (active/inactive) */
+         unsigned char rnd[4];
+         secure_random(rnd, sizeof(rnd));
+         code = (int) (((unsigned) rnd[0] << 24 | (unsigned) rnd[1] << 16 | (unsigned) rnd[2] << 8 | rnd[3])
+                       & 0x7FFFFFFF);
+         if (code < 2)
+            code += 2;
          sprintf(str, "%d", code);
          mxml_add_node(node, "inactive", str);
       } else
@@ -13435,6 +13871,10 @@ int save_user_config(LOGBOOK *lbs, const char *user, BOOL new_user) {
 
    } else {
       /* replace record */
+      if (node == NULL) {
+         show_error(loc("Error accessing password file"));
+         return 0;
+      }
       if (isparam("new_user_name")) {
          strencode2(str, getparam("new_user_name"), sizeof(str));
          mxml_replace_subvalue(node, "name", str);
@@ -13478,7 +13918,7 @@ int save_user_config(LOGBOOK *lbs, const char *user, BOOL new_user) {
       /* try to get URL from referer */
       if (!getcfg("global", "URL", url, sizeof(url))) {
          if (referer[0])
-            strcpy(url, referer);
+            strlcpy(url, referer, sizeof(url));
          else {
             if (elog_tcp_port == 80) {
                if (_ssl_flag)
@@ -13708,10 +14148,10 @@ int remove_user(LOGBOOK *lbs, char *user) {
       return FALSE;
    }
 
-   sprintf(str, "/list/user[name=%s]", user);
+   snprintf(str, sizeof(str), "/list/user[name=%s]", user);
    node = mxml_find_node(lbs->pwd_xml_tree, str);
    if (node == NULL) {
-      sprintf(str, loc("User \"%s\" not found in password file"), user);
+      snprintf(str, sizeof(str), loc("User \"%s\" not found in password file"), user);
       strencode2(str2, str, sizeof(str2));
       show_error(str2);
       return FALSE;
@@ -13747,19 +14187,19 @@ int ascii_compare2(const void *s1, const void *s2) {
 /*------------------------------------------------------------------*/
 
 void show_config_page(LOGBOOK *lbs) {
-   char str[256], user[80], password[80], full_name[256], user_email[256], logbook[256], auth[32], **user_list;
+   char str[256], user[256], password[256], full_name[256], user_email[256], logbook[256], auth[32], **user_list;
    int i, j, n, cols, inactive;
    BOOL email_notify[1000], sort_email;
 
    if (lbs)
-      strcpy(logbook, lbs->name);
+      strlcpy(logbook, lbs->name, sizeof(logbook));
    else
       strcpy(logbook, "global");
 
    /* get user */
-   strcpy(user, isparam("unm") ? getparam("unm") : "");
+   strlcpy(user, isparam("unm") ? getparam("unm") : "", sizeof(user));
    if (isparam("cfg_user"))
-      strcpy(user, getparam("cfg_user"));
+      strlcpy(user, getparam("cfg_user"), sizeof(user));
 
    /* get sort_email flag */
    sort_email = FALSE;
@@ -13777,7 +14217,7 @@ void show_config_page(LOGBOOK *lbs) {
    rsprintf("{\n");
    strencode2(str, user, sizeof(str));
    strlcpy(user, str, sizeof(user));
-   sprintf(str, loc("Really remove user \\\"%s\\\"?"), user);
+   snprintf(str, sizeof(str), loc("Really remove user \\\"%s\\\"?"), user);
    rsprintf("    var subm = confirm(\"%s\");\n", str);
    rsprintf("    return subm;\n");
    rsprintf("}\n\n");
@@ -13799,7 +14239,7 @@ void show_config_page(LOGBOOK *lbs) {
 
    if (isparam("notice")) {
       rsprintf("<tr><td class=\"notifymsg\" colspan=2>\n");
-      rsprintf(getparam("notice"));
+      rsputs(getparam("notice"));
       rsprintf("</tr>\n");
    }
 
@@ -13893,7 +14333,7 @@ void show_config_page(LOGBOOK *lbs) {
    /*---- entry form ----*/
 
    if (get_user_line(lbs, user, password, full_name, user_email, email_notify, NULL, &inactive) != 1)
-      sprintf(str, loc("User [%s] has been deleted"), user);
+      snprintf(str, sizeof(str), loc("User [%s] has been deleted"), user);
    else
       strlcpy(str, user, sizeof(str));
 
@@ -14035,8 +14475,11 @@ int activate_user(LOGBOOK *lbs, char *user_name, int code) {
    else
       strlcpy(logbook, lbs->name, sizeof(logbook));
 
+   /* inactive is 0 for active users, 1 for users deactivated by the administrator,
+      and holds the activation code for users waiting for activation */
+   inactive = 0;
    get_user_line(lbs, user_name, NULL, NULL, user_email, NULL, NULL, &inactive);
-   if (code != inactive) {
+   if (inactive == 0 || inactive == 1 || code != inactive) {
       show_error(loc("Invalid activation code"));
       return FALSE;
    }
@@ -14126,7 +14569,7 @@ void show_forgot_pwd_page(LOGBOOK *lbs) {
    if (isparam("login_name")) {
       /* seach in pwd file */
 
-      strcpy(name, getparam("login_name"));
+      strlcpy(name, getparam("login_name"), sizeof(name));
 
       for (i = 0;; i++) {
          if (!enum_user_line(lbs, i, login_name, sizeof(login_name)))
@@ -14141,8 +14584,10 @@ void show_forgot_pwd_page(LOGBOOK *lbs) {
             }
 
             /* create random password */
+            unsigned char rnd[16];
+            secure_random(rnd, sizeof(rnd));
             for (i = 0; i < 16; i++)
-               pwd[i] = 'A' + (rand() % 25);
+               pwd[i] = 'A' + (rnd[i] % 25);
             pwd[i] = 0;
 
             /* send email with new password */
@@ -14241,7 +14686,7 @@ void show_forgot_pwd_page(LOGBOOK *lbs) {
    } else {
       /*---- header ----*/
 
-      getcfg(lbs->name, "Authentication", str, sizeof(str));
+      getcfg(lbs ? lbs->name : NULL, "Authentication", str, sizeof(str));
       if (stristr(str, "Webserver") || stristr(str, "PAM")) {
          show_error
                  ("This installation of ELOG uses site authentication\nwhere password recovery is not possible");
@@ -14368,6 +14813,7 @@ void show_elog_delete(LOGBOOK *lbs, int message_id) {
       return;
    }
 
+   mode[0] = 0;
    if (isparam("elmode"))
       strlcpy(mode, getparam("elmode"), sizeof(mode));
 
@@ -14431,7 +14877,7 @@ void show_elog_delete(LOGBOOK *lbs, int message_id) {
 
          if (!is_author(lbs, attrib, owner)) {
             strencode2(str2, owner, sizeof(str2));
-            sprintf(str, loc("Only user <b>%s</b> can delete this entry"), str2);
+            snprintf(str, sizeof(str), loc("Only user <b>%s</b> can delete this entry"), str2);
             show_error(str);
             return;
          }
@@ -14577,10 +15023,10 @@ void show_logbook_rename(LOGBOOK *lbs) {
    if (isparam("lbname")) {
 
       /* check if logbook name exists already */
-      strcpy(lbn, getparam("lbname"));
+      strlcpy(lbn, getparam("lbname"), sizeof(lbn));
       for (i = 0; lb_list[i].name[0]; i++)
          if (strieq(lbn, lb_list[i].name)) {
-            sprintf(str, loc("Logbook \"%s\" exists already, please choose different name"), lbn);
+            snprintf(str, sizeof(str), loc("Logbook \"%s\" exists already, please choose different name"), lbn);
             show_error(str);
             return;
          }
@@ -14588,7 +15034,7 @@ void show_logbook_rename(LOGBOOK *lbs) {
       if (!rename_logbook(lbs, getparam("lbname")))
          return;
 
-      sprintf(str, "../%s/?cmd=Config", getparam("lbname"));
+      snprintf(str, sizeof(str), "../%s/?cmd=Config", getparam("lbname"));
       redirect(NULL, str);
       return;
 
@@ -14626,10 +15072,10 @@ void show_logbook_new(LOGBOOK *lbs) {
    if (isparam("lbname")) {
 
       /* check if logbook name exists already */
-      strcpy(lbn, getparam("lbname"));
+      strlcpy(lbn, getparam("lbname"), sizeof(lbn));
       for (i = 0; lb_list[i].name[0]; i++)
          if (strieq(lbn, lb_list[i].name)) {
-            sprintf(str, loc("Logbook \"%s\" exists already, please choose different name"), lbn);
+            snprintf(str, sizeof(str), loc("Logbook \"%s\" exists already, please choose different name"), lbn);
             show_error(str);
             return;
          }
@@ -14638,7 +15084,7 @@ void show_logbook_new(LOGBOOK *lbs) {
       if (!create_logbook(lbs, getparam("lbname"), getparam("template")))
          return;
 
-      strcpy(lbn, getparam("lbname"));
+      strlcpy(lbn, getparam("lbname"), sizeof(lbn));
       url_encode(lbn, sizeof(lbn));
       sprintf(str, "../%s/?cmd=Config", lbn);
       for (i = 0; lb_list[i].name[0]; i++)
@@ -14733,7 +15179,7 @@ int show_download_page(LOGBOOK *lbs, char *path) {
                   break;
          }
 
-         if (index == *lbs->n_el_index)
+         if (index < 0 || index == *lbs->n_el_index)
             return EL_NO_MSG;
 
          snprintf(file_name, sizeof(file_name), "%s%s%s", lbs->data_dir, lbs->el_index[index].subdir,
@@ -14753,7 +15199,7 @@ int show_download_page(LOGBOOK *lbs, char *path) {
          close(fh);
 
          /* decode message size */
-         p = strstr(message + 8, "$@MID@$:");
+         p = i > 8 ? strstr(message + 8, "$@MID@$:") : NULL;
          if (p == NULL)
             size = strlen(message);
          else
@@ -15007,7 +15453,7 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
 
    strcpy(sep, ",");
    if (isparam("sep"))
-      strcpy(sep, getparam("sep"));
+      strlcpy(sep, getparam("sep"), sizeof(sep));
    if (sep[0] == 0)
       strcpy(sep, ",");
    if (strieq(sep, "auto")) {
@@ -15035,7 +15481,7 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
    if (isparam("preview")) {
 
       /* title row */
-      sprintf(str, loc("CSV import preview of %s"), csvfile);
+      snprintf(str, sizeof(str), loc("CSV import preview of %s"), csvfile);
       show_standard_header(lbs, TRUE, str, "./", FALSE, NULL, NULL, 0);
       rsprintf("<table class=\"frame\" cellpadding=\"0\" cellspacing=\"0\">\n");
       rsprintf("<tr><td class=\"title1\">%s</td></tr>\n", str, str);
@@ -15065,7 +15511,7 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
    attr_offset = 0;
 
    do {
-      for (i = 0; i < 10000 && *p; i++) {
+      for (i = 0; i < 10000 - 1 && *p; i++) {
          if (!in_quotes && (*p == '\r' || *p == '\n'))
             break;
 
@@ -15106,6 +15552,8 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
                ltime = convert_date(list + i * NAME_LENGTH);
                if (ltime == 0) {
                   show_error(loc("Invalid date format"));
+                  xfree(line);
+                  xfree(list);
                   return;
                }
                sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
@@ -15115,6 +15563,8 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
                ltime = convert_datetime(list + i * NAME_LENGTH);
                if (ltime == 0) {
                   show_error(loc("Invalid date format"));
+                  xfree(line);
+                  xfree(list);
                   return;
                }
                sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
@@ -15159,12 +15609,18 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
                   strlcpy(attr_list[j++ - attr_offset], list + i * NAME_LENGTH, NAME_LENGTH);
 
             if (filltext) {
-               if (!set_attributes(lbs, attr_list, n - 1 - attr_offset))
+               if (!set_attributes(lbs, attr_list, n - 1 - attr_offset)) {
+                  xfree(line);
+                  xfree(list);
                   return;
+               }
                lbs->n_attr = n - 1 - attr_offset;
             } else {
-               if (!set_attributes(lbs, attr_list, n - attr_offset))
+               if (!set_attributes(lbs, attr_list, n - attr_offset)) {
+                  xfree(line);
+                  xfree(list);
                   return;
+               }
                lbs->n_attr = n - attr_offset;
             }
             n_attr = lbs->n_attr;
@@ -15228,6 +15684,8 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
                      strlcat(str, date, sizeof(str));
                      strlcat(str, "\"", sizeof(str));
                      show_error(str);
+                     xfree(line);
+                     xfree(list);
                      return;
                   }
                   /* convert back ltime to date */
@@ -15283,6 +15741,13 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
 
 /*------------------------------------------------------------------*/
 
+/* value of an XML node, "" if node or value is missing */
+static const char *xml_node_value(PMXML_NODE node) {
+   if (node == NULL || mxml_get_value(node) == NULL)
+      return "";
+   return mxml_get_value(node);
+}
+
 void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
    char str[NAME_LENGTH], date[80], error[256], encoding[256], *list, *p, in_reply_to[80],
            reply_to[MAX_REPLY_TO * 10], attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH], attachment_all[64
@@ -15290,50 +15755,54 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
                                                                                                      MAX_ATTACHMENTS];
    int i, j, index, n_attr, iline, n_imported, i_line, line_len, message_id, bedit;
    time_t ltime;
-   PMXML_NODE root, entry;
+   PMXML_NODE root, entry, tree;
 
    iline = n_imported = 0;
 
    n_attr = lbs->n_attr;
 
-   root = mxml_parse_buffer(xml, error, sizeof(error), NULL);
-   if (root == NULL) {
+   tree = mxml_parse_buffer(xml, error, sizeof(error), NULL);
+   if (tree == NULL) {
       strencode2(str, error, sizeof(str));
       show_error(str);
       return;
    }
 
-   root = mxml_find_node(root, "ELOG_LIST");
+   root = mxml_find_node(tree, "ELOG_LIST");
    if (root == NULL) {
       sprintf(str, loc("XML file does not contain %s element"), "&lt;ELOG_LIST&gt;");
       show_error(str);
+      mxml_free_tree(tree);
       return;
    }
 
    entry = mxml_subnode(root, 0);
 
-   if (mxml_find_node(entry, "MID") == NULL) {
+   if (entry == NULL || mxml_find_node(entry, "MID") == NULL) {
       sprintf(str, loc("XML file does not contain %s element"), "&lt;MID&gt;");
       show_error(str);
+      mxml_free_tree(tree);
       return;
    }
 
    if (mxml_find_node(entry, "DATE") == NULL) {
       sprintf(str, loc("XML file does not contain %s element"), "&lt;DATE&gt;");
       show_error(str);
+      mxml_free_tree(tree);
       return;
    }
 
    if (mxml_find_node(entry, "ENCODING") == NULL) {
       sprintf(str, loc("XML file does not contain %s element"), "&lt;ENCODING&gt;");
       show_error(str);
+      mxml_free_tree(tree);
       return;
    }
 
    if (isparam("preview")) {
 
       /* title row */
-      sprintf(str, loc("XML import preview of %s"), xmlfile);
+      snprintf(str, sizeof(str), loc("XML import preview of %s"), xmlfile);
       show_standard_header(lbs, TRUE, str, "./", FALSE, NULL, NULL, 0);
       rsprintf("<table class=\"frame\" cellpadding=\"0\" cellspacing=\"0\">\n");
       rsprintf("<tr><td class=\"title1\">%s</td></tr>\n", str, str);
@@ -15381,12 +15850,15 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
             if (stricmp(str, "MID") != 0 && stricmp(str, "DATE") != 0 &&
                 stricmp(str, "ENCODING") != 0 && stricmp(str, "TEXT") != 0 &&
                 stricmp(str, "IN_REPLY_TO") != 0 && stricmp(str, "REPLY_TO") != 0 &&
-                stricmp(str, "ATTACHMENT") != 0)
+                stricmp(str, "ATTACHMENT") != 0 && j < MAX_N_ATTR)
                strlcpy(attr_list[j++], mxml_get_name(mxml_subnode(entry, i)), NAME_LENGTH);
          }
 
-         if (!set_attributes(lbs, attr_list, j))
+         if (!set_attributes(lbs, attr_list, j)) {
+            xfree(list);
+            mxml_free_tree(tree);
             return;
+         }
          lbs->n_attr = n_attr = j;
       }
    } else {
@@ -15421,7 +15893,7 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
             else
                rsputs("<td class=\"list2\">");
 
-            strlcpy(str, mxml_get_value(mxml_subnode(entry, i)), NAME_LENGTH);
+            strlcpy(str, xml_node_value(mxml_subnode(entry, i)), NAME_LENGTH);
 
             if (!str[0])
                rsputs("&nbsp;");
@@ -15433,7 +15905,7 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
 
          rsputs("<td class=\"summary\">");
          if (mxml_find_node(entry, "TEXT")) {
-            strlcpy(str, mxml_get_value(mxml_find_node(entry, "TEXT")), sizeof(str));
+            strlcpy(str, xml_node_value(mxml_find_node(entry, "TEXT")), sizeof(str));
             if (str[0]) {
 
                /* limit output to 3 lines */
@@ -15470,7 +15942,7 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
 
          message_id = 0;
          if (isparam("keep"))
-            message_id = atoi(mxml_get_value(mxml_find_node(entry, "MID")));
+            message_id = atoi(xml_node_value(mxml_find_node(entry, "MID")));
 
          for (i = 0; i < n_attr; i++) {
             strlcpy(str, attr_list[i], sizeof(str));
@@ -15479,7 +15951,7 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
             if (mxml_find_node(entry, str) == NULL)
                *(list + (i * NAME_LENGTH)) = 0;
             else
-               strlcpy(list + i * NAME_LENGTH, mxml_get_value(mxml_find_node(entry, str)), NAME_LENGTH);
+               strlcpy(list + i * NAME_LENGTH, xml_node_value(mxml_find_node(entry, str)), NAME_LENGTH);
          }
 
          /* interprete date entries correctly */
@@ -15489,6 +15961,8 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
                ltime = convert_date(list + i * NAME_LENGTH);
                if (ltime == 0) {
                   show_error(loc("Invalid date format"));
+                  xfree(list);
+                  mxml_free_tree(tree);
                   return;
                }
                sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
@@ -15498,6 +15972,8 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
                ltime = convert_datetime(list + i * NAME_LENGTH);
                if (ltime == 0) {
                   show_error(loc("Invalid date format"));
+                  xfree(list);
+                  mxml_free_tree(tree);
                   return;
                }
                sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
@@ -15506,25 +15982,25 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
 
          encoding[0] = 0;
          if (mxml_find_node(entry, "ENCODING"))
-            strlcpy(encoding, mxml_get_value(mxml_find_node(entry, "ENCODING")), sizeof(encoding));
+            strlcpy(encoding, xml_node_value(mxml_find_node(entry, "ENCODING")), sizeof(encoding));
          else
             strcpy(encoding, "plain");
 
          reply_to[0] = 0;
          if (mxml_find_node(entry, "REPLY_TO"))
-            strlcpy(reply_to, mxml_get_value(mxml_find_node(entry, "REPLY_TO")), sizeof(reply_to));
+            strlcpy(reply_to, xml_node_value(mxml_find_node(entry, "REPLY_TO")), sizeof(reply_to));
 
          in_reply_to[0] = 0;
          if (mxml_find_node(entry, "IN_REPLY_TO"))
-            strlcpy(in_reply_to, mxml_get_value(mxml_find_node(entry, "IN_REPLY_TO")), sizeof(in_reply_to));
+            strlcpy(in_reply_to, xml_node_value(mxml_find_node(entry, "IN_REPLY_TO")), sizeof(in_reply_to));
 
          date[0] = 0;
          if (mxml_find_node(entry, "DATE"))
-            strlcpy(date, mxml_get_value(mxml_find_node(entry, "DATE")), sizeof(date));
+            strlcpy(date, xml_node_value(mxml_find_node(entry, "DATE")), sizeof(date));
 
          attachment_all[0] = 0;
          if (mxml_find_node(entry, "ATTACHMENT"))
-            strlcpy(attachment_all, mxml_get_value(mxml_find_node(entry, "ATTACHMENT")),
+            strlcpy(attachment_all, xml_node_value(mxml_find_node(entry, "ATTACHMENT")),
                     sizeof(attachment_all));
          memset(attachment, 0, sizeof(attachment));
          for (i = 0; i < MAX_ATTACHMENTS; i++) {
@@ -15542,7 +16018,7 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
 
          str[0] = 0;
          if (mxml_find_node(entry, "TEXT"))
-            p = mxml_get_value(mxml_find_node(entry, "TEXT"));
+            p = (char *) xml_node_value(mxml_find_node(entry, "TEXT"));
          else
             p = str;
 
@@ -15551,7 +16027,7 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
             for (i = 0; i < *lbs->n_el_index; i++)
                if (lbs->el_index[i].message_id == message_id)
                   break;
-            if (lbs->el_index[i].message_id == message_id)
+            if (i < *lbs->n_el_index)
                bedit = TRUE;
          }
 
@@ -15565,6 +16041,7 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
    }
 
    xfree(list);
+   mxml_free_tree(tree);
 
    if (isparam("preview")) {
       rsprintf("</table></td></tr></table>\n");
@@ -15588,7 +16065,7 @@ int show_md5_page(LOGBOOK *lbs) {
    /* header */
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    rsprintf("Accept-Ranges: bytes\r\n");
    rsprintf("Connection: close\r\n");
    rsprintf("Content-Type: text/plain;charset=%s\r\n", DEFAULT_HTTP_CHARSET);
@@ -15667,7 +16144,8 @@ int retrieve_remote_md5(LOGBOOK *lbs, char *host, MD5_INDEX **md5_index, char *e
    text = NULL;
    error_str[0] = 0;
    if (retrieve_url(lbs, url, ssl, &text, TRUE) < 0) {
-      sprintf(error_str, loc("Cannot connect to remote server \"%s\""), host);
+      snprintf(error_str, 256, loc("Cannot connect to remote server \"%s\""), host);
+      xfree(text);
       return -1;
    }
    p = strstr(text, "ELOG HTTP ");
@@ -15678,13 +16156,13 @@ int retrieve_remote_md5(LOGBOOK *lbs, char *host, MD5_INDEX **md5_index, char *e
       xfree(text);
       return -1;
    }
-   version = atoi(p + 10) * 100 + atoi(p + 12) * 10 + atoi(p + 14);
+   version = strlen(p) >= 15 ? atoi(p + 10) * 100 + atoi(p + 12) * 10 + atoi(p + 14) : 0;
    if (version < 250) {
       if (isparam("debug"))
          rsputs(text);
       memset(str, 0, sizeof(str));
       strncpy(str, p + 10, 5);
-      sprintf(error_str, loc("Incorrect remote ELOG server version %s"), str);
+      snprintf(error_str, 256, loc("Incorrect remote ELOG server version %s"), str);
       xfree(text);
       return -1;
    }
@@ -15695,8 +16173,8 @@ int retrieve_remote_md5(LOGBOOK *lbs, char *host, MD5_INDEX **md5_index, char *e
          rsputs(text);
 
       if (strstr(text, "?fail="))
-         sprintf(error_str, loc("Invalid user name \"%s\" or password for remote logbook"),
-                 isparam("unm") ? getparam("unm") : "");
+         snprintf(error_str, 256, loc("Invalid user name \"%s\" or password for remote logbook"),
+                  isparam("unm") ? getparam("unm") : "");
       else {
          strlcpy(str, p + 9, sizeof(str));
          if (strchr(str, '?'))
@@ -15705,6 +16183,7 @@ int retrieve_remote_md5(LOGBOOK *lbs, char *host, MD5_INDEX **md5_index, char *e
          strlcat(error_str, str, 256);
       }
 
+      xfree(text);
       return -3;
    }
 
@@ -15738,6 +16217,7 @@ int retrieve_remote_md5(LOGBOOK *lbs, char *host, MD5_INDEX **md5_index, char *e
       (*md5_index)[n].message_id = id;
 
       for (i = 0; i < 16; i++) {
+         x = 0;
          sscanf(p + 2 * i, "%02X", &x);
          (*md5_index)[n].md5_digest[i] = (unsigned char) x;
       }
@@ -15764,7 +16244,7 @@ int retrieve_remote_md5(LOGBOOK *lbs, char *host, MD5_INDEX **md5_index, char *e
 int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
    int size, i, n, status, fh, port, sock, content_length, header_length, remote_id, n_attr, ssl;
    char str[256], file_name[MAX_PATH_LENGTH], attrib[MAX_N_ATTR][NAME_LENGTH];
-   char subdir[256], param[256], remote_host_name[256], url[256], upwd[80];
+   char subdir[256], param[256], remote_host_name[256], url[256], upwd[256];
    char date[80], *text, in_reply_to[80], reply_to[MAX_REPLY_TO * 10],
            attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH], encoding[80], locked_by[256], draft[256], *buffer;
    char *content, *p, boundary[80], request[10000], response[10000];
@@ -15797,18 +16277,26 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
    sock = elog_connect(remote_host_name, port);
    if (sock == -1) {
       sprintf(error_str, loc("Cannot connect to host %s, port %d"), remote_host_name, port);
+      xfree(text);
       return -1;
    }
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, &ssl_con, remote_host_name) < 0) {
          strcpy(error_str, "Error initiating SSL connection\n");
          SSL_free(ssl_con);
+         closesocket(sock);
+         xfree(text);
          return -1;
       }
 #endif
 
-   content_length = 100000;
+   /* space for text, attributes and MIME headers, attachments are added below */
+   content_length = 100000 + strlen(text);
+   for (i = 0; i < n_attr; i++)
+      content_length += strlen(attr_list[i]) + strlen(attrib[i]) + 200;
+   if (isparam("unm"))
+      content_length += strlen(getparam("unm"));
    for (i = 0; i < MAX_ATTACHMENTS; i++)
       if (attachment[i][0]) {
          strlcpy(file_name, lbs->data_dir, sizeof(file_name));
@@ -15940,16 +16428,17 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
 #ifdef HAVE_SSL
    if (ssl)
       /* receive response */
-      i = SSL_read(ssl_con, response, 10000);
+      i = SSL_read(ssl_con, response, sizeof(response) - 1);
 
    else
 #endif
       /* receive response */
-      i = recv(sock, response, 10000, 0);
+      i = recv(sock, response, sizeof(response) - 1, 0);
 
    if (i < 0) {
       closesocket(sock);
       xfree(text);
+      xfree(content);
       strcpy(error_str, "Cannot receive response");
 #ifdef HAVE_SSL
       if (ssl)
@@ -15960,8 +16449,8 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
 
    /* discard remainder of response */
    n = i;
-   while (i > 0) {
-      i = recv(sock, response + n, 10000, 0);
+   while (i > 0 && n < (int) sizeof(response) - 1) {
+      i = recv(sock, response + n, sizeof(response) - 1 - n, 0);
       if (i > 0)
          n += i;
    }
@@ -16002,9 +16491,10 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
       sprintf(error_str, "Missing or invalid user name/password\n");
    else if (strstr(response, "Error: Attribute")) {
       strncpy(str, strstr(response, "Error: Attribute") + 20, sizeof(str)-1);
+      str[sizeof(str)-1] = 0;
       if (strchr(str, '<'))
          *strchr(str, '<') = 0;
-      sprintf(error_str, "Missing required attribute \"%s\"\n", str);
+      snprintf(error_str, 256, "Missing required attribute \"%s\"\n", str);
    } else
       sprintf(error_str, "Error transmitting message\n");
 
@@ -16012,6 +16502,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
       rsputs(response);
 
    xfree(text);
+   xfree(content);
 
    if (error_str[0])
       return -1;
@@ -16062,7 +16553,7 @@ int receive_message(LOGBOOK *lbs, char *url, int message_id, char *error_str, BO
    el_decode_int(p, "In reply to: ", in_reply_to, sizeof(in_reply_to));
 
    /* derive attribute names from message */
-   for (i = 0;; i++) {
+   for (i = 0; i < MAX_N_ATTR; i++) {
       el_enum_attr(p, i, attr_list[i], attrib[i]);
       if (!attr_list[i][0])
          break;
@@ -16083,7 +16574,7 @@ int receive_message(LOGBOOK *lbs, char *url, int message_id, char *error_str, BO
          p2 = strtok(NULL, ",");
 
       if (p2 != NULL)
-         strcpy(attachment[i], p2);
+         strlcpy(attachment[i], p2, sizeof(attachment[i]));
       else
          break;
    }
@@ -16157,7 +16648,7 @@ int receive_message(LOGBOOK *lbs, char *url, int message_id, char *error_str, BO
 
 void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
    int i, n, port, sock, content_length, header_length, ssl;
-   char str[256], upwd[80];
+   char str[256], upwd[256];
    char subdir[256], param[256], remote_host_name[256];
    char *content, boundary[80], request[10000], response[10000];
 #ifdef HAVE_SSL
@@ -16173,18 +16664,22 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
 
    sock = elog_connect(remote_host_name, port);
    if (sock == -1) {
-      sprintf(error_str, loc("Cannot connect to host %s, port %d"), remote_host_name, port);
+      snprintf(error_str, 256, loc("Cannot connect to host %s, port %d"), remote_host_name, port);
       return;
    }
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, &ssl_con, remote_host_name) < 0) {
          strlcpy(error_str, "Error initiating SSL connection\n", 256);
+         SSL_free(ssl_con);
+         closesocket(sock);
          return;
       }
 #endif
 
-   content_length = 100000;
+   content_length = 100000 + strlen(buffer);
+   if (isparam("unm"))
+      content_length += strlen(getparam("unm"));
    content = (char *) xmalloc(content_length);
 
    /* compose content */
@@ -16240,14 +16735,15 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
 #ifdef HAVE_SSL
    if (ssl)
       /* receive response */
-      i = SSL_read(ssl_con, response, 10000);
+      i = SSL_read(ssl_con, response, sizeof(response) - 1);
    else
 #endif
       /* receive response */
-      i = recv(sock, response, 10000, 0);
+      i = recv(sock, response, sizeof(response) - 1, 0);
 
    if (i < 0) {
       closesocket(sock);
+      xfree(content);
       strlcpy(error_str, "Cannot receive response", 256);
 #ifdef HAVE_SSL
       if (ssl)
@@ -16258,8 +16754,8 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
 
    /* discard remainder of response */
    n = i;
-   while (i > 0) {
-      i = recv(sock, response + n, 10000, 0);
+   while (i > 0 && n < (int) sizeof(response) - 1) {
+      i = recv(sock, response + n, sizeof(response) - 1 - n, 0);
       if (i > 0)
          n += i;
    }
@@ -16288,9 +16784,10 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
       strlcpy(error_str, "Missing or invalid user name/password\n", 256);
    else if (strstr(response, "Error: Attribute")) {
       strncpy(str, strstr(response, "Error: Attribute") + 20, sizeof(str)-1);
+      str[sizeof(str)-1] = 0;
       if (strchr(str, '<'))
          *strchr(str, '<') = 0;
-      sprintf(error_str, "Missing required attribute \"%s\"\n", str);
+      snprintf(error_str, 256, "Missing required attribute \"%s\"\n", str);
    } else
       strlcpy(error_str, "Error transmitting message\n", 256);
 }
@@ -17609,6 +18106,9 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
       compose_base_url(lbs, ref, sizeof(ref), FALSE);
    sprintf(ref + strlen(ref), "../%s/%d", lbs->name_enc, message_id);
 
+   /* default for unknown display modes, which can come from the URL */
+   strcpy(rowstyle, "list1");
+
    if (strieq(mode, "Summary")) {
       if (draft && draft[0])
          strcpy(rowstyle, "listdraft");
@@ -17702,7 +18202,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
             if (strieq(attr_list[i], attr_icon))
                break;
          if (i < n_attr && attrib[i][0])
-            strcpy(attr_icon, attrib[i]);
+            strlcpy(attr_icon, attrib[i], sizeof(attr_icon));
          else
             attr_icon[0] = 0;
       }
@@ -17922,7 +18422,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      } else
                         rsprintf(", ");
 
-                     sprintf(str, "Date format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                            strcpy(format, DEFAULT_DATE_FORMAT);
@@ -17943,7 +18443,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      } else
                         rsprintf(", ");
 
-                     sprintf(str, "Time format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                            strcpy(format, DEFAULT_TIME_FORMAT);
@@ -17962,7 +18462,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      sprintf(str, "Icon comment %s", attrib[i]);
                      getcfg(lbs->name, str, comment, sizeof(comment));
                      if (!comment[0])
-                        strcpy(comment, attrib[i]);
+                        strlcpy(comment, attrib[i], sizeof(comment));
 
                      if (attrib[i][0])
                         rsprintf("&nbsp;\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">&nbsp;",
@@ -17988,7 +18488,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         rsprintf("\n<td class=\"%s\"><input type=checkbox disabled></td>\n", tdstyle);
                   } else if (attr_flags[i] & AF_DATE) {
 
-                     sprintf(str, "Date format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                            strcpy(format, DEFAULT_DATE_FORMAT);
@@ -18008,7 +18508,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         rsprintf("\n<td class=\"%s\" %s>%s</td>\n", tdstyle, nowrap, str);
                   } else if (attr_flags[i] & AF_DATETIME) {
 
-                     sprintf(str, "Time format %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                      if (!getcfg(lbs->name, str, format, sizeof(format)))
                         if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                            strcpy(format, DEFAULT_TIME_FORMAT);
@@ -18032,7 +18532,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      sprintf(str, "Icon comment %s", attrib[i]);
                      getcfg(lbs->name, str, comment, sizeof(comment));
                      if (!comment[0])
-                        strcpy(comment, attrib[i]);
+                        strlcpy(comment, attrib[i], sizeof(comment));
 
                      if (attrib[i][0])
                         rsprintf("\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">", attrib[i],
@@ -18045,7 +18545,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                      if (disp_attr_link == NULL || disp_attr_link[index])
                         rsprintf("<a href=\"%s\">", ref);
 
-                     sprintf(str, "List Change %s", attr_list[i]);
+                     snprintf(str, sizeof(str), "List Change %s", attr_list[i]);
                      if (getcfg(lbs->name, str, display, sizeof(display))) {
                         j = build_subst_list(lbs, (char (*)[NAME_LENGTH]) slist,
                                              (char (*)[NAME_LENGTH]) svalue, attrib, TRUE);
@@ -18065,10 +18565,10 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         rsputs(display);
                      else {
                         if (isparam(attr_list[i])) {
-                           highlight_searchtext(re_buf + 1 + i, display, str, TRUE);
+                           highlight_searchtext(re_buf + 1 + i, display, str, sizeof(str), TRUE);
                            strlcpy(display, str, sizeof(display));
                         } else if (isparam("subtext") && isparam("sall") && atoi(getparam("sall"))) {
-                           highlight_searchtext(re_buf, display, str, TRUE);
+                           highlight_searchtext(re_buf, display, str, sizeof(str), TRUE);
                            strlcpy(display, str, sizeof(display));
                         }
                         rsputs2(lbs, absolute_link, display);
@@ -18426,7 +18926,7 @@ void display_reply(LOGBOOK *lbs, int message_id, int printable, int expand, int 
    attrib = (char *) xmalloc(MAX_N_ATTR * NAME_LENGTH);
    date = (char *) xmalloc(80);
    in_reply_to = (char *) xmalloc(80);
-   reply_to = (char *) xmalloc(256);
+   reply_to = (char *) xmalloc(MAX_REPLY_TO * 10);
    encoding = (char *) xmalloc(80);
    locked_by = (char *) xmalloc(256);
    draft = (char *) xmalloc(256);
@@ -18535,7 +19035,7 @@ char *param_in_str(char *str, char *param) {
 
 BOOL subst_param(char *str, int size, const char *param, const char *value) {
    int len;
-   char *p1, *p2, *s, param_enc[256], str2[256];
+   char *p1, *p2, *s, param_enc[256], *str2;
 
    strlcpy(param_enc, param, sizeof(param_enc));
    url_slash_encode(param_enc, sizeof(param_enc));
@@ -18552,8 +19052,10 @@ BOOL subst_param(char *str, int size, const char *param, const char *value) {
       p1 = s - 1;
 
       for (p2 = p1 + strlen(param_enc) + 1; *p2 && *p2 != '&'; p2++);
-      strlcpy(str2, p2, sizeof(str2));
+      str2 = (char *) xmalloc(size);
+      strlcpy(str2, p2, size);
       strlcpy(p1, str2, size - (p1 - str));
+      xfree(str2);
 
       if (!strchr(str, '?') && strchr(str, '&'))
          *strchr(str, '&') = '?';
@@ -18576,20 +19078,23 @@ BOOL subst_param(char *str, int size, const char *param, const char *value) {
    p1 += strlen(param_enc) + 1;
    for (p2 = p1; *p2 && *p2 != '&'; p2++);
    len = p2 - p1;
+   /* replace old value by new value, keep rest of string */
+   str2 = (char *) xmalloc(size);
    if (len > (int) strlen(value)) {
       /* new value is shorter than old one */
-      strlcpy(str2, value, size - (p1 - str));
-      strlcpy(str2 + strlen(value), p2, size - (p1 + strlen(value) - str));
+      strlcpy(str2, value, size);
+      strlcat(str2, p2, size);
       strlcpy(p1, str2, size - (p1 - str));
    } else {
       /* new value is longer than old one */
       s = (char *) xmalloc(size);
       strlcpy(s, p2, size);
-      strlcpy(str2, value, size - (p1 - str));
-      strlcat(str2, s, size - (p1 + strlen(value) - str));
+      strlcpy(str2, value, size);
+      strlcat(str2, s, size);
       strlcpy(p1, str2, size - (p1 - str));
       xfree(s);
    }
+   xfree(str2);
 
    return TRUE;
 }
@@ -18773,7 +19278,10 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
 
    if (str[0])
       strlcat(menu_str, str, sizeof(menu_str));
-   else {
+   else if (getcfg(lbs->name, "Guest Menu commands", str, sizeof(str)) && !logged_in(lbs)) {
+      /* guests only get read-only list commands in addition to "Guest Menu commands" */
+      strlcat(menu_str, "Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
+   } else {
       strlcat(menu_str, "New, Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
 
       if (getcfg(lbs->name, "Password file", str, sizeof(str)))
@@ -19012,7 +19520,7 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
 
       /* check if file starts with an absolute directory */
       if (str[0] == DIR_SEPARATOR || str[1] == ':')
-         strcpy(file_name, str);
+         strlcpy(file_name, str, sizeof(file_name));
       else {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
@@ -19030,6 +19538,7 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
          fclose(f);
 
          rsputs(buf);
+         xfree(buf);
 
       } else
          rsprintf("<center><b>Error: file <i>\"%s\"</i> not found</b></center>", file_name);
@@ -19670,7 +20179,7 @@ void show_rss_feed(LOGBOOK *lbs) {
 
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
 
    if (!getcfg("global", "charset", charset, sizeof(charset)))
       strcpy(charset, DEFAULT_HTTP_CHARSET);
@@ -19824,12 +20333,14 @@ void show_rss_feed(LOGBOOK *lbs) {
 
 /*------------------------------------------------------------------*/
 
-void highlight_searchtext(regex_t *re_buf, char *src, char *dst, int hidden) {
+void highlight_searchtext(regex_t *re_buf, char *src, char *dst, int dst_size, int hidden) {
    char *pt, *pt1;
    int size, status;
    regmatch_t pmatch[10];
 
    dst[0] = 0;
+   if (dst_size < 1)
+      return;
    pt = src;                    /* original text */
    pt1 = dst;                   /* text with inserted coloring */
    do {
@@ -19840,7 +20351,12 @@ void highlight_searchtext(regex_t *re_buf, char *src, char *dst, int hidden) {
          /* abort if zero length match, for example from "m*" */
          if (pmatch[0].rm_eo - pmatch[0].rm_so == 0) {
             status = REG_NOMATCH;
-            strcpy(pt1, pt);
+            break;
+         }
+
+         /* stop highlighting if destination cannot hold text plus markup (max. 60 chars) */
+         if ((pt1 - dst) + pmatch[0].rm_eo + 60 >= dst_size) {
+            status = REG_NOMATCH;
             break;
          }
          /* copy first part original text */
@@ -19875,7 +20391,7 @@ void highlight_searchtext(regex_t *re_buf, char *src, char *dst, int hidden) {
       }
    } while (status != REG_NOMATCH);
 
-   strcpy(pt1, pt);
+   strlcpy(pt1, pt, dst_size - (pt1 - dst));
 }
 
 /*------------------------------------------------------------------*/
@@ -19941,11 +20457,13 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
    if (strstr(_cmdline, "=&")) {
       while ((pt1 = strstr(_cmdline, "=&")) != NULL) {
          pt2 = pt1;
-         while (*pt1 != '&' && *pt1 != '?')
+         while (pt1 > _cmdline && *pt1 != '&' && *pt1 != '?')
             pt1--;
-         pt1++;
-         strcpy(param, pt1);
-         param[pt2 - pt1] = 0;
+         if (*pt1 == '&' || *pt1 == '?')
+            pt1++;
+         strlcpy(param, pt1, sizeof(param));
+         if (pt2 - pt1 < (int) sizeof(param))
+            param[pt2 - pt1] = 0;
          memmove(pt1, pt2 + 2, strlen(pt2 + 2) + 1);
 
          /* remove param from lastcmd if present */
@@ -19963,11 +20481,12 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
       }
       if (_cmdline[strlen(_cmdline) - 1] == '=') {
          pt1 = _cmdline + strlen(_cmdline) - 1;
-         while (*pt1 != '&' && *pt1 != '?')
+         while (pt1 > _cmdline && *pt1 != '&' && *pt1 != '?')
             pt1--;
-         pt1++;
-         strcpy(param, pt1);
-         if (param[strlen(param) - 1] == '=')
+         if (*pt1 == '&' || *pt1 == '?')
+            pt1++;
+         strlcpy(param, pt1, sizeof(param));
+         if (param[0] && param[strlen(param) - 1] == '=')
             param[strlen(param) - 1] = 0;
          *pt1 = 0;
 
@@ -20487,7 +21006,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
             /* replace icon name with their comments if present */
             if (attr_flags[i] & AF_ICON) {
-               sprintf(str, "Icon comment %s", attrib[i]);
+               snprintf(str, sizeof(str), "Icon comment %s", attrib[i]);
                if (getcfg(lbs->name, str, comment, sizeof(comment)))
                   strlcpy(attrib[i], comment, NAME_LENGTH);
             }
@@ -20813,6 +21332,11 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             page_n = reverse ? 1 : (n_msg - 1) / n_page + 1;
 
          if (page_n != -1) {
+            /* avoid integer overflow and negative index, pages beyond the end result in page 1 below */
+            if (n_page > 0 && page_n > n_msg / n_page + 2)
+               page_n = n_msg / n_page + 2;
+            if (page_n < 1)
+               page_n = 1;
             i_start = (page_n - 1) * n_page;
             i_stop = i_start + n_page - 1;
 
@@ -20955,6 +21479,18 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                getcfg(lbs->name, "list menu commands", menu_str, sizeof(menu_str));
          }
 
+         /* default menu commands for guests: read-only commands and login */
+         if (menu_str[0] == 0 && getcfg(lbs->name, "Guest Menu commands", str, sizeof(str)) && !logged_in(lbs)) {
+            n = strbreak(str, menu_item, MAX_N_LIST, ",", FALSE);
+            for (i = 0; i < n; i++)
+               if (strieq(menu_item[i], "New"))
+                  strlcat(menu_str, "New, ", sizeof(menu_str));
+            strlcat(menu_str, "Find, Select, ", sizeof(menu_str));
+            if (getcfg(lbs->name, "Password file", str, sizeof(str)))
+               strlcat(menu_str, "Login, ", sizeof(menu_str));
+            strlcat(menu_str, "Last x, Help, ", sizeof(menu_str));
+         }
+
          /* default menu commands */
          if (menu_str[0] == 0) {
             strlcpy(menu_str, "New, Find, Select, Import, ", sizeof(menu_str));
@@ -21000,9 +21536,9 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                   } else {
                      /* add select switch */
                      if (strchr(str, '?'))
-                        strcat(str, "&select=1");
+                        strlcat(str, "&select=1", sizeof(str));
                      else
-                        strcat(str, "?select=1");
+                        strlcat(str, "?select=1", sizeof(str));
                   }
                   rsprintf("&nbsp;<a href=\"");
                   rsputs3(str);
@@ -21055,6 +21591,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             fclose(f);
 
             rsputs(buf);
+            xfree(buf);
 
          } else
             rsprintf("<center><b>Error: file <i>\"%s\"</i> not found</b></center>", file_name);
@@ -21084,7 +21621,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          }
          if (attr_flags[i] & (AF_MULTI | AF_MUSERLIST | AF_MUSEREMAIL)) {
             for (j = 0; j < MAX_N_LIST; j++) {
-               sprintf(str, "%s_%d", attr_list[i], j);
+               snprintf(str, sizeof(str), "%s_%d", attr_list[i], j);
                if (isparam(str))
                   disp_filter = TRUE;
                if (isparam(attr_list[i]))
@@ -21543,7 +22080,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          strlcpy(str, date, sizeof(str));
          while (strchr(str, ','))
             *strchr(str, ',') = ' ';
-         rsprintf(str);
+         rsputs(str);
          if (strieq(mode, "CSV1"))
             rsprintf(",");
          else
@@ -21555,7 +22092,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                if (attr_flags[i] & AF_DATE) {
 
-                  sprintf(str, "Date format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                         strcpy(format, DEFAULT_DATE_FORMAT);
@@ -21570,7 +22107,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                } else if (attr_flags[i] & AF_DATETIME) {
 
-                  sprintf(str, "Time format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                         strcpy(format, DEFAULT_TIME_FORMAT);
@@ -21631,7 +22168,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             rsprintf("\t\t<REPLY_TO>%s</REPLY_TO>\n", reply_to);
          if (attachment[0][0]) {
             rsprintf("\t\t<ATTACHMENT>");
-            rsprintf(attachment[0]);
+            rsputs(attachment[0]);
             for (i = 1; i < MAX_ATTACHMENTS; i++)
                if (attachment[i][0])
                   rsprintf(",%s", attachment[i]);
@@ -21728,7 +22265,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          /*---- add highlighting for searched subtext ----*/
 
          if (isparam("subtext")) {
-            highlight_searchtext(re_buf, text, text1, strieq(encoding, "plain") || strieq(encoding, "ELCode")
+            highlight_searchtext(re_buf, text, text1, TEXT_SIZE, strieq(encoding, "plain") || strieq(encoding, "ELCode")
                                                       || !strieq(mode, "Full"));
             strlcpy(text, text1, TEXT_SIZE);
          }
@@ -21833,6 +22370,9 @@ int find_thread_head(LOGBOOK *lbs, int message_id) {
       if (lbs->el_index[i].message_id == message_id)
          break;
 
+   if (i == *lbs->n_el_index)
+      return message_id;
+
    if (lbs->el_index[i].in_reply_to)
       return find_thread_head(lbs, lbs->el_index[i].in_reply_to);
 
@@ -21925,6 +22465,7 @@ int max_attachment_size(LOGBOOK *lbs, int message_id) {
       if (fh > 0) {
          off_t size = lseek(fh, 0L, SEEK_END);
          max_size = size > max_size ? size : max_size;
+         close(fh);
       }
    }
 
@@ -22110,7 +22651,7 @@ void format_email_text(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH],
          comment[0] = 0;
          if (attr_flags[i] & AF_ICON) {
 
-            sprintf(str2, "Icon comment %s", attrib[i]);
+            snprintf(str2, sizeof(str2), "Icon comment %s", attrib[i]);
             getcfg(lbs->name, str2, comment, sizeof(comment));
 
          } else if (attr_flags[i] & AF_DATE) {
@@ -22146,7 +22687,7 @@ void format_email_text(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH],
          }
 
          if (!comment[0])
-            strcpy(comment, attrib[i]);
+            strlcpy(comment, attrib[i], sizeof(comment));
 
          if (strieq(attr_options[i][0], "boolean"))
             strcpy(comment, atoi(attrib[i]) ? "1" : "0");
@@ -22300,7 +22841,7 @@ void format_email_html(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NAM
          comment[0] = 0;
          if (attr_flags[i] & AF_ICON) {
 
-            sprintf(str2, "Icon comment %s", attrib[i]);
+            snprintf(str2, sizeof(str2), "Icon comment %s", attrib[i]);
             getcfg(lbs->name, str2, comment, sizeof(comment));
 
          } else if (attr_flags[i] & AF_DATE) {
@@ -22336,7 +22877,7 @@ void format_email_html(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NAM
          }
 
          if (!comment[0])
-            strcpy(comment, attrib[i]);
+            strlcpy(comment, attrib[i], sizeof(comment));
 
          if (strieq(attr_options[i][0], "boolean"))
             strcpy(comment, atoi(attrib[i]) ? "1" : "0");
@@ -22456,6 +22997,8 @@ void format_email_html2(LOGBOOK *lbs, int message_id, char att_file[MAX_ATTACHME
 }
 
 /*------------------------------------------------------------------*/
+
+#define MAIL_PARAM_SIZE 1000 /* size of mail_param buffer passed to compose_email() */
 
 int compose_email(LOGBOOK *lbs, char *rcpt_to, char *mail_to, int message_id,
                   char attrib[MAX_N_ATTR][NAME_LENGTH], char *mail_param, int old_mail,
@@ -22583,19 +23126,19 @@ int compose_email(LOGBOOK *lbs, char *rcpt_to, char *mail_to, int message_id,
          strlcat(str, error, sizeof(str));
       }
       url_encode(str, sizeof(str));
-      sprintf(mail_param, "?error=%s", str);
+      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%s", str);
    } else if (error[0]) {
       sprintf(str, loc("Error sending Email via \"%s\""), smtp_host);
       strlcat(str, ": ", sizeof(str));
       strlcat(str, error, sizeof(str));
       url_encode(str, sizeof(str));
-      sprintf(mail_param, "?error=%s", str);
+      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%s", str);
    } else {
       if (!getcfg(lbs->name, "Display email recipients", str, sizeof(str)) || atoi(str) == 1) {
          if (mail_param[0] == 0)
-            strcpy(mail_param, "?");
+            strlcpy(mail_param, "?", MAIL_PARAM_SIZE);
          else
-            strcat(mail_param, "&");
+            strlcat(mail_param, "&", MAIL_PARAM_SIZE);
 
          /* convert '"',CR,LF,TAB to ' ' */
          while (strchr(mail_to, '"'))
@@ -22613,13 +23156,13 @@ int compose_email(LOGBOOK *lbs, char *rcpt_to, char *mail_to, int message_id,
             for (i = 0; i < n && i < MAX_PARAM; i++) {
                strlcpy(str, list[i], sizeof(str));
                url_encode(str, sizeof(str));
-               sprintf(mail_param + strlen(mail_param), "mail%d=%s", i, str);
+               snprintf(mail_param + strlen(mail_param), MAIL_PARAM_SIZE - strlen(mail_param), "mail%d=%s", i, str);
                if (i < n - 1)
-                  strcat(mail_param, "&");
+                  strlcat(mail_param, "&", MAIL_PARAM_SIZE);
             }
          } else {
             sprintf(str, "%d%%20%s", n, loc("recipients"));
-            sprintf(mail_param + strlen(mail_param), "mail0=%s", str);
+            snprintf(mail_param + strlen(mail_param), MAIL_PARAM_SIZE - strlen(mail_param), "mail0=%s", str);
          }
       }
    }
@@ -22711,18 +23254,21 @@ int add_attribute_option(LOGBOOK *lbs, char *attrname, char *attrvalue, char *co
    else
       set_condition("");
 
-   sprintf(str, "Options %s", attrname);
+   snprintf(str, sizeof(str), "Options %s", attrname);
    p1 = (char *) find_param(buf, lbs->name, str);
    if (p1 == NULL) {
-      sprintf(str, "MOptions %s", attrname);
+      snprintf(str, sizeof(str), "MOptions %s", attrname);
       p1 = (char *) find_param(buf, lbs->name, str);
    }
    if (p1 == NULL) {
-      sprintf(str, "ROptions %s", attrname);
+      snprintf(str, sizeof(str), "ROptions %s", attrname);
       p1 = (char *) find_param(buf, lbs->name, str);
    }
-   if (p1 == NULL)
+   if (p1 == NULL) {
+      close(fh);
+      xfree(buf);
       return 0;
+   }
 
    p2 = strchr(p1, '\n');
    if (p2 && *(p2 - 1) == '\r')
@@ -22777,9 +23323,9 @@ int set_attributes(LOGBOOK *lbs, char attributes[][NAME_LENGTH], int n) {
 
    fh = open(config_file, O_RDWR | O_BINARY, 0644);
    if (fh < 0) {
-      sprintf(str, loc("Cannot open file <b>%s</b>"), config_file);
-      strcat(str, ": ");
-      strcat(str, strerror(errno));
+      snprintf(str, sizeof(str), loc("Cannot open file <b>%s</b>"), config_file);
+      strlcat(str, ": ", sizeof(str));
+      strlcat(str, strerror(errno), sizeof(str));
       show_error(str);
       return 0;
    }
@@ -22798,8 +23344,10 @@ int set_attributes(LOGBOOK *lbs, char attributes[][NAME_LENGTH], int n) {
    /* find location of attributes */
    p1 = (char *) find_param(buf, lbs->name, "Attributes");
    if (p1 == NULL) {
-      sprintf(str, loc("No 'Attributes' option present in %s"), config_file);
+      snprintf(str, sizeof(str), loc("No 'Attributes' option present in %s"), config_file);
       show_error(str);
+      close(fh);
+      xfree(buf);
       return 0;
    }
 
@@ -22814,8 +23362,13 @@ int set_attributes(LOGBOOK *lbs, char attributes[][NAME_LENGTH], int n) {
 
    /* add list */
    p3 = strchr(p1, '=');
-   if (p3 == NULL)
+   if (p3 == NULL) {
+      close(fh);
+      xfree(buf);
+      if (buf2)
+         xfree(buf2);
       return 0;
+   }
    p3++;
    while (*p3 == ' ')
       p3++;
@@ -22834,9 +23387,9 @@ int set_attributes(LOGBOOK *lbs, char attributes[][NAME_LENGTH], int n) {
    lseek(fh, 0, SEEK_SET);
    i = write(fh, buf, strlen(buf));
    if (i < (int) strlen(buf)) {
-      sprintf(str, loc("Cannot write to <b>%s</b>"), config_file);
-      strcat(str, ": ");
-      strcat(str, strerror(errno));
+      snprintf(str, sizeof(str), loc("Cannot write to <b>%s</b>"), config_file);
+      strlcat(str, ": ", sizeof(str));
+      strlcat(str, strerror(errno), sizeof(str));
       show_error(str);
       close(fh);
       xfree(buf);
@@ -22946,7 +23499,7 @@ void submit_elog(LOGBOOK *lbs) {
    char str[2048], str2[2048], file_name[256], error[1000], date[80], *mail_list, *rcpt_list,
            list[10000], *p, locked_by[256], encoding[80], attrib[MAX_N_ATTR][NAME_LENGTH],
            subst_str[MAX_PATH_LENGTH], in_reply_to[80], reply_to[MAX_REPLY_TO * 10], user[256],
-           user_email[256], mail_param[1000], *mail_to, *rcpt_to, full_name[256],
+           user_email[256], mail_param[MAIL_PARAM_SIZE], *mail_to, *rcpt_to, full_name[256],
            att_file[MAX_ATTACHMENTS][256], slist[MAX_N_ATTR + 10][NAME_LENGTH],
            svalue[MAX_N_ATTR + 10][NAME_LENGTH], ua[NAME_LENGTH], draft[256], attr[NAME_LENGTH];
    int i, j, k, n, missing, first, index, mindex, suppress, message_id, resubmit_orig, mail_to_size,
@@ -23035,10 +23588,10 @@ void submit_elog(LOGBOOK *lbs) {
    if (missing && !bdraft) {
       sprintf(error, "<i>");
       strlcpy(attr, attr_list[i], sizeof(attr));
-      sprintf(error + strlen(error), loc("Error: Attribute <b>%s</b> not supplied"), attr);
-      sprintf(error + strlen(error), ".</i><p>\n");
-      sprintf(error + strlen(error), loc("Please go back and enter the <b>%s</b> field"), attr);
-      strcat(error, ".\n");
+      snprintf(error + strlen(error), sizeof(error) - strlen(error), loc("Error: Attribute <b>%s</b> not supplied"), attr);
+      strlcat(error, ".</i><p>\n", sizeof(error));
+      snprintf(error + strlen(error), sizeof(error) - strlen(error), loc("Please go back and enter the <b>%s</b> field"), attr);
+      strlcat(error, ".\n", sizeof(error));
 
       show_error(error);
       return;
@@ -23058,7 +23611,7 @@ void submit_elog(LOGBOOK *lbs) {
 
             sprintf(str2, "- %s -", loc("keep original values"));
             if (i < (int) strlen(str) && strcmp(str, "<keep>") != 0 && strcmp(str, str2) != 0) {
-               sprintf(error, loc("Error: Attribute <b>%s</b> must be numeric"), attr_list[index]);
+               snprintf(error, sizeof(error), loc("Error: Attribute <b>%s</b> must be numeric"), attr_list[index]);
                show_error(error);
                return;
             }
@@ -23076,7 +23629,7 @@ void submit_elog(LOGBOOK *lbs) {
          if (strieq(attr_options[i][0], "boolean") && !bdraft) {
             if (atoi(getparam(ua)) != 0 && atoi(getparam(ua)) != 1 && strcmp(getparam(ua), "<keep>") != 0) {
                strencode2(str, getparam(ua), sizeof(str));
-               sprintf(error, loc("Error: Value <b>%s</b> not allowed for boolean attributes"), str);
+               snprintf(error, sizeof(error), loc("Error: Value <b>%s</b> not allowed for boolean attributes"), str);
                show_error(error);
                return;
             }
@@ -23116,7 +23669,7 @@ void submit_elog(LOGBOOK *lbs) {
                } else {
                   char encoded[100];
                   strencode2(encoded, getparam(ua), sizeof(encoded));
-                  sprintf(error, loc("Error: Attribute option <b>%s</b> not existing"), encoded);
+                  snprintf(error, sizeof(error), loc("Error: Attribute option <b>%s</b> not existing"), encoded);
                   show_error(error);
                   return;
                }
@@ -23153,7 +23706,7 @@ void submit_elog(LOGBOOK *lbs) {
    /* get attachments */
    for (i = 0; i < MAX_ATTACHMENTS; i++) {
       sprintf(str, "attachment%d", i);
-      strcpy(att_file[i], isparam(str) ? getparam(str) : "");
+      strlcpy(att_file[i], isparam(str) ? getparam(str) : "", sizeof(att_file[i]));
    }
 
    /* retrieve attributes */
@@ -23349,9 +23902,9 @@ void submit_elog(LOGBOOK *lbs) {
                strlcat(str2, str, sizeof(str2));
             }
             if (strncmp(str2, "<br>", 4) == 0)
-               strcpy(attrib[index], str2 + 4);
+               strlcpy(attrib[index], str2 + 4, NAME_LENGTH);
             else
-               strcpy(attrib[index], str2);
+               strlcpy(attrib[index], str2, NAME_LENGTH);
          }
       }
    }
@@ -23367,7 +23920,7 @@ void submit_elog(LOGBOOK *lbs) {
             if (isparam("reply_to"))
                add_subst_list(slist, svalue, "Reply to", getparam("reply_to"), &i);
             strsubst_list(str2, sizeof(str2), slist, svalue, i);
-            strcpy(attrib[index], str2);
+            strlcpy(attrib[index], str2, NAME_LENGTH);
          }
       }
    }
@@ -23424,7 +23977,7 @@ void submit_elog(LOGBOOK *lbs) {
          if (bdraft)
             strcpy(locked_by, "<keep>");
       } else
-         strcpy(in_reply_to, isparam("reply_to") ? getparam("reply_to") : "");
+         strlcpy(in_reply_to, isparam("reply_to") ? getparam("reply_to") : "", sizeof(in_reply_to));
    }
 
    if (bmultiedit) {
@@ -23512,11 +24065,12 @@ void submit_elog(LOGBOOK *lbs) {
    if (strieq(encoding, "HTML") && stristr(getparam("text"), "elog:")) {
       p = stristr(getparam("text"), "elog:");
       while (p) {
-         for (i = 0; i < 5 || (p[i] == '/' || isalnum(p[i])); i++)
+         /* link appears twice in str2[2048] created by convert_elog_link (plus base URL and logbook name), so limit its length */
+         for (i = 0; i < 700 && (i < 5 || (p[i] == '/' || isalnum(p[i]))); i++)
             str[i] = p[i];
          str[i] = 0;
          convert_elog_link(lbs, str + 5, str + 5, str2, 0, message_id);
-         strsubst(p, TEXT_SIZE, str, str2);
+         strsubst(p, TEXT_SIZE - (int) (p - getparam("text")), str, str2);
          p += strlen(str2);
          p = stristr(p, "elog:");
       }
@@ -23596,14 +24150,14 @@ void submit_elog(LOGBOOK *lbs) {
                if ((p = strstr(&mail_list[i * NAME_LENGTH], "mailto:")) != NULL)
                   memmove(p, p + 7, strlen(p + 7) + 1);
 
-               if ((int) strlen(mail_to) + (int) strlen(&mail_list[i * NAME_LENGTH]) + 10 >= mail_to_size) {
+               while ((int) strlen(mail_to) + (int) strlen(&mail_list[i * NAME_LENGTH]) + 10 >= mail_to_size) {
                   mail_to_size += 256;
                   mail_to = (char *)xrealloc(mail_to, mail_to_size);
                }
                strcat(mail_to, &mail_list[i * NAME_LENGTH]);
                strcat(mail_to, ",");
 
-               if ((int) strlen(rcpt_to) + (int) strlen(&mail_list[i * NAME_LENGTH]) + 10 >= rcpt_to_size) {
+               while ((int) strlen(rcpt_to) + (int) strlen(&mail_list[i * NAME_LENGTH]) + 10 >= rcpt_to_size) {
                   rcpt_to_size += 256;
                   rcpt_to = (char *)xrealloc(rcpt_to, rcpt_to_size);
                }
@@ -23631,14 +24185,14 @@ void submit_elog(LOGBOOK *lbs) {
                   continue;
 
                sprintf(str, "\"%s\" <%s>,", full_name, user_email);
-               if ((int) strlen(mail_to) + (int) strlen(str) + 1 >= mail_to_size) {
+               while ((int) strlen(mail_to) + (int) strlen(str) + 1 >= mail_to_size) {
                   mail_to_size += 256;
                   mail_to = (char *)xrealloc(mail_to, mail_to_size);
                }
                strcat(mail_to, str);
 
                sprintf(str, "%s,", user_email);
-               if ((int) strlen(rcpt_to) + (int) strlen(str) + 1 >= rcpt_to_size) {
+               while ((int) strlen(rcpt_to) + (int) strlen(str) + 1 >= rcpt_to_size) {
                   rcpt_to_size += 256;
                   rcpt_to = (char *)xrealloc(rcpt_to, rcpt_to_size);
                }
@@ -23672,13 +24226,13 @@ void submit_elog(LOGBOOK *lbs) {
       mail_to[0] = 0;
       for (i = 0; i < n; i++) {
 
-         if ((int) strlen(rcpt_to) + (int) strlen(&rcpt_list[i * NAME_LENGTH]) + 5 >= rcpt_to_size) {
+         while ((int) strlen(rcpt_to) + (int) strlen(&rcpt_list[i * NAME_LENGTH]) + 5 >= rcpt_to_size) {
             rcpt_to_size += 256;
             rcpt_to = (char *)xrealloc(rcpt_to, rcpt_to_size);
          }
          strcat(rcpt_to, &rcpt_list[i * NAME_LENGTH]);
 
-         if ((int) strlen(mail_to) + (int) strlen(&mail_list[i * NAME_LENGTH]) + 5 >= mail_to_size) {
+         while ((int) strlen(mail_to) + (int) strlen(&mail_list[i * NAME_LENGTH]) + 5 >= mail_to_size) {
             mail_to_size += 256;
             mail_to = (char *)xrealloc(mail_to, mail_to_size);
          }
@@ -23729,7 +24283,7 @@ void submit_elog(LOGBOOK *lbs) {
    if (getcfg(lbs->name, "Submit page", str, sizeof(str))) {
       /* check if file starts with an absolute directory */
       if (str[0] == DIR_SEPARATOR || str[1] == ':')
-         strcpy(file_name, str);
+         strlcpy(file_name, str, sizeof(file_name));
       else {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
@@ -23757,7 +24311,7 @@ void submit_elog_mirror(LOGBOOK *lbs) {
    /* get attachments */
    for (i = 0; i < MAX_ATTACHMENTS; i++) {
       sprintf(str, "attachment%d", i);
-      strcpy(att_file[i], isparam(str) ? getparam(str) : "");
+      strlcpy(att_file[i], isparam(str) ? getparam(str) : "", sizeof(att_file[i]));
    }
 
    reply_to[0] = 0;
@@ -23786,7 +24340,7 @@ void submit_elog_mirror(LOGBOOK *lbs) {
                   && !strieq(name, "unm") && !strieq(name, "upwd") && !strieq(name, "wpwd") && strncmp(name,
                                                                                                        "attachment",
                                                                                                        10) !=
-                                                                                               0) {
+                                                                                               0 && n_attr < MAX_N_ATTR) {
             strlcpy(attrib_name[n_attr], name, NAME_LENGTH);
             strlcpy(attrib_value[n_attr++], value, NAME_LENGTH);
          }
@@ -23838,17 +24392,17 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
    LOGBOOK *lbs_dest;
    BOOL bedit;
 
-   attachment = (char *)xmalloc(MAX_ATTACHMENTS * MAX_PATH_LENGTH);
-   attrib = (char *)xmalloc(MAX_N_ATTR * NAME_LENGTH);
-   list = (char *)xmalloc(MAX_N_ATTR * NAME_LENGTH);
-   text = (char *)xmalloc(TEXT_SIZE);
-
    for (i = 0; lb_list[i].name[0]; i++)
       if (strieq(lb_list[i].name, dest_logbook))
          break;
    if (!lb_list[i].name[0])
       return;
    lbs_dest = &lb_list[i];
+
+   attachment = (char *)xmalloc(MAX_ATTACHMENTS * MAX_PATH_LENGTH);
+   attrib = (char *)xmalloc(MAX_N_ATTR * NAME_LENGTH);
+   list = (char *)xmalloc(MAX_N_ATTR * NAME_LENGTH);
+   text = (char *)xmalloc(TEXT_SIZE);
 
    if (src_id)
       n = 1;
@@ -24113,6 +24667,7 @@ int is_inline_attachment(const char *encoding, int message_id, const char *text,
                break;
          if (p > pt) {
             strncpy(str, p, 5);
+            str[5] = 0;
             if (stristr(str, "<img "))
                return 1;
          }
@@ -24129,32 +24684,95 @@ int is_inline_attachment(const char *encoding, int message_id, const char *text,
 
 /*------------------------------------------------------------------*/
 
-int create_thumbnail(LOGBOOK *lbs, char *file_name) {
-   char str[1024], cmd[3000], fcmd[3500], ts[256], thumb_size[1024], thumb_options[256];
-   int i;
+/* Quote a string so that it is passed as one single argument to a command executed by
+   my_shell(). Returns FALSE if the result does not fit into dst. */
+BOOL shell_quote(char *dst, int size, const char *src) {
+   int j;
 
-   if (!image_magick_exist)
-      return 0;
+   if (size < 3)
+      return FALSE;
+   j = 0;
+#ifdef OS_WINNT
+   /* cmd.exe: enclose in double quotes, '"' cannot be part of a Windows file name */
+   dst[j++] = '"';
+   for (; *src; src++) {
+      if (*src == '"')
+         continue;
+      if (j >= size - 2)
+         return FALSE;
+      dst[j++] = *src;
+   }
+   dst[j++] = '"';
+#else
+   /* POSIX shell: enclose in single quotes, replace ' by '\'' */
+   dst[j++] = '\'';
+   for (; *src; src++) {
+      if (*src == '\'') {
+         if (j + 4 >= size - 2)
+            return FALSE;
+         memcpy(dst + j, "'\\''", 4);
+         j += 4;
+      } else {
+         if (j >= size - 2)
+            return FALSE;
+         dst[j++] = *src;
+      }
+   }
+   dst[j++] = '\'';
+#endif
+   dst[j] = 0;
+   return TRUE;
+}
+
+int create_thumbnail(LOGBOOK *lbs, char *file_name) {
+   char str[1024], cmd[3000], fcmd[3500], ts[256], thumb_size[1024], thumb_options[256], q_file[1100],
+           q_thumb[1100], q_size[600];
+   int i, builtin;
 
    if (getcfg(lbs->name, "Thumbnail size", ts, sizeof(ts))) {
       if (strcmp(ts, "0") == 0)
          return 0;
-      sprintf(thumb_size, " -thumbnail '%s'", ts);
-   } else
+      shell_quote(q_size, sizeof(q_size), ts);
+      snprintf(thumb_size, sizeof(thumb_size), " -thumbnail %s", q_size);
+   } else {
+      ts[0] = 0;
       thumb_size[0] = 0;
+   }
 
    strencode3(file_name);
-   getcfg(lbs->name, "Thumbnail options", thumb_options, sizeof(thumb_options));
+   if (!getcfg(lbs->name, "Thumbnail options", thumb_options, sizeof(thumb_options)))
+      thumb_options[0] = 0;
+
+   /* JPEG, PNG, GIF and BMP are handled internally, unless ImageMagick options are given */
+   builtin = eimg_supported(file_name) && !(thumb_options[0] && image_magick_exist);
+   if (!builtin && !image_magick_exist)
+      return 0;
 
    if (!chkext(file_name, ".ps") && !chkext(file_name, ".pdf") && !chkext(file_name, ".eps")
        && !chkext(file_name, ".gif") && !chkext(file_name, ".jpg") && !chkext(file_name, ".jpeg")
        && !chkext(file_name, ".png") && !chkext(file_name, ".ico") && !chkext(file_name, ".tif")
-       && !chkext(file_name, ".svg"))
+       && !chkext(file_name, ".svg") && !chkext(file_name, ".bmp"))
       return 0;
 
    i = get_thumb_name(file_name, str, sizeof(str), 0);
    if (i)
       return i;
+
+   if (builtin) {
+      char error[1000];
+      strlcpy(str, file_name, sizeof(str));
+      strlcat(str, ".png", sizeof(str));
+      if (get_verbose() >= VERBOSE_INFO)
+         eprintf("Creating thumbnail \"%s\"\n", str);
+      if (!eimg_thumbnail(file_name, str, ts, 0, 0, error, sizeof(error))) {
+         snprintf(fcmd, sizeof(fcmd), "THUMBNAIL error: %s", error);
+         write_logfile(lbs, fcmd);
+         if (get_verbose() >= VERBOSE_INFO)
+            eprintf("%s\n", fcmd);
+         return 0;
+      }
+      return get_thumb_name(file_name, str, sizeof(str), 0);
+   }
 
    strlcpy(str, file_name, sizeof(str));
    if (chkext(file_name, ".pdf") || chkext(file_name, ".ps")) {
@@ -24166,24 +24784,24 @@ int create_thumbnail(LOGBOOK *lbs, char *file_name) {
    else
       strlcat(str, ".png", sizeof(str));
 
-   if (chkext(file_name, ".pdf") || chkext(file_name, ".ps"))
-      snprintf(cmd, sizeof(cmd), "%s %s '%s[0-7]'%s '%s'", _convert_cmd, thumb_options, file_name, thumb_size,
-               str);
-   else
-      snprintf(cmd, sizeof(cmd), "%s %s '%s'%s '%s'", _convert_cmd, thumb_options, file_name, thumb_size, str);
+   /* quote file names, they can contain any character except path separators */
+   if (chkext(file_name, ".pdf") || chkext(file_name, ".ps")) {
+      strlcpy(fcmd, file_name, sizeof(fcmd));
+      strlcat(fcmd, "[0-7]", sizeof(fcmd));
+      i = shell_quote(q_file, sizeof(q_file), fcmd);
+   } else
+      i = shell_quote(q_file, sizeof(q_file), file_name);
+   if (!i || !shell_quote(q_thumb, sizeof(q_thumb), str))
+      return 0;
 
-#ifdef OS_WINNT
-                                                                                                                           for (i = 0; i < (int) strlen(cmd); i++)
-      if (cmd[i] == '\'')
-         cmd[i] = '\"';
-#endif
+   snprintf(cmd, sizeof(cmd), "%s %s %s%s %s", _convert_cmd, thumb_options, q_file, thumb_size, q_thumb);
 
    strlcpy(fcmd, "SHELL \"", sizeof(fcmd));
    strlcat(fcmd, cmd, sizeof(fcmd));
    strlcat(fcmd, "\"", sizeof(fcmd));
    write_logfile(lbs, fcmd);
    if (get_verbose() >= VERBOSE_INFO) {
-      eprintf(fcmd);
+      eprintf("%s", fcmd);
       eprintf("\n");
    }
 
@@ -24228,7 +24846,7 @@ int get_thumb_name(const char *file_name, char *thumb_name, int size, int index)
       }
    } else {
       strlcpy(str, file_name, sizeof(str));
-      sprintf(str + strlen(str), "-%d.png", index);
+      snprintf(str + strlen(str), sizeof(str) - strlen(str), "-%d.png", index);
       if (file_exist(str)) {
          strlcpy(thumb_name, str, size);
          return 2;
@@ -24251,11 +24869,18 @@ int get_thumb_name(const char *file_name, char *thumb_name, int size, int index)
 /*------------------------------------------------------------------*/
 
 void call_image_magick(LOGBOOK *lbs) {
-   char str[1024], cmd[1024], file_name[256], thumb_name[256], subdir[256];
+   char str[1024], cmd[3000], file_name[256], thumb_name[256], subdir[256], q_file[600], q_thumb[600];
    int cur_width, cur_height, new_size, cur_rot, new_rot, thumb_status;
 
    if (!isparam("req") || !isparam("img")) {
       show_error("Unknown IM request received");
+      return;
+   }
+
+   /* image must be an attachment of this logbook, so no directories allowed */
+   if (strchr(getparam("img"), '/') || strchr(getparam("img"), '\\') || strchr(getparam("img"), ':') ||
+       strstr(getparam("img"), "..")) {
+      show_error("Invalid image name in IM request");
       return;
    }
 
@@ -24264,15 +24889,58 @@ void call_image_magick(LOGBOOK *lbs) {
    strlcat(file_name, subdir, sizeof(file_name));
    strlcat(file_name, getparam("img"), sizeof(file_name));
    thumb_status = get_thumb_name(file_name, thumb_name, sizeof(thumb_name), 0);
-
-   sprintf(cmd, "%s -format '%%wx%%h %%c' '%s'", _identify_cmd, thumb_name);
-#ifdef OS_WINNT
-                                                                                                                           {
-   int i;
-   for (i = 0; i < (int) strlen(cmd); i++)
-      if (cmd[i] == '\'')
-         cmd[i] = '\"';
+   if (!thumb_status) {
+      show_error("No thumbnail for image in IM request");
+      return;
    }
+
+   /* JPEG, PNG, GIF and BMP are handled internally */
+   if (eimg_supported(file_name) &&
+       eimg_thumb_info(thumb_name, &cur_width, &cur_height, &cur_rot)) {
+      char error[1000];
+      int width = 0, rot = cur_rot, ok = 1;
+
+      if (strieq(getparam("req"), "rotleft")) {
+         rot = (cur_rot + 360 - 90) % 360;
+         width = cur_height;
+      } else if (strieq(getparam("req"), "rotright")) {
+         rot = (cur_rot + 90) % 360;
+         width = cur_height;
+      } else if (strieq(getparam("req"), "original")) {
+         rot = 0;
+         width = 0;
+      } else if (strieq(getparam("req"), "smaller"))
+         width = (int) (cur_width / 1.5);
+      else if (strieq(getparam("req"), "larger"))
+         width = (int) (cur_width * 1.5);
+      else
+         ok = 0;
+
+      error[0] = 0;
+      if (ok) {
+         if (width < 1 && !strieq(getparam("req"), "original"))
+            width = 1;
+         eimg_thumbnail(file_name, thumb_name, NULL, width, rot, error, sizeof(error));
+      }
+      show_http_header(NULL, TRUE, NULL, 200);
+      rsputs(error);
+      return;
+   }
+
+   if (!image_magick_exist) {
+      show_http_header(NULL, TRUE, NULL, 200);
+      rsputs("ImageMagick is needed for this image format");
+      return;
+   }
+
+   if (!shell_quote(q_thumb, sizeof(q_thumb), thumb_name)) {
+      show_error("Invalid image name in IM request");
+      return;
+   }
+#ifdef OS_WINNT
+   snprintf(cmd, sizeof(cmd), "%s -format \"%%wx%%h %%c\" %s", _identify_cmd, q_thumb);
+#else
+   snprintf(cmd, sizeof(cmd), "%s -format '%%wx%%h %%c' %s", _identify_cmd, q_thumb);
 #endif
    my_shell(cmd, str, sizeof(str));
 
@@ -24295,47 +24963,49 @@ void call_image_magick(LOGBOOK *lbs) {
    if (thumb_status == 2)
       strsubst(thumb_name, sizeof(thumb_name), "-0", "-%d");
 
+   if (!shell_quote(q_file, sizeof(q_file), file_name) || !shell_quote(q_thumb, sizeof(q_thumb), thumb_name)) {
+      show_error("Invalid image name in IM request");
+      return;
+   }
+
+   /* comment is " <rotation>", quoted for the shell */
+#ifdef OS_WINNT
+#define IM_COMMENT "\" %d\""
+#else
+#define IM_COMMENT "' %d'"
+#endif
+
    cmd[0] = 0;
    if (strieq(getparam("req"), "rotleft")) {
       new_rot = (cur_rot + 360 - 90) % 360;
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              new_rot,
-              cur_height, new_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, new_rot, cur_height, new_rot, q_thumb);
    }
 
    if (strieq(getparam("req"), "rotright")) {
       new_rot = (cur_rot + 90) % 360;
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              new_rot,
-              cur_height, new_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, new_rot, cur_height, new_rot, q_thumb);
    }
 
    if (strieq(getparam("req"), "original")) {
-      new_size = (int) (cur_width / 1.5);
-      sprintf(cmd, "%s '%s' '%s'", _convert_cmd, file_name, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s %s", _convert_cmd, q_file, q_thumb);
    }
 
    if (strieq(getparam("req"), "smaller")) {
       new_size = (int) (cur_width / 1.5);
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              cur_rot,
-              new_size, cur_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, cur_rot, new_size, cur_rot, q_thumb);
    }
 
    if (strieq(getparam("req"), "larger")) {
       new_size = (int) (cur_width * 1.5);
-      sprintf(cmd, "%s '%s' -rotate %d -thumbnail %d -set comment ' %d' '%s'", _convert_cmd, file_name,
-              cur_rot,
-              new_size, cur_rot, thumb_name);
+      snprintf(cmd, sizeof(cmd), "%s %s -rotate %d -thumbnail %d -set comment " IM_COMMENT " %s", _convert_cmd,
+               q_file, cur_rot, new_size, cur_rot, q_thumb);
    }
+#undef IM_COMMENT
 
    if (cmd[0]) {
-#ifdef OS_WINNT
-                                                                                                                              int i;
-      for (i = 0; i < (int) strlen(cmd); i++)
-         if (cmd[i] == '\'')
-            cmd[i] = '\"';
-#endif
       my_shell(cmd, str, sizeof(str));
       show_http_header(NULL, TRUE, NULL, 200);
       rsputs(str);
@@ -24374,7 +25044,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
    if (getcfg(lbs->name, "Custom display form", str, sizeof(str))) {
       /* check if file starts with an absolute directory */
       if (str[0] == DIR_SEPARATOR || str[1] == ':')
-         strcpy(file_name, str);
+         strlcpy(file_name, str, sizeof(file_name));
       else {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
@@ -24407,9 +25077,9 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             if (!is_admin_user(lbs, getparam("unm")))
                continue;
          }
-         strcat(menu_str, menu_item[i]);
+         strlcat(menu_str, menu_item[i], sizeof(menu_str));
          if (i < n - 1)
-            strcat(menu_str, ", ");
+            strlcat(menu_str, ", ", sizeof(menu_str));
       }
    }
 
@@ -24517,6 +25187,8 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
 
    status = 0;
    reply_tag[0] = orig_tag[0] = 0;
+   memset(attrib, 0, sizeof(attrib));
+   date[0] = text[0] = locked_by[0] = draft[0] = 0;
    if (message_id) {
       size = sizeof(text);
       status = el_retrieve(lbs, message_id, date, attr_list, attrib, lbs->n_attr, text, &size, orig_tag,
@@ -24624,7 +25296,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
 
       for (i = 0; i < n; i++) {
          /* display menu item */
-         strcpy(cmd, menu_item[i]);
+         strlcpy(cmd, menu_item[i], sizeof(cmd));
 
          /* only display allowed commands */
          if (!is_user_allowed(lbs, cmd))
@@ -24701,7 +25373,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
 
          /* check if file starts with an absolute directory */
          if (str[0] == DIR_SEPARATOR || str[1] == ':')
-            strcpy(filename, str);
+            strlcpy(filename, str, sizeof(filename));
          else {
             strlcpy(filename, logbook_dir, sizeof(filename));
             strlcat(filename, str, sizeof(filename));
@@ -24719,6 +25391,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             fclose(file);
 
             rsputs(buf);
+            xfree(buf);
 
          } else
             rsprintf("<center><b>Error: file <i>\"%s\"</i> not found</b></center>", filename);
@@ -25169,7 +25842,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             strlcpy(str, getparam("hide"), sizeof(str));
             p = strtok(str, ",");
             while (p != NULL) {
-               if (atoi(p) < MAX_ATTACHMENTS) {
+               if (atoi(p) >= 0 && atoi(p) < MAX_ATTACHMENTS) {
                   att_hide[atoi(p)] = 1;
                   n_hidden++;
                }
@@ -25180,7 +25853,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             strlcpy(str, getparam("show"), sizeof(str));
             p = strtok(str, ",");
             while (p != NULL) {
-               if (atoi(p) < MAX_ATTACHMENTS) {
+               if (atoi(p) >= 0 && atoi(p) < MAX_ATTACHMENTS) {
                   att_hide[atoi(p)] = 0;
                }
                p = strtok(NULL, ",");
@@ -25637,7 +26310,7 @@ PMXML_NODE load_password_file(LOGBOOK *lbs, char *error, int error_size) {
          strcat(str, ": ");
          strlcat(str, strerror(errno), sizeof(str));
          show_error(str);
-         eprintf(str);
+         eprintf("%s", str);
          strlcpy(error, str, error_size);
          return NULL;
       }
@@ -25655,6 +26328,7 @@ PMXML_NODE load_password_file(LOGBOOK *lbs, char *error, int error_size) {
       if (stat(file_name, &st) < 0) {
          sprintf(str, "Cannot access password file \"%s\"", file_name);
          strlcpy(error, str, error_size);
+         close(fh);
          return NULL;
       }
 #ifdef OS_WINNT
@@ -25664,12 +26338,13 @@ PMXML_NODE load_password_file(LOGBOOK *lbs, char *error, int error_size) {
 #endif
          sprintf(str, "Cannot access write protected password file \"%s\"", file_name);
          strlcpy(error, str, error_size);
+         close(fh);
          return NULL;
       }
 
       /* check if in XML format, otherwise convert it */
-      line[0] = 0;
-      read(fh, line, sizeof(line));
+      memset(line, 0, sizeof(line));
+      read(fh, line, sizeof(line) - 1);
       close(fh);
       if (strstr(line, "<?xml") == 0) {
          if (!convert_password_file(file_name)) {
@@ -25805,11 +26480,11 @@ int get_user_line(LOGBOOK *lbs, char *user, char *password, char *full_name, cha
 
    if (lbs->pwd_xml_tree) {
       if (user[0]) {
-         sprintf(str, "/list/user[name=%s]", user);
+         snprintf(str, sizeof(str), "/list/user[name=%s]", user);
          if ((user_node = mxml_find_node(lbs->pwd_xml_tree, str)) == NULL)
             return 2;
       } else if (email && email[0]) {
-         sprintf(str, "/list/user[email=%s]", email);
+         snprintf(str, sizeof(str), "/list/user[email=%s]", email);
          if ((user_node = mxml_find_node(lbs->pwd_xml_tree, str)) == NULL)
             return 2;
       } else
@@ -25862,6 +26537,8 @@ int get_user_line(LOGBOOK *lbs, char *user, char *password, char *full_name, cha
 
       /* open password file */
       load_password_files();
+      if (lbs->pwd_xml_tree == NULL)
+         return 0;
       return get_user_line(lbs, user, password, full_name, email, email_notify, last_logout, inactive);
    }
 }
@@ -25929,7 +26606,7 @@ int set_user_login_time(LOGBOOK *lbs, char *user) {
       return 1;
 
    if (lbs->pwd_xml_tree) {
-      sprintf(str, "/list/user[name=%s]", user);
+      snprintf(str, sizeof(str), "/list/user[name=%s]", user);
       if ((user_node = mxml_find_node(lbs->pwd_xml_tree, str)) == NULL)
          return 1;
 
@@ -26016,7 +26693,7 @@ int set_user_inactive(LOGBOOK *lbs, char *user, int inactive) {
       return 1;
 
    if (lbs->pwd_xml_tree) {
-      sprintf(str, "/list/user[name=%s]", user);
+      snprintf(str, sizeof(str), "/list/user[name=%s]", user);
       if ((user_node = mxml_find_node(lbs->pwd_xml_tree, str)) == NULL)
          return 0;
 
@@ -26070,7 +26747,7 @@ int set_user_password(LOGBOOK *lbs, char *user, char *password) {
    }
 
    if (lbs->pwd_xml_tree) {
-      sprintf(str, "/list/user[name=%s]", user);
+      snprintf(str, sizeof(str), "/list/user[name=%s]", user);
       if ((user_node = mxml_find_node(lbs->pwd_xml_tree, str)) == NULL)
          return 0;
 
@@ -26281,7 +26958,7 @@ void show_login_page(LOGBOOK *lbs, const char *redir, int fail) {
    }
 
    if (fail == 2) {
-      sprintf(str, loc("User \"%s\" has no access to this logbook"), getparam("unm"));
+      snprintf(str, sizeof(str), loc("User \"%s\" has no access to this logbook"), isparam("unm") ? getparam("unm") : "");
       rsprintf("<tr><td class=\"dlgerror\">%s!</td></tr>\n", str);
    }
 
@@ -27073,10 +27750,10 @@ void show_uploader_finished(LOGBOOK *lbs) {
       }
    }
 
-   if (att[0]) {
+   if (att[0] && strlen(att) > 14) {
       strlcpy(str, att, sizeof(str));
       str[13] = 0;
-      strcpy(file_enc, att + 14);
+      strlcpy(file_enc, att + 14, sizeof(file_enc));
       url_encode(file_enc, sizeof(file_enc));   /* for file names with special characters like "+" */
       sprintf(ref, "%s/%s?lb=%s", str, file_enc, lbs->name_enc);
       sprintf(ref_thumb, "%s/%s?lb=%s&thumb=1", str, file_enc, lbs->name_enc);
@@ -27131,7 +27808,7 @@ void show_uploader_json(LOGBOOK *lbs) {
 
    rsprintf("HTTP/1.1 200 Document follows\r\n");
    rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-   rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
+   rsprintf_frame_options();
    rsprintf("Accept-Ranges: bytes\r\n");
    rsprintf("Pragma: no-cache\r\n");
    rsprintf("Cache-control: private, max-age=0, no-cache, no-store\r\n");
@@ -27222,7 +27899,7 @@ void interprete(char *lbook, const char *path)
    int status, i, j, n, message_id, inactive;
    const char *s;
    char list[1000], section[256], str[NAME_LENGTH+100], str1[NAME_LENGTH], str2[NAME_LENGTH],
-           edit_id[80], file_name[256], command[256], enc_path[256], dec_path[256], uname[80],
+           edit_id[80], file_name[256], command[256], enc_path[256], dec_path[256], uname[256],
            full_name[256], user_email[256], logbook[256], logbook_enc[256], *experiment,
            group[256], css[256], *pfile, attachment[MAX_PATH_LENGTH], str3[NAME_LENGTH],
            thumb_name[256], sid[32], error_str[256], subdir[256];
@@ -27267,8 +27944,8 @@ void interprete(char *lbook, const char *path)
 
    /* if experiment given, use it as logbook (for elog!) */
    if (experiment && experiment[0]) {
-      strcpy(logbook_enc, experiment);
-      strcpy(logbook, experiment);
+      strlcpy(logbook_enc, experiment, sizeof(logbook_enc));
+      strlcpy(logbook, experiment, sizeof(logbook));
       url_decode(logbook);
       /* check if logbook exists */
       for (i = 0;; i++) {
@@ -28053,6 +28730,8 @@ void interprete(char *lbook, const char *path)
       sprintf(str, "delatt%d", i);
       if (isparam(str) || (isparam("smcmd") && stricmp(getparam("smcmd"), str) == 0)) {
          sprintf(str, "attachment%d", i);
+         if (!isparam(str))
+            continue;
          strlcpy(file_name, getparam(str), sizeof(file_name));
          el_delete_attachment(lbs, file_name);
          /* re-order attachments */
@@ -28432,7 +29111,7 @@ void interprete(char *lbook, const char *path)
    if (!_cmdline[0] && getcfg(lbs->name, "Welcome page", str, sizeof(str)) && str[0]) {
       /* check if file starts with an absolute directory */
       if (str[0] == DIR_SEPARATOR || str[1] == ':')
-         strcpy(file_name, str);
+         strlcpy(file_name, str, sizeof(file_name));
       else {
          strlcpy(file_name, resource_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
@@ -28470,7 +29149,7 @@ void decode_get(char *logbook, char *string) {
    if (strchr(string, '?')) {
       p = strchr(string, '?') + 1;
       /* cut trailing "/" from netscape */
-      if (p[strlen(p) - 1] == '/')
+      if (*p && p[strlen(p) - 1] == '/')
          p[strlen(p) - 1] = 0;
       p = strtok(p, "&");
       while (p != NULL) {
@@ -28527,6 +29206,39 @@ void hexdump(void *p, int len)
 
 /*------------------------------------------------------------------*/
 
+/* Check if the current user may import entries via CSV/XML. Imports are executed directly
+   from decode_post(), so apply the checks interprete() does for a new entry: valid login
+   if a password file is used, "Deny/Allow Import" and "Deny/Allow New", and "New" being
+   an allowed command. Shows a login or error page and returns FALSE if not allowed. */
+BOOL check_import_access(LOGBOOK *lbs) {
+   char str[1000], str2[256];
+   const char *cmd[] = {"Import", "New", NULL};
+
+   if (getcfg(lbs->name, "Password file", str, sizeof(str))) {
+      if (!check_login(lbs, getparam("sid")))
+         return FALSE;
+   }
+
+   for (int i = 0; cmd[i]; i++) {
+      if (!is_user_allowed(lbs, (char *) loc(cmd[i]))) {
+         strencode2(str2, isparam("unm") ? getparam("unm") : "", sizeof(str2));
+         snprintf(str, sizeof(str), loc("Error: Command \"<b>%s</b>\" is not allowed for user \"<b>%s</b>\""),
+                  loc(cmd[i]), str2);
+         show_error(str);
+         return FALSE;
+      }
+   }
+
+   strlcpy(str2, loc("Submit"), sizeof(str2));
+   if (!is_command_allowed(lbs, str2, 0)) {
+      snprintf(str, sizeof(str), loc("Error: Command \"<b>%s</b>\" not allowed"), loc("Import"));
+      show_error(str);
+      return FALSE;
+   }
+
+   return TRUE;
+}
+
 void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary, int length) {
    int n_att;
    char *pinit, *p;
@@ -28561,6 +29273,10 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
             /* attachment names from previous uploads */
             n_att = atoi(item + 10) + 1;
          }
+
+         if ((strncmp(item, "csvfile", 7) == 0 || strncmp(item, "xmlfile", 7) == 0 ||
+              strncmp(item, "attfile", 7) == 0) && lbs == NULL)
+            return;                      /* invalid request, files need a logbook */
 
          if (strncmp(item, "csvfile", 7) == 0 || strncmp(item, "xmlfile", 7) == 0) {
             /* evaluate CSV/XML import file */
@@ -28605,6 +29321,8 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
 
                /* import CSV/XML file */
                if (file_name[0] && !(isparam("cmd") && strieq(getparam("cmd"), loc("Cancel")))) {
+                  if (!check_import_access(lbs))
+                     return;
                   if (strncmp(item, "csvfile", 7) == 0) {
                      setparam("csvfile", file_name);
                      csv_import(lbs, string, file_name);
@@ -28617,8 +29335,11 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
                }
 
                string = strstr(p, boundary) + strlen(boundary);
-            } else
+            } else {
+               if (strstr(string, boundary) == NULL)
+                  return;                /* invalid request */
                string = strstr(string, boundary) + strlen(boundary);
+            }
 
          } else if (strncmp(item, "attfile", 7) == 0) {
             /* evaluate file attachment */
@@ -28758,8 +29479,11 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
                }
 
                string = strstr(p, boundary) + strlen(boundary);
-            } else
+            } else {
+               if (strstr(string, boundary) == NULL)
+                  return;                /* invalid request */
                string = strstr(string, boundary) + strlen(boundary);
+            }
          } else {
             p = string;
             if (strstr(p, "\r\n\r\n"))
@@ -28778,6 +29502,7 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
                      return;
                   }
                   strlcpy(_mtext, p, sizeof(_mtext));
+                  strip_markers(_mtext);
                   if (strstr(_mtext, boundary))
                      *strstr(_mtext, boundary) = 0;
                   ptmp = _mtext + (strlen(_mtext) - 1);
@@ -28831,7 +29556,28 @@ SSL *ka_ssl_con[N_MAX_CONNECTION];
 struct in_addr remote_addr[N_MAX_CONNECTION];
 char remote_host[N_MAX_CONNECTION][256];
 
-int process_http_request(const char *crequest, int i_conn) {
+/* Check if X-Forwarded-* headers from a peer can be trusted. If the [global] option
+   "Trusted proxies" is not set, all peers are trusted (compatible with previous versions).
+   Otherwise the peer address must be one of the listed IP addresses. */
+BOOL is_trusted_proxy(struct in_addr addr) {
+   char str[1000], peer[32];
+   char list[MAX_N_LIST][NAME_LENGTH];
+   int i, n;
+
+   if (!getcfg("global", "Trusted proxies", str, sizeof(str)) || str[0] == 0)
+      return TRUE;
+
+   strlcpy(peer, (char *) inet_ntoa(addr), sizeof(peer));
+   n = strbreak(str, list, MAX_N_LIST, ",", FALSE);
+   for (i = 0; i < n; i++)
+      if (strcmp(list[i], peer) == 0)
+         return TRUE;
+
+   return FALSE;
+}
+
+int process_http_request(const char *crequest, int i_conn, int received) {
+   /* 'received' is the number of valid bytes in crequest */
    int i, n, authorized, header_length, content_length, strsize;
    char str2[1000], url[2000], format[256], cookie[256], boundary[256],
            list[1000], theme[256], host_list[MAX_N_LIST][NAME_LENGTH], logbook[256], logbook_enc[256],
@@ -28850,8 +29596,8 @@ int process_http_request(const char *crequest, int i_conn) {
    if (!strchr(crequest, '\r'))
       return 0;
 
+   boundary[0] = 0;
    content_length = header_length = 0;
-   strsize = strlen(crequest) + 1001;
 
    /* extract header length */
    if (strstr(crequest, "\r\n\r\n"))
@@ -28864,15 +29610,23 @@ int process_http_request(const char *crequest, int i_conn) {
    }
 
    /* extract content length */
-   if (strcasestr(crequest, "Content-Length:")) {
+   if (strcasestr(crequest, "Content-Length:"))
       content_length = atoi(strcasestr(crequest, "Content-Length:") + 15);
+   if (content_length < 0 || content_length > received)
+      content_length = 0;
 
-      strsize = content_length + header_length + 15;
-   }
-
-   str = (char *)xmalloc(strsize);
-   request = (char *)xmalloc(strsize);
-   memcpy(request, crequest, strsize);
+   /* copy request, never read beyond the received data */
+   n = header_length + content_length;
+   if (n > received)
+      n = received;
+   if ((int) strlen(crequest) > n)
+      n = strlen(crequest);
+   if (n > received)
+      n = received;
+   strsize = n + 10000;
+   str = (char *)xcalloc(strsize, 1);
+   request = (char *)xcalloc(strsize, 1);
+   memcpy(request, crequest, n);
 
    if (get_verbose() < VERBOSE_DEBUG) {
       if (get_verbose() > 0) {
@@ -28971,8 +29725,11 @@ int process_http_request(const char *crequest, int i_conn) {
          *strchr(http_host, '\r') = 0;
    }
 
+   /* X-Forwarded-* headers are only evaluated if the request comes from a trusted proxy */
+   BOOL trusted_proxy = is_trusted_proxy(rem_addr);
+
    /* extract X-Forwarded-Host, overwrite "Host:" if found */
-   if ((p = stristr(request, "X-Forwarded-Host:")) != NULL) {
+   if (trusted_proxy && (p = stristr(request, "X-Forwarded-Host:")) != NULL) {
       p += 17;
       while (*p && *p == ' ')
          p++;
@@ -28983,7 +29740,7 @@ int process_http_request(const char *crequest, int i_conn) {
 
    /* extract X-Forwarded-User into http_user if Authentication==Webserver */
    http_user[0] = 0;
-   if ((p = stristr(request, "X-Forwarded-User:")) != NULL) {
+   if (trusted_proxy && (p = stristr(request, "X-Forwarded-User:")) != NULL) {
       p += 17;
       while (*p && *p == ' ')
          p++;
@@ -28993,7 +29750,7 @@ int process_http_request(const char *crequest, int i_conn) {
    }
 
    /* extract "X-Forwarded-For:" */
-   if ((p = stristr(request, "X-Forwarded-For:")) != NULL) {
+   if (trusted_proxy && (p = stristr(request, "X-Forwarded-For:")) != NULL) {
       p += 16;
       while (*p && *p == ' ')
          p++;
@@ -29009,13 +29766,13 @@ int process_http_request(const char *crequest, int i_conn) {
       if (getcfg("global", "Resolve host names", str, strsize) && atoi(str) == 1) {
          phe = gethostbyaddr((char *) &rem_addr, 4, PF_INET);
          if (phe != NULL)
-            strcpy(remote_host[i_conn], phe->h_name);
+            strlcpy(remote_host[i_conn], phe->h_name, sizeof(remote_host[i_conn]));
          else
-            strcpy(remote_host[i_conn], (char *) inet_ntoa(rem_addr));
+            strlcpy(remote_host[i_conn], (char *) inet_ntoa(rem_addr), sizeof(remote_host[i_conn]));
       } else
-         strcpy(remote_host[i_conn], (char *) inet_ntoa(rem_addr));
+         strlcpy(remote_host[i_conn], (char *) inet_ntoa(rem_addr), sizeof(remote_host[i_conn]));
 
-      strcpy(rem_host, remote_host[i_conn]);
+      strlcpy(rem_host, remote_host[i_conn], sizeof(rem_host));
    }
 
    if (_logging_level > 3) {
@@ -29023,6 +29780,13 @@ int process_http_request(const char *crequest, int i_conn) {
       if (strchr(str, '\r'))
          *strchr(str, '\r') = 0;
       write_logfile(NULL, str);
+   }
+
+   /* a HEAD request is processed like GET, send_return() then sends only the header */
+   if (strncmp(request, "HEAD ", 5) == 0) {
+      memmove(request + 3, request + 4, strlen(request + 4) + 1);
+      memcpy(request, "GET", 3);
+      head_request = TRUE;
    }
 
    memset(return_buffer, 0, return_buffer_size);
@@ -29042,10 +29806,10 @@ int process_http_request(const char *crequest, int i_conn) {
    /* extract logbook */
    if (strchr(request, '/') == NULL || strchr(request, '\r') == NULL || strcasestr(request, "HTTP") == NULL) {
       /* invalid request, make valid */
-      strcpy(str, "GET / HTTP/1.0\r\n\r\n");
+      static const char valid_request[] = "GET / HTTP/1.0\r\n\r\n";
       xfree(str);
       xfree(request);
-      return process_http_request(str, i_conn);
+      return process_http_request(valid_request, i_conn, (int) strlen(valid_request));
    }
 
    /* initialize topgroups */
@@ -29054,7 +29818,7 @@ int process_http_request(const char *crequest, int i_conn) {
    p = strchr(request, '/') + 1;
 
    /* check for ../.. to avoid serving of files on top of the elog directory */
-   for (i = 0; p[i] && p[i] != ' ' && p[i] != '?' && i < (int) sizeof(url); i++)
+   for (i = 0; p[i] && p[i] != ' ' && p[i] != '?' && i < (int) sizeof(url) - 1; i++)
       url[i] = p[i];
    url[i] = 0;
 
@@ -29068,7 +29832,7 @@ int process_http_request(const char *crequest, int i_conn) {
    }
 
    /* check if file is in scripts directory or in its subdirs */
-   for (i = 0; p[i] && p[i] != ' ' && p[i] != '?' && i < (int) sizeof(url); i++)
+   for (i = 0; p[i] && p[i] != ' ' && p[i] != '?' && i < (int) sizeof(url) - 1; i++)
       url[i] = (p[i] == '/') ? DIR_SEPARATOR : p[i];
    url[i] = 0;
    if (strchr(url, '.')) {
@@ -29096,7 +29860,7 @@ int process_http_request(const char *crequest, int i_conn) {
    }
 
    logbook[0] = 0;
-   for (i = 0; *p && *p != '/' && *p != '?' && *p != ' ' && i < (int) sizeof(logbook); i++)
+   for (i = 0; *p && *p != '/' && *p != '?' && *p != ' ' && i < (int) sizeof(logbook) - 1; i++)
       logbook[i] = *p++;
    logbook[i] = 0;
    strcpy(logbook_enc, logbook);
@@ -29118,7 +29882,7 @@ int process_http_request(const char *crequest, int i_conn) {
    /* check for trailing '/' after logbook/ID */
    if (logbook[0] && *p == '/' && *(p + 1) != ' ') {
       sprintf(url, "%s", logbook_enc);
-      for (i = strlen(url); *p && *p != ' ' && i < (int) sizeof(url); i++)
+      for (i = strlen(url); *p && *p != ' ' && i < (int) sizeof(url) - 1; i++)
          url[i] = *p++;
       url[i] = 0;
       if (*(p - 1) == '/') {
@@ -29133,7 +29897,7 @@ int process_http_request(const char *crequest, int i_conn) {
 
    /* check for invalid URL in the form "http:/server//path" */
    if (!logbook[0] && *p == '/') {
-      for (i = 0; *p && *p != ' ' && i < (int) sizeof(url); i++)
+      for (i = 0; *p && *p != ' ' && i < (int) sizeof(url) - 1; i++)
          url[i] = *p++;
       url[i] = 0;
       strencode2(str2, url, sizeof(str2));
@@ -29275,7 +30039,7 @@ int process_http_request(const char *crequest, int i_conn) {
                break;
             }
          }
-         if (host_list[i][strlen(host_list[i]) - 1] == '.') {
+         if (host_list[i][0] && host_list[i][strlen(host_list[i]) - 1] == '.') {
             strcpy(str, rem_host_ip);
             if (strlen(str) > strlen(host_list[i]))
                str[strlen(host_list[i])] = 0;
@@ -29315,7 +30079,7 @@ int process_http_request(const char *crequest, int i_conn) {
                break;
             }
          }
-         if (host_list[i][strlen(host_list[i]) - 1] == '.') {
+         if (host_list[i][0] && host_list[i][strlen(host_list[i]) - 1] == '.') {
             strcpy(str, rem_host_ip);
             if (strlen(str) > strlen(host_list[i]))
                str[strlen(host_list[i])] = 0;
@@ -29347,6 +30111,8 @@ int process_http_request(const char *crequest, int i_conn) {
          show_http_header(NULL, FALSE, NULL, 200);
          rsputs(loc("Cloning not allowed. Set \"Allow clone = 1\" to enable cloning."));
          rsputs("\r\n");
+         xfree(str);
+         xfree(request);
          return 1;
       }
    } else if (stricmp(global_cmd, "gettimedate") == 0) {
@@ -29438,6 +30204,10 @@ void send_return(int s, const char *net_buffer)
    if (!_ssl_flag)
       ssl_con = NULL;
 
+   /* header of a HEAD request was already sent by flush_return_buffer() */
+   if (head_request && head_sent)
+      return;
+
    if (return_length != -1) {
       if (return_length == 0)
          return_length = strlen_retbuf;
@@ -29467,7 +30237,8 @@ void send_return(int s, const char *net_buffer)
             sprintf(header_buffer + header_length, "\r\nContent-Length: %d\r\n\r\n", length);
 
             send_with_timeout(ssl_con, s, header_buffer, strlen(header_buffer));
-            send_with_timeout(ssl_con, s, p + 4, length);
+            if (!head_request)
+               send_with_timeout(ssl_con, s, p + 4, length);
 
             if (get_verbose() < VERBOSE_DEBUG) {
                if (get_verbose() > 0)
@@ -29502,14 +30273,20 @@ void send_return(int s, const char *net_buffer)
                   header_length = sizeof(header_buffer) - 100;
                memcpy(header_buffer, return_buffer, header_length);
                sprintf(header_buffer + header_length, "\r\nConnection: Close\r\n\r\n");
-            }
 
-            send_with_timeout(ssl_con, s, header_buffer, strlen(header_buffer));
-            send_with_timeout(ssl_con, s, p + 4, length);
+               send_with_timeout(ssl_con, s, header_buffer, strlen(header_buffer));
+               if (!head_request)
+                  send_with_timeout(ssl_con, s, p + 4, length);
+            } else if (!head_request)
+               send_with_timeout(ssl_con, s, return_buffer, return_length);
 
          } else {
 
-            send_with_timeout(ssl_con, s, return_buffer, return_length);
+            p = strstr(return_buffer, "\r\n\r\n");
+            if (head_request && p != NULL)
+               send_with_timeout(ssl_con, s, return_buffer, (int) (p - return_buffer) + 4);
+            else if (!head_request)
+               send_with_timeout(ssl_con, s, return_buffer, return_length);
 
          }
 
@@ -29586,8 +30363,8 @@ void check_cron()
 
    i = 0;
    p = strtok(str, " ");
-   while (p) {
-      strcpy(cron[i++], p);
+   while (p && i < 5) {
+      strlcpy(cron[i++], p, sizeof(cron[0]));
       p = strtok(NULL, " ");
    }
 
@@ -30006,43 +30783,49 @@ void server_loop(void) {
    strlcpy(str, resource_dir, sizeof(str));
    strlcat(str, "scripts", sizeof(str));
    strlcat(str, DIR_SEPARATOR_STR, sizeof(str));
-   strlcat(str, "ckeditor/ckeditor.js", sizeof(str));
+   strlcat(str, "ckeditor/ckeditor5.umd.js", sizeof(str));
    ckedit_exist = exist_file(str);
    if (ckedit_exist)
-      eprintf("CKeditor detected\n");
-   else
-      eprintf("CKeditor NOT detected\n");
+      eprintf("CKEditor 5 detected\n");
+   else {
+      eprintf("CKEditor 5 NOT detected in \"%s\"\n", str);
+      /* old CKEditor 4 installation from a previous version of elogd */
+      strlcpy(str, resource_dir, sizeof(str));
+      strlcat(str, "scripts", sizeof(str));
+      strlcat(str, DIR_SEPARATOR_STR, sizeof(str));
+      strlcat(str, "ckeditor/ckeditor.js", sizeof(str));
+      if (exist_file(str))
+         eprintf("Found outdated CKEditor 4 in \"%s\". Please copy the \"scripts\" directory of "
+                 "this elogd version to \"%s\" or specify the resource directory with \"-s\"\n",
+                 str, resource_dir);
+   }
 
-   /* check for ImageMagick */
-   strlcpy(_convert_cmd, "convert", sizeof(_convert_cmd));
-   strlcpy(_identify_cmd, "identify", sizeof(_convert_cmd));
-   sprintf(str, "%s -version", _convert_cmd);
-   my_shell(str, str, sizeof(str));
-   image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
-   if (!image_magick_exist) {
-      strlcpy(_convert_cmd, "/usr/bin/convert", sizeof(_convert_cmd));
-      strlcpy(_identify_cmd, "/usr/bin/identify", sizeof(_convert_cmd));
-      sprintf(str, "%s -version", _convert_cmd);
-      my_shell(str, str, sizeof(str));
-      image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
-   }
-   if (!image_magick_exist) {
-      strlcpy(_convert_cmd, "/usr/local/bin/convert", sizeof(_convert_cmd));
-      strlcpy(_identify_cmd, "/usr/local/bin/identify", sizeof(_convert_cmd));
-      sprintf(str, "%s -version", _convert_cmd);
-      my_shell(str, str, sizeof(str));
-      image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
-   }
-   if (!image_magick_exist) {
-      strlcpy(_convert_cmd, "/opt/local/bin/convert", sizeof(_convert_cmd));
-      strlcpy(_identify_cmd, "/opt/local/bin/identify", sizeof(_convert_cmd));
-      sprintf(str, "%s -version", _convert_cmd);
-      my_shell(str, str, sizeof(str));
-      image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
+   /* check for ImageMagick, prefer "magick" of ImageMagick 7, where "convert"
+      and "identify" are deprecated and print a warning, then fall back to
+      "convert" and "identify" of ImageMagick 6 */
+   {
+      const char *im_dir[] = {"", "/usr/bin/", "/usr/local/bin/", "/opt/homebrew/bin/", "/opt/local/bin/"};
+      int n_dir = sizeof(im_dir) / sizeof(im_dir[0]);
+
+      image_magick_exist = FALSE;
+      for (int v = 7; v >= 6 && !image_magick_exist; v--) {
+         for (i = 0; i < n_dir && !image_magick_exist; i++) {
+            if (v == 7) {
+               snprintf(_convert_cmd, sizeof(_convert_cmd), "%smagick", im_dir[i]);
+               snprintf(_identify_cmd, sizeof(_identify_cmd), "%smagick identify", im_dir[i]);
+            } else {
+               snprintf(_convert_cmd, sizeof(_convert_cmd), "%sconvert", im_dir[i]);
+               snprintf(_identify_cmd, sizeof(_identify_cmd), "%sidentify", im_dir[i]);
+            }
+            snprintf(str, sizeof(str), "%s -version", _convert_cmd);
+            my_shell(str, str, sizeof(str));
+            image_magick_exist = (strcasestr(str, "ImageMagick") != NULL);
+         }
+      }
    }
 
    if (image_magick_exist)
-      eprintf("ImageMagick detected\n");
+      eprintf("ImageMagick detected, using \"%s\"\n", _convert_cmd);
    else
       eprintf("ImageMagick NOT detected. Image scaling will not work.\n");
 
@@ -30135,9 +30918,8 @@ void server_loop(void) {
                if (SSL_accept(_ssl_con) < 0) {
                   if (get_verbose() >= VERBOSE_INFO)
                      eprintf("SSL_accept failed\n");
+                  SSL_free(_ssl_con);
                   closesocket(_sock);
-                  ka_sock[i_conn] = 0;
-                  ka_ssl_con[i_conn] = NULL;
                   _ssl_con = NULL;
                   continue;
                }
@@ -30242,7 +31024,7 @@ void server_loop(void) {
                         if (FD_ISSET(_sock, &readfds)) {
 #ifdef HAVE_SSL
                            if (_ssl_flag) {
-                              i = SSL_read(_ssl_con, net_buffer + len, net_buffer_size - len);
+                              i = SSL_read(_ssl_con, net_buffer + len, net_buffer_size - len - 1);
                               if (i <= 0) {
                                  int ssl_error = SSL_get_error(_ssl_con, i);
                                  if (ssl_error == SSL_ERROR_WANT_READ ||
@@ -30251,7 +31033,7 @@ void server_loop(void) {
                               }
                            } else
 #endif
-                              i = recv(_sock, net_buffer + len, net_buffer_size - len, 0);
+                              i = recv(_sock, net_buffer + len, net_buffer_size - len - 1, 0);
 
                            if (get_verbose() == VERBOSE_URL)
                               eprintf("Connection #%d received %d bytes on socket %d\n", i_conn, i, _sock);
@@ -30270,11 +31052,13 @@ void server_loop(void) {
                            break;
                         }
 
-                        if (i > 0)
+                        if (i > 0) {
                            len += i;
+                           net_buffer[len] = 0; /* keep buffer terminated, it might contain old data */
+                        }
 
                         /* check if net_buffer needs to be increased */
-                        if (len == net_buffer_size) {
+                        if (len >= net_buffer_size - 1) {
                            net_buffer = (char *)xrealloc(net_buffer, net_buffer_size + 100000);
                            if (net_buffer == NULL) {
                               sprintf(str,
@@ -30306,7 +31090,7 @@ void server_loop(void) {
                   more_requests = 0;
 
                   pend = NULL;
-                  if (strncmp(net_buffer, "GET", 3) == 0 && strncmp(net_buffer, "POST", 4) != 0) {
+                  if (strncmp(net_buffer, "GET", 3) == 0 || strncmp(net_buffer, "HEAD ", 5) == 0) {
                      if (len > 4 && strstr(net_buffer, "\r\n\r\n") != NULL) {
                         pend = strstr(net_buffer, "\r\n\r\n") + 4;
                         break;
@@ -30319,8 +31103,12 @@ void server_loop(void) {
                      if (header_length == 0) {
                         /* extract logbook */
                         strlcpy(str, net_buffer + 6, sizeof(str));
-                        if (strcasestr(str, "HTTP"))
-                           *(strcasestr(str, "HTTP") - 1) = 0;
+                        if (strcasestr(str, "HTTP")) {
+                           if (strcasestr(str, "HTTP") > str)
+                              *(strcasestr(str, "HTTP") - 1) = 0;
+                           else
+                              str[0] = 0;
+                        }
                         strlcpy(logbook, str, sizeof(logbook));
                         strlcpy(logbook_enc, str, sizeof(logbook));
                         url_decode(logbook);
@@ -30355,10 +31143,10 @@ void server_loop(void) {
                               if (FD_ISSET(_sock, &readfds)) {
 #ifdef HAVE_SSL
                                  if (_ssl_flag)
-                                    i = SSL_read(_ssl_con, net_buffer, net_buffer_size);
+                                    i = SSL_read(_ssl_con, net_buffer, net_buffer_size - 1);
                                  else
 #endif
-                                    i = recv(_sock, net_buffer, net_buffer_size, 0);
+                                    i = recv(_sock, net_buffer, net_buffer_size - 1, 0);
                               } else
                                  break;
                            } while (i > 0);
@@ -30382,6 +31170,8 @@ void server_loop(void) {
 #else
                            send_return(_sock, net_buffer);
 #endif
+                           /* the request body has been discarded, so do not process it */
+                           broken = TRUE;
                            break;
                         }
                      }
@@ -30391,16 +31181,6 @@ void server_loop(void) {
                         break;
                      }
 
-                  } else if (strcasestr(net_buffer, "HEAD") != NULL) {
-                     /* just return header */
-                     rsprintf("HTTP/1.1 200 OK\r\n");
-                     rsprintf("Server: ELOG HTTP %s-%s\r\n", VERSION, git_revision());
-                     rsprintf("X-Frame-Options: SAMEORIGIN\r\n");
-                     rsprintf("Connection: close\r\n");
-                     rsprintf("Content-Type: text/html\r\n\r\n");
-                     keep_alive = FALSE;
-                     return_length = strlen_retbuf + 1;
-                     break;
                   } else if (strcasestr(net_buffer, "OPTIONS") != NULL) {
                      return_length = -1;
                      break;
@@ -30430,7 +31210,8 @@ void server_loop(void) {
                }
 
                /* now process HTTP request and put the result into the return_buffer */
-               if (process_http_request(net_buffer, i_conn)) {
+               head_request = head_sent = FALSE;
+               if (process_http_request(net_buffer, i_conn, len)) {
 
                   /* send back the return_buffer to the browser */
 #ifdef HAVE_SSL
@@ -30663,7 +31444,7 @@ int read_password(char *pwd, int size) {
                str[--n] = 0;
                eprintf("\b \b");
             }
-         } else {
+         } else if (n < (int) sizeof(str) - 1) {
             str[n++] = c;
             eprintf("*");
          }

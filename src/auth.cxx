@@ -215,6 +215,8 @@ int ldap_init(LOGBOOK *lbs, char *error_str, int error_size)
    char str[512], ldap_server[256];
    int ii, version;
    
+   str[0] = 0;
+
    // Read Config file
    if (getcfg(lbs->name, "LDAP server", ldap_server, sizeof(ldap_server))) {
       strlcpy(str, ldap_server, sizeof(str));
@@ -268,6 +270,7 @@ int auth_verify_password_ldap(LOGBOOK *lbs, const char *user, const char *passwo
    
    ldap_ld = NULL;
    memset(&ldap_bindDN[0], 0, sizeof(ldap_bindDN));
+   str[0] = 0;
 
    if (!strcmp(password, "")) {
       strlcpy(error_str, "<b>LDAP authentication failed, no password provided</b>", error_size);
@@ -283,7 +286,7 @@ int auth_verify_password_ldap(LOGBOOK *lbs, const char *user, const char *passwo
    
    // Form LDAP bind DN (distinguished name):
    // login_attr=user,ldap_userbase, e.g. uid=tuser,ou=People,dc=example,dc=org
-   sprintf(ldap_bindDN,"%s=%s,%s",ldap_login_attr,user,ldap_userbase);
+   snprintf(ldap_bindDN, sizeof(ldap_bindDN), "%s=%s,%s", ldap_login_attr, user, ldap_userbase);
    
    strlcat(str, "Connecting as: ", sizeof(str));
    strlcat(str, ldap_bindDN, sizeof(str));
@@ -323,6 +326,9 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    struct timeval timeOut = {3,0}; // 3 second connection/search timeout
                                    // zerotime.tv_sec = zerotime.tv_usec = 0L;
    
+   str[0] = 0;
+   usergn[0] = usersn[0] = useremail[0] = 0;
+
    write_logfile(lbs, "New user: getting userdata from LDAP...");
    
    if(!ldap_init(lbs,error_str,error_size)) {
@@ -342,7 +348,7 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    }
    
    // form LDAP filter to find the user;
-   sprintf(filter, "(%s=%s)", ldap_login_attr, user);
+   snprintf(filter, sizeof(filter), "(%s=%s)", ldap_login_attr, user);
    
    // below based on: http://www.djack.com.pl/modules.php?name=FAQ&myfaq=yes&xmyfaq=yes&id_cat=7&id=183 (code errors!)
    // AND on: http://www-archive.mozilla.org/directory/csdk-docs/example.htm
@@ -395,13 +401,13 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    ldap_msgfree(result);
    ldap_unbind(ldap_ld);
    
-   sprintf(fullname, "%s %s", usergn, usersn);
+   snprintf(fullname, sizeof(fullname), "%s %s", usergn, usersn);
    
    // Add user from LDAP in the local password file
    // do not allow HTML in user name
    strencode2(user_enc, user, sizeof(user_enc));
    
-   sprintf(lbs_str, "/list/user[name=%s]", user_enc);
+   snprintf(lbs_str, sizeof(lbs_str), "/list/user[name=%s]", user_enc);
    node = mxml_find_node(lbs->pwd_xml_tree, lbs_str);
    node = mxml_find_node(lbs->pwd_xml_tree, "/list");
    if (!node) {
@@ -411,12 +417,12 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    node = mxml_add_node(node, "user", NULL);
    mxml_add_node(node, "name", user_enc); // add user login from LDAP;
    
-   do_crypt(password, user_str, sizeof(str));
+   do_crypt(password, user_str, sizeof(user_str));
    npwd = mxml_add_node(node, "password", user_str); // add user password;
    
    if (npwd) mxml_add_attribute(npwd, "encoding", "SHA256"); // user password is encoded;
    
-   strencode2(user_str, fullname, sizeof(str));  // add full user name from LDAP;
+   strencode2(user_str, fullname, sizeof(user_str));  // add full user name from LDAP;
    mxml_add_node(node, "full_name", user_str);
    
    mxml_add_node(node, "last_logout", "0");      // last logout;
@@ -425,7 +431,7 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    mxml_add_node(node, "email", useremail);      // add user email from LDAP;
    mxml_add_node(node, "inactive", "0");
    
-   sprintf(str,"New user: %s, %s added", user_enc, useremail);
+   snprintf(str, sizeof(str), "New user: %s, %s added", user_enc, useremail);
    write_logfile(lbs, str);
    return TRUE;
 }
@@ -464,7 +470,8 @@ int elog_conv(int num_msg, const struct pam_message **mess, struct pam_response 
    /* this is the password we got through the UI, this is put into the 
     * response, and given to pam_authenticate */
    if(!(resptok = strdup((const char *)my_data))) {
-      free(resp);
+      free(*resp);
+      *resp = NULL;
       return (PAM_BUF_ERR);
    }
 
@@ -491,7 +498,7 @@ int auth_verify_password_pam(LOGBOOK *lbs, const char *user, const char *passwor
    elog_pam_conv.appdata_ptr = (char *)password;
 
    /* start PAM auth procedure */
-   sprintf(str, "[PAM] Starting authentication for user %s", user);
+   snprintf(str, sizeof(str), "[PAM] Starting authentication for user %s", user);
    write_logfile(lbs, str);
    retval = pam_start("elogd", user, &elog_pam_conv, &pamh);
 
@@ -508,9 +515,9 @@ int auth_verify_password_pam(LOGBOOK *lbs, const char *user, const char *passwor
    verified = (retval == PAM_SUCCESS);
   
    if(verified) 
-      sprintf(str, "[PAM] Authentication successful for user %s", user);
+      snprintf(str, sizeof(str), "[PAM] Authentication successful for user %s", user);
    else
-      sprintf(str, "[PAM] Authentication not successful for user %s", user);
+      snprintf(str, sizeof(str), "[PAM] Authentication not successful for user %s", user);
    write_logfile(lbs, str);
 
    if(pam_end(pamh, retval) != PAM_SUCCESS) {
@@ -550,10 +557,10 @@ int auth_change_password_file(LOGBOOK * lbs, const char *user, const char *new_p
    if (lbs == NULL)
       lbs = get_first_lbs_with_global_passwd();
 
-   if (!lbs->pwd_xml_tree)
+   if (lbs == NULL || !lbs->pwd_xml_tree)
       return FALSE;
 
-   sprintf(str, "/list/user[name=%s]/password", user);
+   snprintf(str, sizeof(str), "/list/user[name=%s]/password", user);
    node = mxml_find_node(lbs->pwd_xml_tree, str);
    if (node == NULL)
       return FALSE;

@@ -1,7 +1,7 @@
 #
 # German translation by stefan.ritt@psi.ch
 # A more recent version may be available at:
-# https://bitbucket.org/ritt/elog
+# https://gitea.psi.ch/ritt/elog
 #
 # Use following command to generate the UTF-8 file:
 # $ iconv -f iso-8859-1 -t UTF-8 eloglang.german >eloglang.german_UTF8

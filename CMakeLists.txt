@@ -12,21 +12,35 @@ option(USE_KRB5 "Use Kerberos library for authentication" OFF)
 option(USE_LDAP "Use LDAP library for authentication" OFF)
 option(USE_PAM  "Use PAM library for authentication" OFF)
 
-# install directory
-set(CMAKE_INSTALL_PREFIX /usr/local)
-set(ELOGDIR  ${CMAKE_INSTALL_PREFIX}/elog)
-set(RCDIR    /etc/rc.d/init.d)
-set(SRVDIR   /usr/lib/systemd/system)
+# install directory: programs in <prefix>/bin and sbin, data in <prefix>/elog
+if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+  set(CMAKE_INSTALL_PREFIX /usr/local CACHE PATH "Install prefix" FORCE)
+endif()
+set(ELOG_PREFIX ${CMAKE_INSTALL_PREFIX})
+set(ELOG_DIR    ${CMAKE_INSTALL_PREFIX}/elog)
+set(SYSTEMD_DIR /usr/lib/systemd/system)
+
+# version from src/elog-version.h
+file(STRINGS ${CMAKE_SOURCE_DIR}/src/elog-version.h ELOG_VERSION_LINE REGEX "#define VERSION ")
+string(REGEX MATCH "[0-9][0-9.]*" ELOG_VERSION "${ELOG_VERSION_LINE}")
+set(ELOG_RELEASE 1 CACHE STRING "Release number of the RPM and Debian packages")
 
 #----------------------------------
 
 include_directories(${CMAKE_SOURCE_DIR}/mxml)
 
 # default compiler flags
-if (MSVC)
-  add_compile_options(/D_CRT_SECURE_WARNINGS /wd4005 /wd4244 /wd4267 /wd4996 /nologo)
-else()
-  add_compile_options(-W -Wall -Wno-deprecated-declarations)
+add_compile_options(-W -Wall -Wno-deprecated-declarations)
+
+# Windows is built with MinGW-w64, usually cross-compiled with
+# -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake
+if (WIN32)
+  # C99 conforming printf/snprintf, Windows 7 API level
+  add_compile_definitions(__USE_MINGW_ANSI_STDIO=1 _WIN32_WINNT=0x0601 WINVER=0x0601)
+  # regex.h and regex.c from src/, Windows has no POSIX regex library
+  include_directories(${CMAKE_SOURCE_DIR}/src)
+  # link C/C++ runtime statically, so that no MinGW DLLs are needed
+  add_link_options(-static -static-libgcc -static-libstdc++)
 endif()
 
 # optional address sanitizer, outcomment to turn on
@@ -40,7 +54,7 @@ find_package(Git)
 set(GIT_REVISION ${CMAKE_SOURCE_DIR}/src/git-revision.h)
 
 # disable warnings for regex.c
-set_source_files_properties(${CMAKE_SOURCE_DIR}/src/regex.c PROPERTIES COMPILE_FLAGS -w)
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/regex.c PROPERTIES COMPILE_FLAGS "-w -std=gnu89")
 
 # Package finders
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/cmake)
@@ -55,8 +69,8 @@ endif (USE_SSL)
 # optional KRB5 library
 if (USE_KRB5)
   add_definitions(-DHAVE_KRB5)
-  find_package(KRB5 REQUIRED)
-  include_directories(${KERBROS5_INCLUDE_DIR})
+  find_package(Krb5 REQUIRED)
+  include_directories(${KRB5_INCLUDE_DIRS})
 endif (USE_KRB5)
 
 # optional LDAP library
@@ -75,24 +89,16 @@ endif (USE_PAM)
 
 set(GIT_REVISION_TMP ${GIT_REVISION}.tmp)
 
-if (WIN32)
-add_custom_target(git_revision_h
-  COMMAND ${CMAKE_SOURCE_DIR}/makegit.bat
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
-  COMMAND ${CMAKE_COMMAND} -E remove ${GIT_REVISION_TMP}
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/
-)
-else(WIN32)
 add_custom_target(git_revision_h
   COMMAND ${CMAKE_SOURCE_DIR}/makegit > ${GIT_REVISION_TMP}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
   COMMAND ${CMAKE_COMMAND} -E remove ${GIT_REVISION_TMP}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/
 )
-endif()
 
 add_executable(elogd 
   ${CMAKE_SOURCE_DIR}/src/elogd.cxx
+  ${CMAKE_SOURCE_DIR}/src/elog-image.cxx
   ${CMAKE_SOURCE_DIR}/src/auth.cxx
   ${CMAKE_SOURCE_DIR}/src/history.cxx
   ${CMAKE_SOURCE_DIR}/mxml/mxml.cxx
@@ -100,17 +106,39 @@ add_executable(elogd
   ${CMAKE_SOURCE_DIR}/src/crypt.cxx
 )
 
-if (WIN32)
-target_sources(elog PRIVATE
-   ${CMAKE_SOURCE_DIR}/src/regex.c
-)
-endif()
-
 add_executable(elog
   ${CMAKE_SOURCE_DIR}/src/elog.cxx
   ${CMAKE_SOURCE_DIR}/src/crypt.cxx
   ${CMAKE_SOURCE_DIR}/src/strlcpy.cxx
 )
+
+# elconv converts old logbook files, it uses Unix network functions
+if (NOT WIN32)
+  add_executable(elconv ${CMAKE_SOURCE_DIR}/src/elconv.cxx)
+endif()
+
+# "make loc" (or "cmake --build build --target loc") adds new strings from
+# elogd.cxx to all language files in resources/. locext has to run on the
+# build machine, so this target is not available when cross-compiling.
+if (NOT CMAKE_CROSSCOMPILING)
+  add_executable(locext EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/src/locext.cxx)
+  file(GLOB LANGUAGE_FILES ${CMAKE_SOURCE_DIR}/resources/eloglang*)
+  set(LOC_COMMANDS "")
+  foreach(lang ${LANGUAGE_FILES})
+    list(APPEND LOC_COMMANDS COMMAND $<TARGET_FILE:locext> src/elogd.cxx ${lang})
+  endforeach()
+  add_custom_target(loc ${LOC_COMMANDS}
+    DEPENDS locext
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    COMMENT "Updating language files in resources/"
+  )
+endif()
+
+if (WIN32)
+target_sources(elogd PRIVATE
+   ${CMAKE_SOURCE_DIR}/src/regex.c
+)
+endif()
 
 add_dependencies(elogd git_revision_h)
 add_dependencies(elog git_revision_h)
@@ -130,43 +158,154 @@ if(USE_PAM)
 endif(USE_PAM)
 
 if (WIN32)
-   target_link_libraries(elogd wsock32 ws2_32)
-   target_link_libraries(elog wsock32 ws2_32)
+   target_link_libraries(elogd ws2_32 wsock32 advapi32 shlwapi crypt32 bcrypt)
+   target_link_libraries(elog ws2_32 wsock32 crypt32)
 endif()
 
-install(TARGETS elog 
-        DESTINATION bin)
-install(TARGETS elogd 
-        DESTINATION sbin)
-install(FILES ${CMAKE_SOURCE_DIR}/man/elog.1
-        DESTINATION man/man1)
-install(FILES ${CMAKE_SOURCE_DIR}/man/elogd.8
-        DESTINATION man/man8)
+#----------------------------------
+# installation ("make install" or "cmake --install build")
+
+install(TARGETS elog DESTINATION bin)
+install(TARGETS elogd DESTINATION sbin)
+install(FILES ${CMAKE_SOURCE_DIR}/man/elog.1 DESTINATION man/man1)
+install(FILES ${CMAKE_SOURCE_DIR}/man/elogd.8 DESTINATION man/man8)
+if (NOT WIN32)
+  install(TARGETS elconv DESTINATION bin)
+  install(FILES ${CMAKE_SOURCE_DIR}/man/elconv.1 DESTINATION man/man1)
+endif()
+
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
-        ${CMAKE_SOURCE_DIR}/resources
-        ${CMAKE_SOURCE_DIR}/themes
+                  ${CMAKE_SOURCE_DIR}/resources
+                  ${CMAKE_SOURCE_DIR}/themes
+        DESTINATION elog
         MESSAGE_NEVER
-        DESTINATION ${ELOGDIR})
-install(FILES ${CMAKE_SOURCE_DIR}/ssl/server.crt
-        ${CMAKE_SOURCE_DIR}/ssl/server.key
-        DESTINATION ${ELOGDIR}/ssl/)
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/logbooks/demo
-        MESSAGE_NEVER
-        DESTINATION ${ELOGDIR}/logbooks)
+        PATTERN ".DS_Store" EXCLUDE
+        PATTERN "*~" EXCLUDE)
+install(FILES ${CMAKE_SOURCE_DIR}/logbooks/demo/2001/011108a.log
+        DESTINATION elog/logbooks/demo/2001)
+install(FILES ${CMAKE_SOURCE_DIR}/elogd.cfg.example DESTINATION elog)
 
-# only install elogd.cfg if not existing
-set(COPY_ELOGD_CFG "cp -n ${CMAKE_SOURCE_DIR}/elogd.cfg.example ${ELOGDIR}/elogd.cfg")
-install(CODE "execute_process(COMMAND ${COPY_ELOGD_CFG})")
+# scripts run after installation and before removal
+configure_file(${CMAKE_SOURCE_DIR}/packaging/postinst.in ${CMAKE_BINARY_DIR}/packaging/postinst @ONLY)
+configure_file(${CMAKE_SOURCE_DIR}/packaging/prerm.in ${CMAKE_BINARY_DIR}/packaging/prerm @ONLY)
 
-
-if (${CMAKE_SYSTEM_NAME} MATCHES Darwin)
-install(FILES ${CMAKE_SOURCE_DIR}/elogd.plist
-        DESTINATION /Library/LaunchDaemons/ch.psi.elogd.plist)
-
-install(CODE "message(\"\nThe elogd service can be started with:\")")
-install(CODE "message(\"$ sudo launchctl bootstrap system /Library/LaunchDaemons/ch.psi.elogd.plist/elogd.plist\n\")")
-
-#install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -E cmake_echo_color --cyan 
-#  \"$ sudo launchctl load /Library/LaunchDaemons/ch.psi.elogd.plist\")")
+if (CMAKE_SYSTEM_NAME MATCHES Linux)
+  configure_file(${CMAKE_SOURCE_DIR}/packaging/elogd.service.in ${CMAKE_BINARY_DIR}/packaging/elogd.service @ONLY)
+  install(FILES ${CMAKE_BINARY_DIR}/packaging/elogd.service DESTINATION ${SYSTEMD_DIR})
 endif()
 
+if (CMAKE_SYSTEM_NAME MATCHES Darwin)
+  install(FILES ${CMAKE_SOURCE_DIR}/elogd.plist
+          DESTINATION /Library/LaunchDaemons
+          RENAME ch.psi.elogd.plist)
+endif()
+
+# for a direct installation (not for packages, which run it on the target
+# system), create the elog user, elogd.cfg and SSL certificate if missing
+if (NOT WIN32)
+  install(CODE "
+    if (\"\$ENV{DESTDIR}\" STREQUAL \"\")
+      execute_process(COMMAND sh ${CMAKE_BINARY_DIR}/packaging/postinst)
+    endif()
+  ")
+  if (CMAKE_SYSTEM_NAME MATCHES Linux)
+    install(CODE "message(\"\nThe elogd service can be started with:\n  sudo systemctl enable --now elogd\n\")")
+  elseif (CMAKE_SYSTEM_NAME MATCHES Darwin)
+    install(CODE "message(\"\nThe elogd service can be started with:\n  sudo launchctl bootstrap system /Library/LaunchDaemons/ch.psi.elogd.plist\n\")")
+  endif()
+endif()
+
+#----------------------------------
+# packages: "make dist" or "cmake --build build --target dist" creates
+# - on Linux: a Debian package (if dpkg is installed), an RPM package (if
+#   rpmbuild is installed) and a source archive elog-<version>-Source.tar.gz
+# - for Windows (MinGW-w64): the installer elog<version>.exe with NSIS
+
+set(CPACK_PACKAGE_NAME "elog")
+set(CPACK_PACKAGE_VERSION ${ELOG_VERSION})
+set(CPACK_PACKAGE_VENDOR "Paul Scherrer Institute")
+set(CPACK_PACKAGE_CONTACT "Stefan Ritt <stefan.ritt@psi.ch>")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "ELOG electronic logbook with integrated web server")
+set(CPACK_PACKAGE_DESCRIPTION "ELOG is an electronic logbook with integrated database and web server. \
+Entries are written, searched and shown with a web browser, and can contain \
+attributes, formatted text and file attachments.")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://elog.psi.ch/elog/")
+set(CPACK_RESOURCE_FILE_LICENSE ${CMAKE_SOURCE_DIR}/COPYING)
+set(CPACK_PACKAGING_INSTALL_PREFIX ${CMAKE_INSTALL_PREFIX})
+set(CPACK_SET_DESTDIR ON)
+set(CPACK_STRIP_FILES ON)
+
+# RPM
+set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
+set(CPACK_RPM_PACKAGE_RELEASE ${ELOG_RELEASE})
+set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
+set(CPACK_RPM_PACKAGE_LICENSE "GPLv2")
+set(CPACK_RPM_PACKAGE_GROUP "Applications/Internet")
+set(CPACK_RPM_PACKAGE_URL ${CPACK_PACKAGE_HOMEPAGE_URL})
+set(CPACK_RPM_PACKAGE_DESCRIPTION ${CPACK_PACKAGE_DESCRIPTION})
+set(CPACK_RPM_POST_INSTALL_SCRIPT_FILE ${CMAKE_BINARY_DIR}/packaging/postinst)
+set(CPACK_RPM_PRE_UNINSTALL_SCRIPT_FILE ${CMAKE_BINARY_DIR}/packaging/prerm)
+set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
+    ${CMAKE_INSTALL_PREFIX} ${CMAKE_INSTALL_PREFIX}/bin ${CMAKE_INSTALL_PREFIX}/sbin
+    ${CMAKE_INSTALL_PREFIX}/man ${CMAKE_INSTALL_PREFIX}/man/man1 ${CMAKE_INSTALL_PREFIX}/man/man8
+    /usr/lib/systemd /usr/lib/systemd/system)
+
+# Debian
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+set(CPACK_DEBIAN_PACKAGE_RELEASE ${ELOG_RELEASE})
+set(CPACK_DEBIAN_PACKAGE_SECTION "web")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "openssl")
+find_program(DPKG_SHLIBDEPS dpkg-shlibdeps)
+if (DPKG_SHLIBDEPS)
+  set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+endif()
+set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA ${CMAKE_BINARY_DIR}/packaging/postinst ${CMAKE_BINARY_DIR}/packaging/prerm)
+
+# source archive, without build directories and local files
+set(CPACK_SOURCE_GENERATOR "TGZ")
+set(CPACK_SOURCE_PACKAGE_FILE_NAME "elog-${ELOG_VERSION}-Source")
+set(CPACK_SOURCE_IGNORE_FILES
+    "/\\.git" "/\\.idea/" "/build.*/" "/cmake-build-.*/" "/xcode/" "/mkdocs/site/"
+    "\\.DS_Store$" "~$" "/src/git-revision\\.h$" "/compile_commands\\.json$")
+
+if (CMAKE_SYSTEM_NAME MATCHES Linux)
+  set(CPACK_GENERATOR "")
+  set(DIST_COMMANDS "")
+  find_program(DPKG dpkg)
+  if (DPKG)
+    list(APPEND CPACK_GENERATOR "DEB")
+  endif()
+  find_program(RPMBUILD rpmbuild)
+  if (RPMBUILD)
+    list(APPEND CPACK_GENERATOR "RPM")
+  endif()
+  if (CPACK_GENERATOR)
+    list(APPEND DIST_COMMANDS COMMAND ${CMAKE_CPACK_COMMAND} --config CPackConfig.cmake)
+  else()
+    message(STATUS "Neither dpkg nor rpmbuild found, \"dist\" creates only the source archive")
+  endif()
+  include(CPack)
+  add_custom_target(dist
+    ${DIST_COMMANDS}
+    COMMAND ${CMAKE_CPACK_COMMAND} --config CPackSourceConfig.cmake
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    COMMENT "Creating packages in ${CMAKE_BINARY_DIR}")
+  add_dependencies(dist elogd elog elconv)
+elseif (WIN32)
+  find_program(MAKENSIS makensis)
+  if (MAKENSIS)
+    add_custom_target(dist
+      COMMAND ${CMAKE_COMMAND} -E env LC_ALL=en_US.UTF-8
+              ${MAKENSIS} -V2 -DVERSION=${ELOG_VERSION} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+              -DOUTDIR=${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/elog.nsi
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+      COMMENT "Creating Windows installer in ${CMAKE_BINARY_DIR}")
+    add_dependencies(dist elogd elog)
+  endif()
+else()
+  include(CPack)
+  add_custom_target(dist
+    COMMAND ${CMAKE_CPACK_COMMAND} --config CPackSourceConfig.cmake
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    COMMENT "Creating source archive in ${CMAKE_BINARY_DIR}")
+endif()
