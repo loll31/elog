@@ -2078,8 +2078,9 @@ void compose_email_header(LOGBOOK *lbs, const char *subject, char *from, char *t
 
    memset(subject_enc, 0, sizeof(subject_enc));
 
+   /* look for non-ASCII characters, char is unsigned on ARM Linux */
    for (i = 0; i < (int) strlen(subject); i++)
-      if (subject[i] < 0)
+      if ((unsigned char) subject[i] > 127)
          break;
 
    if (i < (int) strlen(subject)) {
