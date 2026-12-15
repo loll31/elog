@@ -1,6 +1,7 @@
 # Builds the ELOG RPMs for Enterprise Linux 9 and 10 and Fedora, on x86_64 and aarch64,
-# installs each package and checks that elogd answers. For a version tag (v*), the RPMs
-# are attached to the GitHub release of the tag (created as draft if missing).
+# with the CMake packaging of the original ELOG (tools/build-rpm.sh), installs each
+# package and checks that elogd answers. For a version tag (v*), the RPMs are attached to
+# the GitHub release of the tag (created as draft if missing).
 name: RPM packages
 
 on:
@@ -9,8 +10,8 @@ on:
     # also checks the changes that affect the packages (workflow_dispatch is only
     # available for workflows of the default branch, which mirrors the original ELOG)
     branches: ['**']
-    paths: ['src/**', 'mxml', '.gitmodules', 'Makefile', 'rpm/**', 'tools/**', 'resources/**',
-            'themes/**', 'scripts/**', '.github/workflows/rpm.yml']
+    paths: ['src/**', 'mxml', '.gitmodules', 'CMakeLists.txt', 'cmake/**', 'packaging/**', 'tools/**',
+            'resources/**', 'themes/**', 'scripts/**', '.github/workflows/rpm.yml']
   workflow_dispatch:
 
 permissions:
@@ -40,24 +41,26 @@ jobs:
             dnf install -y dnf-plugins-core
             dnf config-manager --set-enabled crb
           fi
-          dnf install -y git rpm-build gcc-c++ make findutils \
+          dnf install -y git cmake make gcc-c++ rpm-build findutils \
               openssl-devel openldap-devel pam-devel krb5-devel
 
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0          # tags, for the version
+          fetch-depth: 0          # tags and the original ELOG commits, for the version
           submodules: recursive   # mxml
 
-      - name: Build the RPMs
+      - name: Build the RPM
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE/mxml"
-          rpm/build-rpm.sh
+          tools/build-rpm.sh
 
       - name: Install the package and start elogd
         run: |
-          dnf install -y rpm/out/RPMS/*/elog-*.rpm
+          # openssl creates the certificate of this host in the post-install script
+          dnf install -y openssl build/rpm/elog-*.rpm
           rpm -qi elog
+          ls /usr/local/elog/ssl
           command -v curl > /dev/null || dnf install -y curl
           /usr/local/sbin/elogd -c /usr/local/elog/elogd.cfg -p 8080 &
           sleep 3
@@ -66,10 +69,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: rpm-${{ matrix.distro.name }}-${{ matrix.arch.name }}
-          # the source package is the same for both architectures
-          path: |
-            rpm/out/RPMS/*/*.rpm
-            ${{ matrix.arch.name == 'x86_64' && 'rpm/out/SRPMS/*.rpm' || '' }}
+          path: build/rpm/*.rpm
           if-no-files-found: error
 
   release:

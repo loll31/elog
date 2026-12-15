@@ -57,7 +57,7 @@ on this commit (the build number starts again at 1 with a new original commit).
 in `build/release/3.1.6-38db190b_1`: the universal app in a disk image and in an installer
 package (installs into `/Applications`), the complete sources (with the `mxml` submodule) and
 their SHA-256 checksums. It refuses to run with uncommitted changes. When the tag is pushed,
-GitHub Actions builds the RPM packages and attaches them to the release (`rpm/`,
+GitHub Actions builds the RPM packages with the CMake packaging of ELOG and attaches them to the release (`tools/build-rpm.sh`,
 `.github/workflows/rpm.yml`).
 
 `ELOGMenu.xcodeproj` is included; it is generated from `project.yml` with
@@ -175,7 +175,7 @@ fichiers de release dans `build/release/3.1.6-38db190b_1` : l'app universelle da
 disque et dans un paquet d'installation (installe dans `/Applications`), les sources complètes
 (avec le sous-module `mxml`) et leurs empreintes SHA-256. Il refuse de tourner s'il y a des
 modifications non commitées. Quand le tag est poussé, GitHub Actions compile les paquets RPM et
-les ajoute à la release (`rpm/`, `.github/workflows/rpm.yml`).
+les ajoute à la release (`tools/build-rpm.sh` avec l'empaquetage CMake d'ELOG, `.github/workflows/rpm.yml`).
 
 `ELOGMenu.xcodeproj` est fourni ; il est généré à partir de `project.yml` avec
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`xcodegen generate`), qui n'est nécessaire
