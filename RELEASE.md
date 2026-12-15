@@ -42,6 +42,14 @@ cmake --build build
 ```
 
 - The build must not show any warnings.
+- Run the automatic checks of login, import, upload and the protection
+  against script injection. They start their own elogd on a free port
+  and must end with `"passed"`:
+
+```bash
+python3 tests/security_server.py build
+```
+
 - Start the new elogd with a test configuration and click through:
   list, new entry with attachments, edit, reply, find, the date picker,
   the configuration page, and the help page.
