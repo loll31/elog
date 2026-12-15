@@ -155,6 +155,11 @@ configuration guide). LDAP, Kerberos and PAM are part of macOS, so they add no d
   denies unknown PAM services, so an administrator has to create the `elogd` service once:
   `sudo cp /etc/pam.d/checkpw /etc/pam.d/elogd`.
 
+---
+
+ELOG © Stefan Ritt, Paul Scherrer Institut — GNU GPL v3.  
+macOS app and changes of this version © Loll31 — GNU GPL v3.
+
 ## Français
 
 `ELOG.app` embarque le serveur `elogd` et le pilote depuis une icône dans la barre de menu :
@@ -314,3 +319,8 @@ configuration d'ELOG). LDAP, Kerberos et PAM font partie de macOS : aucune dépe
 - **PAM** : connexion avec les comptes macOS de ce Mac (ou de l'annuaire auquel il est relié).
   macOS refuse les services PAM inconnus : un administrateur doit créer une fois le service
   `elogd` : `sudo cp /etc/pam.d/checkpw /etc/pam.d/elogd`.
+
+---
+
+ELOG © Stefan Ritt, Paul Scherrer Institut — GNU GPL v3.  
+App macOS et modifications de cette version © Loll31 — GNU GPL v3.

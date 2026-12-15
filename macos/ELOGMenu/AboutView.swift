@@ -52,6 +52,9 @@ struct AboutView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    Text(verbatim: "© Loll31 — GNU GPL v3")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } label: {
