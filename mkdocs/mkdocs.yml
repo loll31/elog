@@ -6,7 +6,21 @@ nav:
   - Home: index.md
   - User guide: userguide.md
   - Admin guide: adminguide.md
-  - Config file: config.md
+  - Config file:
+      - Overview: config.md
+      - Option index A–Z: config-az.md
+      - Global options: config-global.md
+      - Logbook groups: config-groups.md
+      - General logbook options: config-logbook.md
+      - Attributes: config-attributes.md
+      - Conditional attributes: config-conditions.md
+      - Substitution and formatting: config-subst.md
+      - Lists, search and browsing: config-lists.md
+      - Entries and attachments: config-editing.md
+      - Access control: config-access.md
+      - Email notification: config-email.md
+      - Themes: config-themes.md
+      - Mirroring: config-mirroring.md
   - FAQ: faq.md
   - Forum: forum.md
   - Wishlist: wishlist.md
@@ -26,6 +40,10 @@ theme:
     - search.suggest
     - search.highlight
     - search.share
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - content.code.copy
   palette:
     - scheme: default
       toggle:
@@ -35,6 +53,22 @@ theme:
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+
+hooks:
+  - hooks/option_index.py
+
+validation:
+  links:
+    anchors: warn
 
 plugins:
   - to-pdf

@@ -1,3 +1,3 @@
 # Forum
 
-A dedicated [discussion forum](https://elog.psi.ch/elogs/Forum) running elog itself is used for various feedback and questions around elog.
+A dedicated [discussion forum](https://elog.psi.ch/elogs/Forum), running ELOG itself, is used for feedback and questions about ELOG.

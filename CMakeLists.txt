@@ -134,6 +134,15 @@ if (NOT CMAKE_CROSSCOMPILING)
   )
 endif()
 
+# "make docs" (or "cmake --build build --target docs") creates the HTML
+# documentation from mkdocs/ in mkdocs/site and the PDF in mkdocs/site/pdf
+# with MkDocs, see cmake/docs.cmake
+add_custom_target(docs
+  COMMAND ${CMAKE_COMMAND} -DELOG_ROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/docs.cmake
+  VERBATIM
+  USES_TERMINAL
+)
+
 if (WIN32)
 target_sources(elogd PRIVATE
    ${CMAKE_SOURCE_DIR}/src/regex.c
