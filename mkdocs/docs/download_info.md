@@ -3,7 +3,7 @@
 ---
 
 ELOG is distributed both as source code and as precompiled binaries for
-various platforms. The current version is **3.1.6**. Bug fixes and new
+various platforms. The current version is **3.2.0**. Bug fixes and new
 features, which are sometimes implemented at the request of a user and
 sent to that user for testing, go directly into the git repository. The
 binary packages are named **`x.y.z-r`**, where **`r`** is the release
@@ -98,9 +98,9 @@ $ cmake -S . -B build
 $ cmake --build build --target dist
 ```
 
-The packages end up in **`build/dist`** (for version 3.1.6 and
-release 1, for example **`elog-3.1.6-1.el9.x86_64.rpm`** and
-**`elog_3.1.6-1_amd64.deb`**):
+The packages end up in **`build/dist`** (for version 3.2.0 and
+release 1, for example **`elog-3.2.0-1.el9.x86_64.rpm`** and
+**`elog_3.2.0-1_amd64.deb`**):
 
 - **`elog-<version>-Source.tar.gz`**
 - **`elog<version>.exe`**: the Windows installer, with OpenSSL linked

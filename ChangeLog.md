@@ -1,6 +1,6 @@
 # ELOG ChangeLog
 
-## Version 3.2.0, not yet released
+## Version 3.2.0, released December 15th, 2026
 
 Security
 

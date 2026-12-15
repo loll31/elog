@@ -123,7 +123,7 @@ int scan_file(char *infile, char *outfile)
       /* convert \" to " */
       for (p2 = str; *p2; p2++)
          if (*p2 == '\\')
-            strcpy(p2, p2 + 1);
+            memmove(p2, p2 + 1, strlen(p2 + 1) + 1);
 
       /* remember string for the removal of obsolete strings below */
       found = (char **) realloc(found, sizeof(char *) * (n_found + 1));

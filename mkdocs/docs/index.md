@@ -4,7 +4,7 @@ Home of the *Electronic Logbook* package by [Stefan
 Ritt](https://en.wikipedia.org/wiki/Stefan_Ritt), [Paul Scherrer
 Institute](https://www.psi.ch), Switzerland
 
-*Current version: 3.1.6*
+*Current version: 3.2.0*
 
 [PDF version](https://elog.psi.ch/elog/pdf/document.pdf)
 

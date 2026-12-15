@@ -24,7 +24,7 @@
 \********************************************************************/
 
 /* Version of ELOG */
-#define VERSION "3.1.6"
+#define VERSION "3.2.0"
 
 /* ELOG identification */
 static const char ELOGID[] = "elogd " VERSION " built " __DATE__ ", " __TIME__;
