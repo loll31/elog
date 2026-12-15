@@ -1,0 +1,83 @@
+# Builds the elog-ldap Docker image (docker/Dockerfile) for x86_64 and arm64, checks that
+# elogd is linked with LDAP and SSL, and logs in with an account of a public LDAP test
+# directory (ldap.forumsys.com).
+name: Docker image
+
+on:
+  push:
+    branches: ['**']
+    paths: ['docker/**', 'src/**', 'mxml', 'CMakeLists.txt', 'cmake/**', 'resources/**',
+            'themes/**', 'scripts/**', 'ssl/**', '.github/workflows/docker.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.arch.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - { name: x86_64, runner: ubuntu-24.04 }
+          - { name: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.arch.runner }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # tags and the original ELOG commits, for the version
+          submodules: recursive   # mxml
+
+      - name: Build the image
+        run: |
+          eval "$(tools/elog-version.sh)"
+          echo "ELOG ${VERSION}"
+          docker build -f docker/Dockerfile -t elog-ldap:test \
+            --build-arg ELOG_VERSION="${VERSION}" \
+            --build-arg ELOG_REVISION="$(git log -n 1 --pretty=format:'%ad - %h' --date=short)" .
+          docker image ls elog-ldap:test
+
+      - name: Check the binary
+        run: |
+          docker run --rm elog-ldap:test sh -c \
+            'cat /etc/elogd.version; ldd /usr/local/sbin/elogd | grep -E "libldap|libssl"; /usr/local/sbin/elogd -h 2>&1 | head -1'
+
+      - name: Log in with LDAP
+        run: |
+          mkdir -p test && cd test
+          cat > elogd.cfg <<'EOF'
+          [global]
+          port = 8080
+          Usr = elog
+          Grp = elog
+          Enable history = 1
+
+          [ldap]
+          Attributes = Author, Subject
+          Authentication = LDAP
+          LDAP server = ldap://ldap.forumsys.com:389
+          LDAP userbase = dc=example,dc=com
+          LDAP login attribute = uid
+          LDAP register = 1
+          Password file = /data/passwd.xml
+          EOF
+          printf '<?xml version="1.0" encoding="ISO-8859-1"?>\n<list>\n</list>\n' > passwd.xml
+          sudo chown -R 1031:1031 .
+          docker run -d --name elog -p 8080:8080 \
+            --mount type=bind,source="$PWD/elogd.cfg",target=/usr/local/elog/elogd.cfg \
+            --mount type=bind,source="$PWD",target=/data \
+            elog-ldap:test
+          sleep 3
+          login() {   # login <user> <password>: HTTP status of the login request
+            curl -s -o /dev/null -w '%{http_code}' --form-string "uname=$1" --form-string "upassword=$2" \
+              --form-string "redir=" http://localhost:8080/ldap/
+          }
+          good=$(login tesla password); bad=$(login tesla wrong-password)
+          docker logs elog
+          echo "valid LDAP account: HTTP ${good} (302 = logged in), wrong password: HTTP ${bad}"
+          [ "${good}" = 302 ] && [ "${bad}" != 302 ]
+          # the account was added to the password file by "LDAP register"
+          grep -q '<name>tesla</name>' passwd.xml
+          echo "LDAP login OK"

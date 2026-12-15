@@ -1,0 +1,10 @@
+# Build context of docker/Dockerfile (the root of the repository): only the sources
+.git
+**/.DS_Store
+build
+cmake-build-*
+macos
+mkdocs
+helpgen
+contrib
+src/git-revision.h
