@@ -6520,27 +6520,27 @@ typedef struct {
 PATTERN_LIST pattern_list[] = {
 
         /* smileys */
-        {":))",          "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\">"},
-        {":-))",         "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\">"},
-        {":)",           "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\">"},
-        {":-)",          "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\">"},
-        {":(",           "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\">"},
-        {":-(",          "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\">"},
-        {";)",           "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\">"},
-        {";-)",          "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\">"},
-        {":d",           "<img alt=\"Big grin\" title=\"Big grin\" src=\"%sicons/biggrin.png\">"},
-        {"?-)",          "<img alt=\"Confused\" title=\"Confused\" src=\"%sicons/confused.png\">"},
-        {";(",           "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\">"},
-        {";-(",          "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\">"},
-        {":]",           "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\">"},
-        {":-]",          "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\">"},
-        {":o",           "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\">"},
-        {":-o",          "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\">"},
-        {"8-)",          "<img alt=\"Cool\" title=\"Cool\" src=\"%sicons/cool.png\">"},
-        {"8o",           "<img alt=\"Astonished\" title=\"Astonished\" src=\"%sicons/astonished.png\">"},
-        {"x-(",          "<img alt=\"Mad\" title=\"Mad\" src=\"%sicons/mad.png\">"},
-        {":p",           "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\">"},
-        {":-p",          "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\">"},
+        {":))",          "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\" srcset=\"%sicons/happy@2x.png 2x\">"},
+        {":-))",         "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\" srcset=\"%sicons/happy@2x.png 2x\">"},
+        {":)",           "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\" srcset=\"%sicons/smile@2x.png 2x\">"},
+        {":-)",          "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\" srcset=\"%sicons/smile@2x.png 2x\">"},
+        {":(",           "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\" srcset=\"%sicons/frown@2x.png 2x\">"},
+        {":-(",          "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\" srcset=\"%sicons/frown@2x.png 2x\">"},
+        {";)",           "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\" srcset=\"%sicons/wink@2x.png 2x\">"},
+        {";-)",          "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\" srcset=\"%sicons/wink@2x.png 2x\">"},
+        {":d",           "<img alt=\"Big grin\" title=\"Big grin\" src=\"%sicons/biggrin.png\" srcset=\"%sicons/biggrin@2x.png 2x\">"},
+        {"?-)",          "<img alt=\"Confused\" title=\"Confused\" src=\"%sicons/confused.png\" srcset=\"%sicons/confused@2x.png 2x\">"},
+        {";(",           "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\" srcset=\"%sicons/crying@2x.png 2x\">"},
+        {";-(",          "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\" srcset=\"%sicons/crying@2x.png 2x\">"},
+        {":]",           "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\" srcset=\"%sicons/pleased@2x.png 2x\">"},
+        {":-]",          "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\" srcset=\"%sicons/pleased@2x.png 2x\">"},
+        {":o",           "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\" srcset=\"%sicons/yawn@2x.png 2x\">"},
+        {":-o",          "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\" srcset=\"%sicons/yawn@2x.png 2x\">"},
+        {"8-)",          "<img alt=\"Cool\" title=\"Cool\" src=\"%sicons/cool.png\" srcset=\"%sicons/cool@2x.png 2x\">"},
+        {"8o",           "<img alt=\"Astonished\" title=\"Astonished\" src=\"%sicons/astonished.png\" srcset=\"%sicons/astonished@2x.png 2x\">"},
+        {"x-(",          "<img alt=\"Mad\" title=\"Mad\" src=\"%sicons/mad.png\" srcset=\"%sicons/mad@2x.png 2x\">"},
+        {":p",           "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\" srcset=\"%sicons/tongue@2x.png 2x\">"},
+        {":-p",          "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\" srcset=\"%sicons/tongue@2x.png 2x\">"},
 
         /* formatting */
         {"[b]",          "<b>"},
@@ -6995,7 +6995,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                            compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                         else
                            base_url[0] = 0;
-                        sprintf(link, tmp, base_url);
+                        sprintf(link, tmp, base_url, base_url);
                      }
 
                      strcpy(return_buffer + j, link);
@@ -7017,7 +7017,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                         compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                      else
                         base_url[0] = 0;
-                     sprintf(link, tmp, base_url);
+                     sprintf(link, tmp, base_url, base_url);
                   }
 
                   strcpy(return_buffer + j, link);
@@ -7038,7 +7038,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                   else
                      base_url[0] = 0;
-                  sprintf(link, tmp, base_url);
+                  sprintf(link, tmp, base_url, base_url);
                }
 
                strcpy(return_buffer + j, link);
@@ -8560,6 +8560,9 @@ void add_logbook_to_group(LOGBOOK *lbs, char *new_name) {
 
 /*------------------------------------------------------------------*/
 
+const char *theme_srcset(const char *path);
+const char *icon_srcset(const char *icon);
+
 void show_standard_title(LOGBOOK *lbs, const char *text, int printable) {
    char str[NAME_LENGTH], ref[256], sclass[32], comment[256], full_name[256], url[256], logbook[256];
    int i, j, level;
@@ -8722,7 +8725,7 @@ void show_standard_title(LOGBOOK *lbs, const char *text, int printable) {
 
       rsprintf("%s", str);
    } else
-      rsprintf("<img border=0 src=\"elog.png\" alt=\"ELOG logo\" title=\"ELOG logo\">");
+      rsprintf("<img border=0 src=\"elog.png\"%s alt=\"ELOG logo\" title=\"ELOG logo\">", theme_srcset("elog.png"));
 
    if (getcfg(logbook, "Title image URL", str, sizeof(str)))
       rsprintf("</a>\n");
@@ -8995,6 +8998,57 @@ int exist_file(char *file_name) {
       return 1;
    }
    return 0;
+}
+
+/*------------------------------------------------------------------*/
+
+/* srcset attribute pointing to a double resolution "<name>@2x.png" next to the theme file
+   <path> (e.g. "icons/icon1.gif" -> "icons/icon1@2x.png"), so that the image looks sharp
+   on high-DPI screens. Returns an empty string if the theme has no such file. The result
+   lives in a small ring of buffers, so several calls can be passed to one rsprintf() */
+const char *theme_srcset(const char *path) {
+   static char buf[4][MAX_PATH_LENGTH + 20];
+   static int ibuf = 0;
+   char name[MAX_PATH_LENGTH], file_name[MAX_PATH_LENGTH * 2];
+   char *p, *r;
+
+   r = buf[ibuf];
+   ibuf = (ibuf + 1) % 4;
+   r[0] = 0;
+
+   if (path == NULL || path[0] == 0 || strlen(path) >= MAX_PATH_LENGTH - 8 || strstr(path, "..") ||
+       strpbrk(path, "\"'<>&\\"))
+      return r;
+
+   strlcpy(name, path, sizeof(name));
+   p = strrchr(name, '.');
+   if (p && strchr(p, '/') == NULL)
+      *p = 0;
+   strlcat(name, "@2x.png", sizeof(name));
+
+   strlcpy(file_name, resource_dir, sizeof(file_name));
+   strlcat(file_name, "themes", sizeof(file_name));
+   strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
+   if (theme_name[0]) {
+      strlcat(file_name, theme_name, sizeof(file_name));
+      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
+   }
+   strlcat(file_name, name, sizeof(file_name));
+
+   if (exist_file(file_name))
+      snprintf(r, MAX_PATH_LENGTH + 20, " srcset=\"%s 2x\"", name);
+   return r;
+}
+
+/* srcset attribute for an attribute or smiley icon in themes/<theme>/icons/ */
+const char *icon_srcset(const char *icon) {
+   char path[MAX_PATH_LENGTH];
+
+   if (icon == NULL || strlen(icon) >= MAX_PATH_LENGTH - 16)
+      return "";
+   strlcpy(path, "icons/", sizeof(path));
+   strlcat(path, icon, sizeof(path));
+   return theme_srcset(path);
 }
 
 /*------------------------------------------------------------------*/
@@ -10230,13 +10284,12 @@ void rtoolsep() {
 
 /*------------------------------------------------------------------*/
 
+/* smiley button of the ELCode editor */
 void rsicon(const char *name, const char *comment, const char *elcode) {
-   rsprintf("<img align=\"middle\" name=\"%s\" src=\"icons/elc_%s.png\" alt=\"%s\" title=\"%s\" border=\"0\"",
-            name, name, comment, comment);
-   rsprintf(" onclick=\"elcode(document.form1.Text, '','%s')\"", elcode);
-   rsprintf(" onmousedown=\"document.images.%s.src='icons/eld_%s.png'\"", name, name);
-   rsprintf(" onmouseup=\"document.images.%s.src='icons/elc_%s.png'\"", name, name);
-   rsprintf(" onmouseover=\"this.style.cursor='pointer';\" />");
+   rsprintf("<button type=\"button\" class=\"toolbtn\" title=\"%s\" aria-label=\"%s\"", comment, comment);
+   rsprintf(" onclick=\"elcode(document.form1.Text, '','%s')\">", elcode);
+   rsprintf("<img src=\"icons/%s.png\"%s width=\"20\" height=\"20\" alt=\"\"></button>\n", name,
+            icon_srcset(name));
 }
 
 /*------------------------------------------------------------------*/
@@ -12142,10 +12195,12 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                      getcfg(lbs->name, str, comment, sizeof(comment));
 
                      if (comment[0])
-                        rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
+                        rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
+                                 icon_srcset(attr_options[index][i]),
                                  comment, comment);
                      else
-                        rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
+                        rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
+                                 icon_srcset(attr_options[index][i]),
                                  attr_options[index][i], attr_options[index][i]);
 
                      rsprintf("</td>\n");
@@ -13462,7 +13517,8 @@ void show_find_form(LOGBOOK *lbs) {
 
                rsprintf("<nobr><input type=radio name=\"%s\" value=\"%s\">", attr_list[i], comment);
 
-               rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\"></nobr>\n", option, comment, comment);
+               rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\"></nobr>\n", option,
+                        icon_srcset(option), comment, comment);
             }
          }
 
@@ -18859,7 +18915,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          rsprintf("\n<a href=\"%s\">", ref);
 
       if (attr_icon[0])
-         rsprintf("\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">\n&nbsp;", attr_icon, attr_icon,
+         rsprintf("\n<img border=0 src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">\n&nbsp;", attr_icon,
+                  icon_srcset(attr_icon), attr_icon,
                   attr_icon);
       else {
          /* display standard icons */
@@ -19105,8 +19162,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         strlcpy(comment, attrib[i], sizeof(comment));
 
                      if (attrib[i][0])
-                        rsprintf("&nbsp;\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">&nbsp;",
-                                 attrib[i], comment, comment);
+                        rsprintf("&nbsp;\n<img border=0 src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">&nbsp;",
+                                 attrib[i], icon_srcset(attrib[i]), comment, comment);
                   } else {
                      if (skip_comma) {
                         rsprintf(" ");
@@ -19175,7 +19232,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         strlcpy(comment, attrib[i], sizeof(comment));
 
                      if (attrib[i][0])
-                        rsprintf("\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">", attrib[i],
+                        rsprintf("\n<img border=0 src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">", attrib[i],
+                                 icon_srcset(attrib[i]),
                                  comment, comment);
 
                      rsprintf("&nbsp;</td>");
@@ -26358,9 +26416,11 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
                getcfg(lbs->name, str, comment, sizeof(comment));
 
                if (comment[0])
-                  rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">", attrib[i], comment, comment);
+                  rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">", attrib[i],
+                           icon_srcset(attrib[i]), comment, comment);
                else
-                  rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">", attrib[i], attrib[i], attrib[i]);
+                  rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">", attrib[i],
+                           icon_srcset(attrib[i]), attrib[i], attrib[i]);
             }
             rsprintf("&nbsp;</td>\n");
          } else if ((attr_flags[i] & (AF_MULTI | AF_MUSERLIST | AF_MUSEREMAIL)) && (format_flags[i]
