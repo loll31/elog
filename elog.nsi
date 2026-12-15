@@ -99,7 +99,6 @@ Section "ELOG system (required)" SecSystem
 !endif
 
   ; remove files of previous versions built with MSVC
-  Delete $INSTDIR\elconv.exe
   Delete $INSTDIR\libeay32.dll
   Delete $INSTDIR\ssleay32.dll
   Delete $INSTDIR\msvcr90.dll
@@ -223,7 +222,6 @@ Section "Uninstall"
   Delete $INSTDIR\README.md
   Delete $INSTDIR\elog.exe
   Delete $INSTDIR\elogd.exe
-  Delete $INSTDIR\elconv.exe
   Delete $INSTDIR\*.dll
   Delete $INSTDIR\elogd.cfg
 

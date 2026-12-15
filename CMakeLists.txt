@@ -112,11 +112,6 @@ add_executable(elog
   ${CMAKE_SOURCE_DIR}/src/strlcpy.cxx
 )
 
-# elconv converts old logbook files, it uses Unix network functions
-if (NOT WIN32)
-  add_executable(elconv ${CMAKE_SOURCE_DIR}/src/elconv.cxx)
-endif()
-
 # "make loc" (or "cmake --build build --target loc") adds new strings from
 # elogd.cxx to all language files in resources/. locext has to run on the
 # build machine, so this target is not available when cross-compiling.
@@ -169,10 +164,6 @@ install(TARGETS elog DESTINATION bin)
 install(TARGETS elogd DESTINATION sbin)
 install(FILES ${CMAKE_SOURCE_DIR}/man/elog.1 DESTINATION man/man1)
 install(FILES ${CMAKE_SOURCE_DIR}/man/elogd.8 DESTINATION man/man8)
-if (NOT WIN32)
-  install(TARGETS elconv DESTINATION bin)
-  install(FILES ${CMAKE_SOURCE_DIR}/man/elconv.1 DESTINATION man/man1)
-endif()
 
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
                   ${CMAKE_SOURCE_DIR}/resources
@@ -290,7 +281,7 @@ if (CMAKE_SYSTEM_NAME MATCHES Linux)
     COMMAND ${CMAKE_CPACK_COMMAND} --config CPackSourceConfig.cmake
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Creating packages in ${CMAKE_BINARY_DIR}")
-  add_dependencies(dist elogd elog elconv)
+  add_dependencies(dist elogd elog)
 elseif (WIN32)
   find_program(MAKENSIS makensis)
   if (MAKENSIS)

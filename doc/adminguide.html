@@ -50,7 +50,7 @@ from the <a href="http://elog.psi.ch/elog/download/">download</a>
 section and execute as root <code><b>"dnf install ./elog-x.x.x-x.x86_64.rpm"</b></code> or
 <code><b>"apt install ./elog_x.x.x-x_amd64.deb"</b></code>. This will
 install the <code><b>elogd</b></code> daemon in <code><b>/usr/local/sbin</b></code>
-and the <code><b>elog</b></code> and <code><b>elconv</b></code> programs in
+and the <code><b>elog</b></code> program in
 <code><b>/usr/local/bin</b></code>. The sample configuration file <code><b>elogd.cfg</b></code>
 together with the sample logbook will be installed under <code><b>/usr/local/elog</b></code>.
 An existing <code><b>elogd.cfg</b></code> is never overwritten. The package creates the user
@@ -95,8 +95,8 @@ ELOG is built with <a href="https://cmake.org">CMake</a>:
 cmake -S . -B build<br>
 cmake --build build</code></ul>
 
-This creates the executables <code><b>elogd</b></code>, <code><b>elog</b></code> and
-<code><b>elconv</b></code> in the directory <code><b>build</b></code>.
+This creates the executables <code><b>elogd</b></code> and <code><b>elog</b></code>
+in the directory <code><b>build</b></code>.
 Optional features are turned on or off with <code><b>-DUSE_SSL=ON/OFF</b></code> (https, on by default),
 <code><b>-DUSE_LDAP=ON</b></code>, <code><b>-DUSE_PAM=ON</b></code> and <code><b>-DUSE_KRB5=ON</b></code>
 in the first cmake command.

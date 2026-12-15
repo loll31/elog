@@ -12,7 +12,6 @@ Implement groups of users| 8
 Password expiration| 2     
 Account expiration|1
 Make attributes which whould be displayed selectable in "Find" page|1
-Convert elog text files into XML files and comma separated files with elconv|1
 Implement multi-line attributes|8
 Derive attribute options from list of entries of another logbook|1
 Specify date format explicitly for substitutions, like $entry date{%Y}|2

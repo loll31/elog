@@ -15,8 +15,8 @@ Debian package (Debian, Ubuntu). Get the file
 [download](http://elog.psi.ch/elog/download/) section and execute as
 root **`dnf install ./elog-x.x.x-x.x86_64.rpm`** or
 **`apt install ./elog_x.x.x-x_amd64.deb`**. This will install the
-**`elogd`** daemon in **`/usr/local/sbin`** and the **`elog`** and
-**`elconv`** programs in **`/usr/local/bin`**. The sample configuration
+**`elogd`** daemon in **`/usr/local/sbin`** and the **`elog`**
+program in **`/usr/local/bin`**. The sample configuration
 file **`elogd.cfg`** together with the sample logbook will be installed
 under **`/usr/local/elog`**. An existing **`elogd.cfg`** is never
 overwritten. The package creates the user **`elog`**, under which elogd
@@ -67,7 +67,7 @@ cmake -S . -B build
 cmake --build build
 ```
 
-This creates the executables **`elogd`**, **`elog`** and **`elconv`** in
+This creates the executables **`elogd`** and **`elog`** in
 the directory **`build`**. Optional features are turned on or off with
 **`-DUSE_SSL=ON/OFF`** (https, on by default), **`-DUSE_LDAP=ON`**,
 **`-DUSE_PAM=ON`** and **`-DUSE_KRB5=ON`** in the first cmake command.
