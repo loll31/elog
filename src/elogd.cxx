@@ -10270,7 +10270,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
-      send_file_direct(str, true);
+      send_file_direct(file_name, true);
       xfree(text);
       return;
    }
@@ -10284,7 +10284,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
-      send_file_direct(str, true);
+      send_file_direct(file_name, true);
       xfree(text);
       return;
    }
@@ -11825,11 +11825,6 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                   for (i = 0; i < MAX_N_LIST && attr_options[index][i][0]; i++) {
 
                      /* display check box with optional tooltip */
-                     sprintf(str, "Tooltip %s", attr_options[index][i]);
-                     tooltip[0] = 0;
-                     if (getcfg(lbs->name, str, comment, sizeof(comment)))
-                        sprintf(tooltip, " title=\"%s\"", comment);
-
                      sprintf(str, "Tooltip %s %s", attr_list[index], attr_options[index][i]);
                      tooltip[0] = 0;
                      if (getcfg(lbs->name, str, comment, sizeof(comment)))
@@ -11876,11 +11871,6 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
                   for (i = 0; i < MAX_N_LIST && attr_options[index][i][0]; i++) {
                      /* display check box with optional tooltip */
-                     sprintf(str, "Tooltip %s", attr_options[index][i]);
-                     tooltip[0] = 0;
-                     if (getcfg(lbs->name, str, comment, sizeof(comment)))
-                        sprintf(tooltip, " title=\"%s\"", comment);
-
                      sprintf(str, "Tooltip %s %s", attr_list[index], attr_options[index][i]);
                      tooltip[0] = 0;
                      if (getcfg(lbs->name, str, comment, sizeof(comment)))
@@ -21875,12 +21865,13 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             rsprintf("\">\n", str);
          }
 
-         if (!getcfg(lbs->name, "Guest Find menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
-            getcfg(lbs->name, "Find menu commands", menu_str, sizeof(menu_str));
+         /* "Find menu commands" is the old name, only used if "List menu commands" is missing */
+         if (!getcfg(lbs->name, "Guest list menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
+            getcfg(lbs->name, "list menu commands", menu_str, sizeof(menu_str));
 
          if (!menu_str[0]) {
-            if (!getcfg(lbs->name, "Guest list menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
-               getcfg(lbs->name, "list menu commands", menu_str, sizeof(menu_str));
+            if (!getcfg(lbs->name, "Guest Find menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
+               getcfg(lbs->name, "Find menu commands", menu_str, sizeof(menu_str));
          }
 
          /* default menu commands for guests: read-only commands and login */
@@ -21966,7 +21957,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
       /*---- list menu text ----*/
 
-      if ((getcfg(lbs->name, "find menu text", str, sizeof(str)) || getcfg(lbs->name, "list menu text", str,
+      if ((getcfg(lbs->name, "list menu text", str, sizeof(str)) || getcfg(lbs->name, "find menu text", str,
                                                                            sizeof(str))) && !printable) {
          FILE *f;
          char file_name[256], *buf;
@@ -24005,8 +23996,9 @@ void submit_elog(LOGBOOK *lbs) {
             stou(ua);
             strlcpy(str, isparam(ua) ? getparam(ua) : "", sizeof(str));
 
-            for (j = 0; i < (int) strlen(str); i++)
-               if (!isdigit(str[i]))
+            /* allow the same characters as the check in the browser */
+            for (i = 0; i < (int) strlen(str); i++)
+               if (!isdigit((unsigned char) str[i]) && str[i] != ',' && str[i] != '.' && str[i] != '-')
                   break;
 
             sprintf(str2, "- %s -", loc("keep original values"));
@@ -25464,7 +25456,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
-      send_file_direct(str, true);
+      send_file_direct(file_name, true);
       return;
    }
 
@@ -30880,40 +30872,42 @@ void send_return(int s, const char *net_buffer)
 
 /*------------------------------------------------------------------*/
 
-BOOL cron_match(char *str, int value, BOOL ignore_star) {
+BOOL cron_match(char *str, int value, BOOL weekday) {
    int low, high;
 
-   if (atoi(str) == value)
+   if (str[0] == '*')
       return TRUE;
 
-   if (!ignore_star && str[0] == '*')
+   if (!isdigit((unsigned char) str[0]))
+      return FALSE;
+
+   low = atoi(str);
+   high = strchr(str, '-') ? atoi(strchr(str, '-') + 1) : low;
+
+   /* 0 and 7 both stand for Sunday */
+   if (weekday && value == 0 && (low == 7 || high == 7))
       return TRUE;
 
-   /* check range */
-   if (strchr(str, '-')) {
-      low = atoi(str);
-      high = atoi(strchr(str, '-') + 1);
-      return value >= low && value <= high;
-   }
-
-   return FALSE;
+   return value >= low && value <= high;
 }
 
 void check_cron()
-/* check 'mirror cron' etnry in configuration file
+/* check 'mirror cron' entry in configuration file
 
  minute         (0-59)
  hour           (0-23)
  day of month   (1-31)
  month of year  (1-12)
- day of week    (0-6, 0 is Sunday)
+ day of week    (0-7, 0 and 7 are Sunday)
 
  Each of these patterns might be an asterisk (meaning all legal values)
- or a list of elements separated by commas.
+ or a list of elements separated by commas, each a number or a range
+ like 1-5. As in cron, if both day of month and day of week are
+ restricted, a match of either one is enough.
  */
 {
    int i, j, n;
-   BOOL min_flag, hour_flag, day_flag, mon_flag, wday_flag;
+   BOOL min_flag, hour_flag, day_flag, mon_flag, wday_flag, day_ok;
    time_t now;
    char *p, str[256], cron[5][256];
    struct tm *ts;
@@ -30959,7 +30953,7 @@ void check_cron()
                day_flag = TRUE;
 
             /* month of year */
-            if (i == 3 && cron_match(list[j], ts->tm_mon, FALSE))
+            if (i == 3 && cron_match(list[j], ts->tm_mon + 1, FALSE))
                mon_flag = TRUE;
 
             /* weekday */
@@ -30968,7 +30962,16 @@ void check_cron()
          }
       }
 
-      if (min_flag && hour_flag && ((day_flag && mon_flag) || wday_flag)) {
+      /* day of month and day of week: if only one is restricted, only that one
+         counts, if both are restricted, either one is enough */
+      if (cron[2][0] == '*')
+         day_ok = wday_flag;
+      else if (cron[4][0] == '*')
+         day_ok = day_flag;
+      else
+         day_ok = day_flag || wday_flag;
+
+      if (min_flag && hour_flag && mon_flag && day_ok) {
 
          rem_host[0] = 0;
          write_logfile(NULL, "Cron job started");
@@ -32486,7 +32489,7 @@ int main(int argc, char *argv[]) {
 #endif
             printf("       -h this help\n");
             printf("       -k do not use keep-alive\n");
-            printf("       -l <logbook> specify logbook for -r, -w and -m commands\n");
+            printf("       -l <logbook> specify logbook for -m and -M commands\n");
             printf("       -n hostname/IP interface to listen on\n");
             printf("       -p <port> TCP/IP port\n");
             printf("       -s <dir> specify resource directory (themes, icons, ...)\n");
@@ -32494,7 +32497,7 @@ int main(int argc, char *argv[]) {
             printf("       -v <n> verbose output (1:URL, 2:INFO, 3:DEBUG)\n");
             printf("       -x enable execution of shell commands\n\n");
 #ifdef OS_WINNT
-                                                                                                                                    printf("Windows service funtions:\n");
+            printf("Windows service functions:\n");
             printf("       -install     install elogd as service and start it\n");
             printf("       -remove      stop and remove elogd service\n");
 #endif
@@ -32646,7 +32649,7 @@ int main(int argc, char *argv[]) {
 
       if (logbook[0]) {
          for (i = 0; lb_list[i].name[0]; i++)
-            if (stricmp(lb_list[i].name, logbook) != 0)
+            if (stricmp(lb_list[i].name, logbook) == 0)
                break;
          if (!lb_list[i].name[0]) {
             eprintf("Logbook \"%s\" not defined in configuration file\n", logbook);

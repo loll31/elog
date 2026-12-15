@@ -234,15 +234,10 @@ With this option, the given HTML file is sent instead of the built-in
 form for entering a new entry (this includes replies). elogd sends the
 file unchanged, without any substitutions, so the file must be a
 complete HTML page which contains everything needed to submit an entry
-to elogd.
-
-!!! warning
-    The file name is used exactly as given. A relative name is resolved
-    against the working directory of elogd (which is "/" when running
-    as a daemon), not against **`Logbook dir`**. Use an absolute path.
+to elogd. A relative file name is relative to **`Logbook dir`**.
 
 ```text
-Custom new form = /usr/local/elog/forms/new.html
+Custom new form = forms/new.html
 ```
 
 ## `Custom edit form = <file>`
@@ -369,9 +364,8 @@ List Menu commands = New, Find, Select, Import, Config, Last x, Help
 
 *Section:* logbook or `[global]` · *Default:* none
 
-Older name of **`List Menu commands`**, which is still accepted. If
-both options are present, **`Find Menu commands`** is used for the menu
-of the listing page.
+Older name of **`List Menu commands`**, which is still accepted. It is
+only used if **`List Menu commands`** is not present.
 
 ## `Guest Menu commands = <list>`
 
@@ -415,8 +409,7 @@ on this page, plus *New* if it is contained in
 *Section:* logbook or `[global]` · *Default:* none
 
 Older name of **`Guest List Menu commands`**, which is still accepted.
-If both options are present, **`Guest Find Menu commands`** is used for
-the menu of the listing page.
+It is only used if **`Guest List Menu commands`** is not present.
 
 ## `Menu icons = 0|1`
 
@@ -465,8 +458,8 @@ The same for the listing page.
 
 *Section:* logbook or `[global]` · *Default:* none
 
-Older name of **`List Menu text`**, which is still accepted. If both
-options are present, **`Find menu text`** is used.
+Older name of **`List Menu text`**, which is still accepted. It is only
+used if **`List Menu text`** is not present.
 
 ## `Filter Menu text = <file>`
 

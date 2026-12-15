@@ -127,31 +127,30 @@ easily with examples:
 |-------------------|-----------------------------------------------|
 | `0 3 * * *`       | Every night at 3:00                           |
 | `30 7,19 * * *`   | Every day at 7:30 and 19:30                   |
-| `0 7-18 * * *`    | Once every hour from 7:00 to 18:00            |
+| `0 7-18 * * 1-5`  | Every hour from 7:00 to 18:00, Monday to Friday |
+| `30 7 1,15 * *`   | At 7:30 on the 1st and 15th of each month     |
+| `0 2 * 12 0`      | At 2:00 on every Sunday in December           |
 
 Valid ranges for each value are:
 
-| Item    | Range                                |
-|---------|--------------------------------------|
-| Minute  | 0-59                                 |
-| Hour    | 0-23                                 |
-| Day     | 1-31                                 |
-| Month   | 0-11 with 0=January, 1=February, etc. |
-| Weekday | 0-6 with 0=Sunday, 1=Monday, etc.    |
+| Item    | Range                                    |
+|---------|------------------------------------------|
+| Minute  | 0-59                                     |
+| Hour    | 0-23                                     |
+| Day     | 1-31                                     |
+| Month   | 1-12 with 1=January, 2=February, etc.    |
+| Weekday | 0-7 with 0 or 7=Sunday, 1=Monday, etc.   |
 
-!!! warning
-    The day, month and weekday values do not work as in UNIX `cron`.
-    Mirroring is started when the minute and the hour match and either
-    both day and month match, or the weekday matches. The month is
-    counted from 0 (January) to 11 (December). In the weekday field, an
-    asterisk is not treated as "all values" but as 0, so it matches only
-    on Sundays. As a consequence, `30 7 1,15 * *` runs on the 1st and
-    15th of each month **and** on every Sunday, and `0 7-18 * * 1-5`
-    runs every day, because day and month `*` always match. To restrict
-    mirroring to certain weekdays, use a day that never matches, like
-    `0 7-18 0 * 1-5` for every hour from Monday to Friday; to restrict
-    it to certain days of the month, use a weekday that never matches,
-    like `30 7 1,15 * 7`.
+As in UNIX `cron`, if both the day and the weekday are restricted (not
+`*`), mirroring starts when either one matches: `0 0 13 * 5` runs on
+every 13th of the month and on every Friday.
+
+!!! note
+    In ELOG versions built before December 2026, the month was counted
+    from 0 (January) to 11, an asterisk in the weekday field matched
+    only Sunday, and a restricted weekday did not prevent mirroring on
+    other days. Check existing **`Mirror cron`** entries when updating
+    from an older version.
 
 If mirroring is turned on, it is advisable to turn on logging with the
 [**`Logfile =`**](config-global.md#logfile-file) option, so that one
@@ -236,7 +235,8 @@ directly.
 Synchronization can also be started from the command line, for example
 from a script. **`elogd -m`** synchronizes all logbooks and only lists
 the entries which should be deleted, while **`elogd -M`** also deletes
-them.
+them. To synchronize a single logbook, add **`-l <logbook>`**, as in
+**`elogd -m -l Linux`**.
 
 By starting the synchronization on one elogd server, this server becomes
 the client and the other one becomes the server. This means that the

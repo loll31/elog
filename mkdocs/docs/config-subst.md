@@ -215,9 +215,10 @@ A normal attribute can contain strings of any type. With this option,
 attributes can be forced to be numeric or to be a date/time, or to
 consist of a list of all users from the password file. When new logbook
 entries are made, numeric attributes are checked to contain only
-digits (the check in the browser also accepts ",", "." and "-"). Note
-that JavaScript has to be enabled for the check in the browser. Numeric
-attributes are sorted numerically in the entry list.
+digits, ",", "." and "-". The browser checks this before submitting,
+and elogd checks it again, so that also entries submitted with the
+**`elog`** client or by a script are checked. Numeric attributes are
+sorted numerically in the entry list.
 
 Attributes of type **`date`** are treated as a date. Their display
 format can be controlled by the **`Date format`** option (or

@@ -988,6 +988,11 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
          if (strchr(str, '<'))
             *strchr(str, '<') = 0;
          printf("Error: Non existing attribute option \"%s\"\n", str);
+      } else if (strstr(response, "must be numeric")) {
+         strncpy(str, strstr(response, "Error: Attribute") + 20, sizeof(str)-1);
+         if (strchr(str, '<'))
+            *strchr(str, '<') = 0;
+         printf("Error: Attribute \"%s\" must be numeric\n", str);
       } else {
          strncpy(str, strstr(response, "Error: Attribute") + 20, sizeof(str)-1);
          if (strchr(str, '<'))
