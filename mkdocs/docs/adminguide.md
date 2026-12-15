@@ -43,9 +43,7 @@ After changing **`elogd.cfg`**, the daemon re-reads it with
 the service.
 
 On Linux systems without systemd, elogd can be started with
-**`elogd -D -c /usr/local/elog/elogd.cfg`** from a startup script (see
-below). The source code contains the start script
-**`elogd.init_solaris`** for Solaris, which can serve as an example.
+**`elogd -D -c /usr/local/elog/elogd.cfg`** from a startup script.
 
 ### Installation from the source code
 
