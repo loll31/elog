@@ -20,6 +20,9 @@ Bug fixes
 - Fixed crashes in mirroring when the remote server cannot be reached
 - Fixed the colour of filled dots in SVG icons, which dropped the
   character after the attribute and could overflow the icon buffer
+- Fixed buffer overflows in the elog client with long texts from stdin
+  and with long texts together with many attributes, and fixed its memory
+  and socket leaks on errors
 
 ## Version 3.2.0, released December 15th, 2026
 

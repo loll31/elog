@@ -333,12 +333,18 @@ int ssl_connect(int sock, const char *host, SSL ** ssl_con)
 #endif
 
    SSL_set_fd(*ssl_con, sock);
-   if (SSL_connect(*ssl_con) <= 0)
+   if (SSL_connect(*ssl_con) <= 0) {
+      SSL_free(*ssl_con);
+      *ssl_con = NULL;
       return -1;
+   }
 
    cert = SSL_get_peer_certificate(*ssl_con);
-   if (cert == NULL)
+   if (cert == NULL) {
+      SSL_free(*ssl_con);
+      *ssl_con = NULL;
       return -1;
+   }
    X509_free(cert);
 
    result = SSL_get_verify_result(*ssl_con);
@@ -397,6 +403,7 @@ INT retrieve_elog(char *host, int port, char *subdir, int ssl, char *experiment,
    if (ssl)
       if (ssl_connect(sock, host, &ssl_con) < 0) {
          printf("elogd server does not run SSL protocol\n");
+         closesocket(sock);
          return -1;
       }
 #endif
@@ -467,6 +474,11 @@ INT retrieve_elog(char *host, int port, char *subdir, int ssl, char *experiment,
       i = recv(sock, response, sizeof(response) - 1, 0);
    if (i < 0) {
       perror("Cannot receive response");
+#ifdef HAVE_SSL
+      if (ssl)
+         SSL_free(ssl_con);
+#endif
+      closesocket(sock);
       return -1;
    }
 
@@ -784,17 +796,26 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
    if (ssl)
       if (ssl_connect(sock, host, &ssl_con) < 0) {
          printf("elogd server does not run SSL protocol\n");
+         closesocket(sock);
          return -1;
       }
 #endif
 
-   content_length = 100000;
+   /* 100000 bytes for the boundaries and form-data headers, plus the variable parts */
+   content_length = 100000 + strlen(text) + strlen(uname) + strlen(experiment);
+   for (i = 0; i < n_attr; i++)
+      content_length += strlen(attrib_name[i]) + strlen(attrib[i]);
    for (i = 0; i < MAX_ATTACHMENTS; i++)
       if (afilename[i][0])
-         content_length += buffer_size[i];
+         content_length += buffer_size[i] + strlen(afilename[i]);
    content = (char *)malloc(content_length);
    if (content == NULL) {
       printf("Not enough memory\n");
+#ifdef HAVE_SSL
+      if (ssl)
+         SSL_free(ssl_con);
+#endif
+      closesocket(sock);
       return -1;
    }
 
@@ -939,6 +960,8 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
       printf("Content sent to host:\n");
       puts(content);
    }
+   free(content);
+   content = NULL;
 
    /* receive response */
    memset(response, 0, sizeof(response));
@@ -950,6 +973,11 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
       i = recv(sock, response, sizeof(response) - 1, 0);
    if (i < 0) {
       perror("Cannot receive response");
+#ifdef HAVE_SSL
+      if (ssl)
+         SSL_free(ssl_con);
+#endif
+      closesocket(sock);
       return -1;
    }
 
@@ -1036,6 +1064,18 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
       printf("Error transmitting message\n");
 
    return status;
+}
+
+/*------------------------------------------------------------------*/
+
+void free_buffers(char *buffer[MAX_ATTACHMENTS])
+{
+   int i;
+
+   for (i = 0; i < MAX_ATTACHMENTS; i++) {
+      free(buffer[i]);
+      buffer[i] = NULL;
+   }
 }
 
 /*------------------------------------------------------------------*/
@@ -1219,6 +1259,11 @@ int main(int argc, char *argv[])
       do {
          i = getchar();
 
+         if (n == (int) sizeof(text) - 1 && i != EOF) {
+            printf("Message from stdin is too long (%zd bytes max).\n", sizeof(text) - 1);
+            return 1;
+         }
+
          text[n++] = i;
 
       } while (i != EOF);
@@ -1239,6 +1284,7 @@ int main(int argc, char *argv[])
       fh = open(attachment[i], O_RDONLY | O_BINARY);
       if (fh < 0) {
          printf("Attachment file \"%s\" does not exist.\n", attachment[i]);
+         free_buffers(buffer);
          return 1;
       }
 
@@ -1246,18 +1292,30 @@ int main(int argc, char *argv[])
       lseek(fh, 0, SEEK_SET);
       if (att_size[i] < 0) {
          printf("Cannot determine size of attachment file \"%s\".\n", attachment[i]);
+         close(fh);
+         free_buffers(buffer);
          return 1;
       }
       if (att_size[i] == 0) {
          printf("Attachment file \"%s\" is empty.\n", attachment[i]);
+         close(fh);
+         free_buffers(buffer);
          return 1;
       }
 
       buffer[i] = (char *)malloc(att_size[i] + 1);
+      if (buffer[i] == NULL) {
+         printf("Not enough memory for attachment file \"%s\".\n", attachment[i]);
+         close(fh);
+         free_buffers(buffer);
+         return 1;
+      }
 
       n = read(fh, buffer[i], att_size[i]);
       if (n < att_size[i]) {
          printf("Cannot fully read attachment file \"%s\".\n", attachment[i]);
+         close(fh);
+         free_buffers(buffer);
          return 1;
       }
       buffer[i][n] = 0;
@@ -1270,9 +1328,7 @@ int main(int argc, char *argv[])
                         uname, upwd, reply, quote_on_reply, edit, download, suppress, encoding, attr_name, attrib,
                         n_attr, text, attachment, buffer, att_size);
 
-   for (i = 0; i < MAX_ATTACHMENTS; i++)
-      if (buffer[i])
-         free(buffer[i]);
+   free_buffers(buffer);
 
    /* exit status 1 if the connection failed or elogd reported an error */
    return status == 1 ? 0 : 1;
