@@ -1,10 +1,88 @@
-Version 3.1.6, released October 14th, 2025
-==========================================
+# ELOG ChangeLog
+
+## Version 3.2.0, not yet released
+
+Security
+
+- Fixed XSS in file names, logbook names and ELCode links and texts,
+  blocked script URLs
+- Removed search highlighting markers from user supplied data
+- Fixed injection of shell commands through attachment file names in XML
+  import, quoted file names in ImageMagick commands
+- Applied login and permission checks to CSV and XML import
+- Use secure random numbers for session IDs, activation codes and
+  passwords
+- Send Content-Security-Policy frame-ancestors and X-Frame-Options
+  against clickjacking
+- Added "Trusted proxies" option for X-Forwarded-\* headers
+- Added opt-in verification of SSL certificates for outgoing connections
+- Fixed many buffer overflows, memory leaks, a double free and invalid
+  pointer uses found in a code audit and with the address sanitizer
+- Do not give guests the default list menu commands
+
+New features
+
+- Added Markdown as fourth encoding, "Markdown line breaks" option
+- Upgraded the HTML editor from CKEditor 4.5.1 to CKEditor 5
+- Modern flat look with Feather icons
+- Create, scale and rotate JPEG, PNG, GIF and BMP thumbnails without
+  ImageMagick; use "magick" of ImageMagick 7 for other formats
+- Import dates written by the CSV and XML export
+- Substitute attributes in "Edit Page title"
+- Answer HTTP HEAD requests with the headers of the matching GET
+
+Bug fixes
+
+- "Mirror cron" now works like UNIX cron: months are 1-12, "\*" in the
+  weekday field matches every day, 0 and 7 are Sunday, and day and
+  weekday are combined as in cron
+- "elogd -m -l \<logbook>" synchronized the wrong logbook
+- Relative file names in "Custom new/edit/display form" are now relative
+  to the logbook directory
+- elogd checks numeric attributes again, also for entries submitted with
+  the elog client
+- "List menu commands" and "List menu text" take precedence over the old
+  "Find menu commands" and "Find menu text" everywhere
+- Removed the ineffective "Tooltip \<option>" lookup
+- Fixed conditional attributes on the find page in non-English settings
+- Fixed login problem in French, added missing French translations,
+  completed and fixed translations
+- Fixed keyboard shortcuts and login hints
+- Fixed missing CRLF at the end of attachments in the elog client and in
+  mirroring, and an overflow in XML import
+- Encode non-ASCII mail subjects also on ARM Linux
+- Fixed NULL logbook access in mail functions
+- elog client reports "Attribute must be numeric" errors correctly
+- Fixed all compiler warnings on all systems
+
+Build and packaging
+
+- Build everything with CMake; "make dist" creates the source archive,
+  RPM and Debian packages for x86_64 and aarch64 and the Windows
+  installer, all on macOS
+- Build the Windows version with MinGW-w64 instead of MSVC
+- Added USE_ASAN option to build with the address sanitizer
+- "make docs" creates the HTML documentation and a PDF with MkDocs
+- Git revision is created by CMake, removed makegit
+- Removed elconv and old build files
+- mxml submodule now from gitea.psi.ch, same version as in MIDAS and MSCB
+- License is GPL version 3 or later, COPYING updated
+
+Documentation
+
+- Moved the documentation from doc/ to MkDocs (mkdocs/docs)
+- Split the elogd.cfg description into topic pages with an A-Z option
+  index, uniform layout for all options
+- Checked the whole documentation against the code, fixed grammar,
+  defaults and outdated parts, added undocumented options
+- Updated the man pages of elog and elogd
+- ChangeLog is now ChangeLog.md
+
+## Version 3.1.6, released October 14th, 2025
 
 - Fixed XSS vulnerability
 
-Version 3.1.5, released January 31st, 2023
-==========================================
+## Version 3.1.5, released January 31st, 2023
 
 - Display different password recovery message
 - Added "white-space:pre-wrap" to plain text display
@@ -50,8 +128,7 @@ Version 3.1.5, released January 31st, 2023
 - Embed CSS in email
 - Replaced /tmp/elog-shell by unique temporary file to avoid problems if several elogd servers run on the same computer
 
-Version 3.1.4, released September 26th, 2018
-============================================
+## Version 3.1.4, released September 26th, 2018
 
 - Replaced sprintf by snprintf
 - Changed midas.psi.ch to elog.psi.ch
@@ -73,8 +150,7 @@ Version 3.1.4, released September 26th, 2018
 - Made header parsing case insensitive
 - Switched to TLSv1_2
 
-Version 3.1.3, released April 21st, 2017
-========================================
+## Version 3.1.3, released April 21st, 2017
 
 - Implemented rudimentary certificate check
 - Fixed crash with certain set of parameters and no password file is present
@@ -84,18 +160,16 @@ Version 3.1.3, released April 21st, 2017
 - Implemented “Restore” button
 - Implemented “List drafts” flag
 
-Version 3.1.2, released September 5th, 2016
-===========================================
+## Version 3.1.2, released September 5th, 2016
 
 - Fixed two vulnerabilities
 - Added "sort by email" to config page
 - Updates some translations
 
-Version 3.1.1, released August 4th, 2015
-========================================
+## Version 3.1.1, released August 4th, 2015
 
 - Updated CKEditor to version 4.5.1
-- Implemented "Date/Time format <attribute> = ..."
+- Implemented "Date/Time format \<attribute> = ..."
 - Implemented "Use Email Subject Edit = ..."
 - Replaced "Back" by "Delete" button
 - Fixed many issues with Draft Messages
@@ -104,8 +178,7 @@ Version 3.1.1, released August 4th, 2015
 - Added "Logout to URL = ..." option
 - Added description of Apacher server authentication
 
-Version 3.1.0, released April 1st, 2015
-=======================================
+## Version 3.1.0, released April 1st, 2015
 
 - No fools' day joke!
 - Added Indonesian help files
@@ -115,8 +188,7 @@ Version 3.1.0, released April 1st, 2015
 - Reworked Drag & Drop to work also for ELCode and plain encoding
 - Resize editor window with browser window
 
-Version 3.0.0, released December 23th, 2014
-===========================================
+## Version 3.0.0, released December 23th, 2014
 
 - Replaced insecure SSLv23 with TLSv1 method
 - Switched from SVN to GIT versioning
@@ -127,8 +199,7 @@ Version 3.0.0, released December 23th, 2014
 - Switched to CKEditor with Drag & Drop Upload (courtesy of Dario Milicic)
 
 
-Version 2.9.2, released April 27th 2012
-=======================================
+## Version 2.9.2, released April 27th 2012
 
 - Implemented "Preset on edit"
 - Increased stack size under Windows
@@ -145,8 +216,7 @@ Version 2.9.2, released April 27th 2012
 - Apply reverse sorting to all attribute types
 - Added "login user" check (needed for global password files)
 
-Version 2.9.1, released February 20th 2012
-==========================================
+## Version 2.9.1, released February 20th 2012
 
 - Improved broken link handling
 - Fixed problem with record splitting introduced in FF 10
@@ -169,11 +239,10 @@ Version 2.9.1, released February 20th 2012
 - Switched off Kerberos support by default
 - Use logged in user's email address for From: in email notifications
 - Fixed bug with "." replacements in emails
-- Fixed mangeling of <> in email notification
+- Fixed mangeling of \<> in email notification
 - Fixed missing error if user name exists already
 
-Version 2.9.0, released March 9th 2011
-======================================
+## Version 2.9.0, released March 9th 2011
 
 - Fixed corrupted config file under Ubuntu
 - Automatically log in after self registration
@@ -194,17 +263,16 @@ Version 2.9.0, released March 9th 2011
 - Implemented mirroring through SSL
 - Fixed bug with moving attachments with thumbnails
 
-Version 2.8.1, released December 23th 2010
-==========================================
+## Version 2.8.1, released December 23th 2010
 
 - Fixed bug with regexec, thanks to Christian Richter
 - Fixed bug with $attachments in shell command
 - Fixed problem with hitting "submit" twice
-- Fixed submission_locked in <textarea>
+- Fixed submission_locked in \<textarea>
 - Fixed bug with init script
-- Prevent form submission via <Enter> key, put focus on first input field
+- Prevent form submission via \<Enter> key, put focus on first input field
 - Implemented 'Thumbnail options'
-- Fixed crash with '%' in attribute and 'Preset on reply <attr> = Re: $sttr'
+- Fixed crash with '%' in attribute and 'Preset on reply \<attr> = Re: $sttr'
 - Added MIME-Version: 1.0
 - Fixed bug with name of textarea
 - Implemented 'List after submit'
@@ -213,8 +281,7 @@ Version 2.8.1, released December 23th 2010
 - Implemented custom form
 - Fixed password conversion wiht several top groups
 
-Version 2.8.0, released August 2nd 2010
-=======================================
+## Version 2.8.0, released August 2nd 2010
 
 - Truncate command line arguments if they exceed internal string lengths
 - Changed encryption method to strong encryption, thanks to Lukasz Olejnik
@@ -224,7 +291,7 @@ Version 2.8.0, released August 2nd 2010
 - Fixed JS bug with "Fix text"
 - Implemented 'Enable Smileys'
 - Fixed problem with cloning and "Guest menu commands = .." being present in the config file
-- Added option "Cell Style <atrib> <value>"
+- Added option "Cell Style \<atrib> \<value>"
 - Fixed bug with URL in expanding groups using top groups
 - Fixed stack overflow of Select -> Edit with many replies
 - Increased socket timeout, show content length error correctly
@@ -234,8 +301,7 @@ Version 2.8.0, released August 2nd 2010
 - Do no thread evaluation when doing filtering
 - Fixed usage of undefine 'date' under 'subst on reply...'
 
-Version 2.7.8, released December 2nd 2009
-=========================================
+## Version 2.7.8, released December 2nd 2009
 
 - Implemented "Sort attributes = Date"
 - Implemented "Allow branching"
@@ -243,7 +309,7 @@ Version 2.7.8, released December 2nd 2009
 - Avoid double substitutions on 'preset on reply'
 - Fixed paper clip display in replies
 - Removed "Pragma: no-cache" from export.* (IE SSL problem)
-- Do not execute 'Subst <attrib>' on replies
+- Do not execute 'Subst \<attrib>' on replies
 - Execute 'subst on edit' and 'subst on reply' AFTER submission
 - Added 'summary line length'
 - Added check for full file system in order not to corrupt the password file
@@ -251,8 +317,7 @@ Version 2.7.8, released December 2nd 2009
 - Fixed problem with init_resize and plain text with restricted message height, thanks to Richard S
 - Avoid sending empty header after synchronizing
 
-Version 2.7.7, released July 31st 2009
-======================================
+## Version 2.7.7, released July 31st 2009
 
 - Upgraded FCKEdit to 2.6.4.1
 - Changed ELCode select box names not to collide with "size" attribute
@@ -285,8 +350,7 @@ Version 2.7.7, released July 31st 2009
 - Fixed bug with ROptions when one option is a substring of another
 - Fixed cookie handling, thanks to Simon Patton
 
-Version 2.7.6, released April 14th 2009
-=======================================
+## Version 2.7.6, released April 14th 2009
 
 - Fixed broken images for Safari
 - Fixed crash with bottom text on protected selection page
@@ -306,15 +370,15 @@ Version 2.7.6, released April 14th 2009
 - Show "Last day" if "Last x" is in the menu list
 - Made CSV import of dates working
 - Only store allowed cookies
-- Added "<>" around email address for "MAIL FROM:"
+- Added "\<>" around email address for "MAIL FROM:"
 - Allow attribute substitution on 'execute delete'
-- Implemented "tooltip <attrib> <value>"
+- Implemented "tooltip \<attrib> \<value>"
 - Fixed return buffer overflow with very long entries
 - Fixed problem with locked date/time attributes and re-edit of pages
 - Fixed problem with numeric attributes and multi edit
 - Fixed problem with EPS previews in list display
 - Removed '/' from url_encode again, use url_slash_encode to fix redirection problem with quick filter and attributes containing '/'
-- Changed '####' tag generation from 'Preset <>' to 'Subst <>' in order to avoid double entries
+- Changed '####' tag generation from 'Preset \<>' to 'Subst \<>' in order to avoid double entries
 - Include "MIME-Version" always in email header
 - Added 'export to:' on find page
 - Fixed buffer overflow with very long cookies
@@ -329,14 +393,13 @@ Version 2.7.6, released April 14th 2009
 - Fixed bug with conditional attributes on find page
 - Added function to determine line breaks in HTML code
 
-Version 2.7.5, released Sept. 22th 2008
-=======================================
+## Version 2.7.5, released Sept. 22th 2008
 
 - Added msvcr71.dll to Windows distribution
 - Fixed problem with quick filters and ^xxx$ search
 - Fixed bug which could crash elogd
 - Added "past-n" to display last n hours
-- Encode command line if it contains a '<'
+- Encode command line if it contains a '\<'
 - Evaluate "skiplock" parameter to make elog submissions work with "use lock=1"
 - encoded logbook in case it contains blanks
 - added "skiplock" parameter to make elog work with "use lock=1"
@@ -348,8 +411,7 @@ Version 2.7.5, released Sept. 22th 2008
 - Added sorting for muserlist and museremail
 - Made quick filter work with icons
 
-Version 2.7.4, released June 9th, 2008
-======================================
+## Version 2.7.4, released June 9th, 2008
 
 - Fixed 'next day' in quick filter with 'date' attributes not showing up correctly
 - Fixed 'preview attachments' with images
@@ -363,7 +425,7 @@ Version 2.7.4, released June 9th, 2008
 - Stealing of lock now works in other languages
 - Display attachment icon with "thread display"
 - Implemented attachment icons in summary/threaded list
-- Implemented 'style <attribute> <value> = ...'
+- Implemented 'style \<attribute> \<value> = ...'
 - Added -%d argument for all conversions
 - Fixed problem with auto index and missing attribute
 - Added timezone for CYGWIN
@@ -372,8 +434,7 @@ Version 2.7.4, released June 9th, 2008
 - Made 'ID' work for quick filter
 - Implemented 'attachment lines'
 
-Version 2.7.3, released Feb. 22th, 2008
-=======================================
+## Version 2.7.3, released Feb. 22th, 2008
 
 - Implemented native SSL support
 - Added version information to elog.c
@@ -390,16 +451,14 @@ Version 2.7.3, released Feb. 22th, 2008
 - Allow Ctrl-Shift-PgUp/PgDn for browsing
 - Moved browsing buttons to the left side
 
-Version 2.7.2, released Jan. 30th, 2008
-=======================================
+## Version 2.7.2, released Jan. 30th, 2008
 
 - Fixed vulnerability if logbook contains HTML code
 - Fixed display of locked datetime attributes
 - Fixed problem with FCDeditor in French
 - Fixed problem with image upload in other languages
 
-Version 2.7.1, released Jan. 22th, 2008
-=======================================
+## Version 2.7.1, released Jan. 22th, 2008
 
 - Set current encoding to ELCode if 'allowed encoding = 3'
 - Improved sorting speed when 100000's entries are present
@@ -411,7 +470,7 @@ Version 2.7.1, released Jan. 22th, 2008
 - Changed default for allowed encoding
 - Fixed possible buffer overflow
 - Fixed possible endless loop in replace_inline_img
-- Convert "elog:/<n>" to "<ID>/<n>" for HTML encoding
+- Convert "elog:/\<n>" to "\<ID>/\<n>" for HTML encoding
 - Display icon comment also in threaded and summary view
 - Fixed &nbsp; & co. in summary view
 - Fixed umlaute in summary display
@@ -426,8 +485,7 @@ Version 2.7.1, released Jan. 22th, 2008
 - Added FCKeditor extraction to Makefile
 - Fixed email notification with HTML inline images
 
-Version 2.7.0, released Oct. 25th, 2007
-=======================================
+## Version 2.7.0, released Oct. 25th, 2007
 
 - Incorporated FCKedit HTML editor into ELOG
 - Fixed bug with nonworking 'date' quick filter
@@ -458,8 +516,7 @@ Version 2.7.0, released Oct. 25th, 2007
 - Added check to prohibit submission of an entry which has been 'stolen' by someone else.
 - Fixed wrong links after synchronization of individual logbooks
 
-Version 2.6.5, released Apr. 13th, 2007
-=======================================
+## Version 2.6.5, released Apr. 13th, 2007
 
 - Added array bounds checking
 - Added date/time button with AJAX updating
@@ -476,8 +533,7 @@ Version 2.6.5, released Apr. 13th, 2007
 - Removed parameter sorting (did screw up group ordering, not really needed)
 - Implemented simple tables
 
-Version 2.6.4, released Feb. 17th, 2007
-=======================================
+## Version 2.6.4, released Feb. 17th, 2007
 
 - Fixed problem with preset string containing '%'
 - Fixed bug with tooltips in radio buttons
@@ -491,7 +547,7 @@ Version 2.6.4, released Feb. 17th, 2007
 - Implemented separate Cascading Style Sheets for different output media
 - Fixed problem with "Update" command when "new" (not "New") is in "Menu Commands"
 - Implemented proper sorting of numeric attributes
-- Fixed "Preset <date-attr> = 0"
+- Fixed "Preset \<date-attr> = 0"
 - Fixed bug with quick filters and attributes with blanks
 - Show only subscribe options for logbooks which email notification turned on
 - Made quick filter improvements work with subtext
@@ -503,11 +559,10 @@ Version 2.6.4, released Feb. 17th, 2007
 - Applied additional patch from Ulf Harnhammar
 - Increased tooltip size to 10kChar
  
-Version 2.6.3, released Nov. 28th, 2006
-=======================================
+## Version 2.6.3, released Nov. 28th, 2006
 
 - Fixed wrong directory for synchronization MD5 files
-- Implemented "Tooltip <attribute option>"
+- Implemented "Tooltip \<attribute option>"
 - Implemented "muserlist"
 - Fixed wrong display of smileys with uppercase characters
 - Implemented "useremail" attribute type
@@ -515,7 +570,7 @@ Version 2.6.3, released Nov. 28th, 2006
 - Fixed wrong DST calculation in my_timezone
 - Implemented "all display limit"
 - Applied patch from Ulf Harnhammer to fix incorrect handling of *printf() calls
-- Prevent crash if logbook "global<xxx>" is accessed and a logbook "global<xxx>" is defined in config file
+- Prevent crash if logbook "global\<xxx>" is accessed and a logbook "global\<xxx>" is defined in config file
 - Skip comment lines in config file starting with '#' or ';' correctly
 - Mention that password file must reside in logbook directory
 - Skip "entries per page" in CSV, XML and RAW export
@@ -544,8 +599,7 @@ Version 2.6.3, released Nov. 28th, 2006
 - Fixed bug with multiple conditions which was introduced in SVN 1696
 - Fixed inline image insertion in Internet Explorer
 
-Version 2.6.2, released July 11th, 2006
-=======================================
+## Version 2.6.2, released July 11th, 2006
 
 - Fixed crash on email notification for edits
 - Implemented 'list conditions'
@@ -566,7 +620,7 @@ Version 2.6.2, released July 11th, 2006
 - Added tooltip display in normal list mode and entry view
 - Replaced forkpty() with shell redirection to temporary file
 - Fixed illegal submit from curl()
-- Fixed problem with closing </ol> / </ul>
+- Fixed problem with closing \</ol> / \</ul>
 - Strip ANY logbook in new redirection method
 - Do not allow empty passwords or passwords with blanks
 - Added user name check for blanks
@@ -579,11 +633,10 @@ Version 2.6.2, released July 11th, 2006
 - Fixed problem with MOptions and reedit
 - Fixed problem with MOptions inside submit_elog()
 - Don't show ELCode buttons if "show text = 0"
-- Applied patch from Mike Pittelkow <mikep@isd.net> to compile under FreeBSD
+- Applied patch from Mike Pittelkow \<mikep@isd.net> to compile under FreeBSD
 - Fixed broken inline images
 
-Version 2.6.1, released Jan 19th, 2006
-======================================
+## Version 2.6.1, released Jan 19th, 2006
 
 - Major security fix
 - Prohibit '..' in URLs
@@ -600,7 +653,7 @@ Version 2.6.1, released Jan 19th, 2006
 - Fixed problem with empty bottom and top text
 - Fixed bug with sorting attributes
 - Show SVN revision on bottom of page
-- Fixed wrong </td></tr> when showing attachments in list mode
+- Fixed wrong \</td>\</tr> when showing attachments in list mode
 - Fixed problem with page navigation after "find" command
 - Implemented "Fonts = " option
 - Fixed HelpELCode page permission with guest menus
@@ -615,8 +668,7 @@ Version 2.6.1, released Jan 19th, 2006
 - Increased mail notification buffer for long attachments
 - Fixed bug in self registering
 
-Version 2.6.0, released Dec 14th, 2005
-======================================
+## Version 2.6.0, released Dec 14th, 2005
 
 - Major new feature: Implemented ELCode tags
 - Improved error handling of uploaded images
@@ -662,7 +714,7 @@ Version 2.6.0, released Dec 14th, 2005
 - Changed 'rss feed' to 'alternate'
 - Added $elogbook
 - Made elog: links abolute for email notification
-- Implemented 'change <attrib>' and 'list change <attrib>'
+- Implemented 'change \<attrib>' and 'list change \<attrib>'
 - Applied pointer casting patch from Recai
 - Fixed {n} display with ROptions
 - Added condition evaluation in list display
@@ -676,7 +728,7 @@ Version 2.6.0, released Dec 14th, 2005
 - Added 'email attributes' option
 - Added '\' as escape character for HTML and ELCode tags
 - Added 'title' to all icons for FireFox
-- Treat attributes with <img> as HTML
+- Treat attributes with \<img> as HTML
 - Added 'suppress default = 3'
 - Added tooltip to logbook selection bar
 - Added 'default encoding'
@@ -706,8 +758,7 @@ Version 2.6.0, released Dec 14th, 2005
 - Change '(' to '\(' in quick filters for regex matching
 
 
-Version 2.5.9, released May 2nd, 2005
-=====================================
+## Version 2.5.9, released May 2nd, 2005
 
 - Added str_escape from Emiliano Gabrielli
 - Implemented 'case sensitive search' flag
@@ -734,12 +785,11 @@ Version 2.5.9, released May 2nd, 2005
 - Fixed problem with 'protect selection page' and invalid authentication
 - Fixed bug with crashing elog on 'protect selection page'
 
-Version 2.5.8, released March 21st, 2005
-========================================
+## Version 2.5.8, released March 21st, 2005
 
 - Fixed problem with MOptions and elog
 - Implemented option 'link display'
-- Show attributes as HTML if they contain '<b>' etc.
+- Show attributes as HTML if they contain '\<b>' etc.
 - Fixed problem with multiple extendable options
 - Fixed bug with resubmit box and conditional attributes
 - Implemented email subscriptions for individual logbooks
@@ -755,8 +805,7 @@ Version 2.5.8, released March 21st, 2005
 - Use 'attachmentframe' style
 - Fixed HTML code to pass validator
 
-Version 2.5.7, released Februar 14th, 2005
-==========================================
+## Version 2.5.7, released Februar 14th, 2005
 
 - Fixed buffer overflow which was already exploited to obtain
   shell access
@@ -774,8 +823,7 @@ Version 2.5.7, released Februar 14th, 2005
 - Added highlighting for search results in attributes
 - Fixed bug yielding in wrong search results
 
-Version 2.5.6, released Januar 25th, 2005
-=========================================
+## Version 2.5.6, released Januar 25th, 2005
 
 - Implemented 'Mirror exclude'
 - Switched from GIF to PNG
@@ -803,8 +851,7 @@ Version 2.5.6, released Januar 25th, 2005
 - Changed charset for RSS feeds
 - Fixed wrong link if last entry in logbook has been moved
 
-Version 2.5.5, released November 3rd, 2004
-==========================================
+## Version 2.5.5, released November 3rd, 2004
 
 - Display ASCII attachments inline, with possibility to hide them
 - Implemented regular expressions in search
@@ -812,8 +859,7 @@ Version 2.5.5, released November 3rd, 2004
 - Added synchronization from command line of elogd
 - Fixed ~20 bugs
 
-Version 2.5.4, released August 4th, 2004
-================================--======
+## Version 2.5.4, released August 4th, 2004
 
 - Implemented cloning to set-up a mirror server
 - Fixed problem with 'preset text' under conditional attributes
@@ -838,8 +884,8 @@ Version 2.5.4, released August 4th, 2004
 - Implemented synchronizing during cloning
 - Don't evaluate 'preset xxx' on replies
 - Implemented 'preset on reply'
-- Implemented 'tooltip <attribute>'
-- Use 'format <attrib> = 1' also in entry form
+- Implemented 'tooltip \<attribute>'
+- Use 'format \<attrib> = 1' also in entry form
 - Implemented 'max content length'
 - Advanced message handling implemnted by Recai Oktas, usage of syslog
   under Unix and Event Log under Windows
@@ -850,12 +896,11 @@ Version 2.5.4, released August 4th, 2004
 - Fixed problem that attachments could not be deleted
 - Fixed wrong date on date attributes on edit/reply if attribute is fixed
 - Increased possible size of 'welcome title' to 10000 chars
-- Made p<attribute>=value work again
+- Made p\<attribute>=value work again
 - Fixed problem with {..} in attributes
 
 
-Version 2.5.3, released June 7th, 2004
-======================================
+## Version 2.5.3, released June 7th, 2004
 
 - Implemented favicon (little icon displayed next to bookmarks in Mozilla browser)
 - Several problems and bugs with quick filters fixed
@@ -863,15 +908,14 @@ Version 2.5.3, released June 7th, 2004
 - Implemented text body CSV import
 - Changed redirection to absolute path (as defined in HTTP standard)
 - Allow ',', '.' and '-' in numeric format
-- Added <hr> and <br> to be recognized as HTML in attributes
+- Added \<hr> and \<br> to be recognized as HTML in attributes
 - Fixed stack overflow under Windows on resubmit of entry
 - Added NT/XP service functionality
 
-Version 2.5.2, released March 26th, 2004
-========================================
+## Version 2.5.2, released March 26th, 2004
 
 - Improved synchronization speed
-- Implemented 'display <attribute>'
+- Implemented 'display \<attribute>'
 - Implemented XML encoding
 - Implemented CSV import and XML export
 - Implemented 'guest list display'
@@ -893,18 +937,17 @@ Version 2.5.2, released March 26th, 2004
 - Fixed bug with top text
 - Added 'edit' and 'delete' to 'list display'
 - Added CSV import page
-- Show attribute values as HTML if the contain <a> or <img> in listing
+- Show attribute values as HTML if the contain \<a> or \<img> in listing
 - Fixed bug with 'start page = 0?cmd=Last
-- Fixed bug in el_decode, added <label> to buttons
+- Fixed bug in el_decode, added \<label> to buttons
 - Expand substitutions with 'preset' and conditional attributes
 - Automatic hot links terminated with a '.' get correctly displayed
-- Made 'subst <attrib> = $<attrib>' work correctly
+- Made 'subst \<attrib> = $\<attrib>' work correctly
 - Removed javaEnabled()
 - Improved synchronization algorithm. Conflicting entries are properly copied if one of them got deleted
 - Made 'main tab' work with top level groups
 
-Version 2.5.1, released February 17th, 2004
-===========================================
+## Version 2.5.1, released February 17th, 2004
 
 - Avoid last '\0' in flush_return_buffer()
 - Added CSV output
@@ -918,12 +961,11 @@ Version 2.5.1, released February 17th, 2004
 - Change CRLF -> CR when saving elogd.cfg under Unix
 - Changed "entry date" to "entry time"
 - Changed "Date format" to "Time format"
-- Implemented "Type <attrib> = date"
+- Implemented "Type \<attrib> = date"
 - Implemented search and quick filter facilities for date attributes
 - Added Japanese language support
 
-Version 2.5.0, released January 28th, 2004
-==========================================
+## Version 2.5.0, released January 28th, 2004
 
 - Implemented mirroring, see new section in config.html
 - Updated all translation files with current set of required stings
@@ -933,8 +975,7 @@ Version 2.5.0, released January 28th, 2004
 - Display months on find page localized
 - Implemented setlocale() for strftime()
 
-Version 2.4.1, released January 13th, 2004
-==========================================
+## Version 2.4.1, released January 13th, 2004
 
 - Added "top text" option
 - "Bottom text" and "Top text" are displayed now on ALL pages
@@ -948,11 +989,10 @@ Version 2.4.1, released January 13th, 2004
 - Evaluate configuration options after conditional attributes change
 - Implemented expansion of logbook selection page
 - Fixed bug that text disappeared after upload
-- Admin users can edit "[global <top group>]" and "[global]" sections
+- Admin users can edit "[global \<top group>]" and "[global]" sections
 - User names in configuration page selection box are now sorted
 
-Version 2.4.0, released January 5th, 2004
-=========================================
+## Version 2.4.0, released January 5th, 2004
 
 - Renames "Display search" to "List display"
 - Fixed various HTML errors
@@ -967,12 +1007,11 @@ Version 2.4.0, released January 5th, 2004
 - Improved speed of long searches significantly
 - Added 'use email heading'
 - Changed email notification format
-- Added 'comment <attribute>'
+- Added 'comment \<attribute>'
 - Added 'date on reply' flag
 - Implemented conditional attributes
 
-Version 2.3.9, released July 15th, 2003
-=======================================
+## Version 2.3.9, released July 15th, 2003
 
 - Fixed problem when submitting elog.c itself as an attachment through elog.exe
 - Added option "Use Lock"
@@ -985,7 +1024,7 @@ Version 2.3.9, released July 15th, 2003
 - Send attachments as email attachments
 - Don't display more than 10 email recipients
 - Made default for "Filteres browsing" zero
-- Added "Format <attribute> = width, size, flags, css1, css2", this requires
+- Added "Format \<attribute> = width, size, flags, css1, css2", this requires
   an update of the default.css file
 - Display error if email notification fails
 - Added execute on new/edit/delete functionality, added -x flag
@@ -994,20 +1033,18 @@ Version 2.3.9, released July 15th, 2003
 - elog utility can edit old messages (with new "-e" flag)
 - Added "loggin level = 1,2,3"
 
-Version 2.3.8, released June 4th, 2003
-======================================
+## Version 2.3.8, released June 4th, 2003
 
 - remove message lock on "back" button
 - On config user page, don't go back to logbook page after changing a user as admin
 - Check for .gif & co files in resource directory, then in themes directory
 - for printable search result output, display all pages
 - Added "Guest selection page" option
-- Added possibility to reference attachment with elog:<id>/<n> with <n> the attachment
+- Added possibility to reference attachment with elog:\<id>/\<n> with \<n> the attachment
   number starting with 1
 - elog utility can now read text from stdin (or piped in via "|")
 
-Version 2.3.7, released May 15th, 2003
-======================================
+## Version 2.3.7, released May 15th, 2003
 
 - Fixed bug in password recovery with logbooks containing blanks
 - Fixed bug with logbooks containing blanks in registration notification
@@ -1022,8 +1059,7 @@ Version 2.3.7, released May 15th, 2003
 - Added warning if message is being edited
 - Get remote host from X-Forwarded-For: in case of proxy
 
-Version 2.3.6, released April 23rd, 2003
-========================================
+## Version 2.3.6, released April 23rd, 2003
 
 - Eliminated WEB_BUFFER_SIZE, made memory allocation dynamically
 - Fixed bug that attachments were deleted on reply
@@ -1032,8 +1068,7 @@ Version 2.3.6, released April 23rd, 2003
 - Fixed bug: Upon login on a logbook with guest access, one got
   back to the "not logged in" page if username or password was wrong
 
-Version 2.3.5, released April 9th, 2003
-=======================================
+## Version 2.3.5, released April 9th, 2003
 
 - Added option "Summary page title"
 - Translate "Date" correctly
@@ -1042,8 +1077,7 @@ Version 2.3.5, released April 9th, 2003
 - Added password recovery facility
 - Made "Self register = 3" work with languages other than English
 
-Version 2.3.4, released April 2nd, 2003
-=======================================
+## Version 2.3.4, released April 2nd, 2003
 
 - Added option "Quote on reply"
 - Added option "Admin textarea"
@@ -1059,24 +1093,22 @@ Version 2.3.4, released April 2nd, 2003
 - Added option 'Login user'
 - Added notification about invalid user
 
-Version 2.3.3, released March 14th, 2003
-========================================
+## Version 2.3.3, released March 14th, 2003
 
 - Fixed bug which prevented elogd to bind to port 80 under Linux
 - Resubmission of entries does not resubmit replies to those entries
 
-Version 2.3.2, released March 12th, 2003
-========================================
+## Version 2.3.2, released March 12th, 2003
 
 - Exchanged priviledge drop and directory creation (Recai Oktas)
 - Added 'X-Mailer: Elog' and 'X-Elog-URL' in mail header
 - Only re-read elogd.cfg if changed, using stat()
 - 'Copy to' and 'Move to' now processes whole threads
-- Ignore <tab>'s in config file correctly
+- Ignore \<tab>'s in config file correctly
 - On 'restrict edit' check long_name only if short_name is not present
 - Do not overwrite existing pidfile
 - Changed path for cookies, special case for Lynx
-- Added '-f <pidfile>' option
+- Added '-f \<pidfile>' option
 - Avoid cleartext password on URL if wrong username was supplied
 - Fixed bug that attributes in replies were not found in searches if display in threaded mode
 - Fixed problem that entry date changed on upload
@@ -1087,23 +1119,21 @@ Version 2.3.2, released March 12th, 2003
 - Fixed problem with creation of nested logbook directories
 - Fixed bug with 'theme =' option in [global] section
 
-Version 2.3.1, released Februar 21st, 2003
-==========================================
+## Version 2.3.1, released Februar 21st, 2003
 
 - All attributes in listing are now a link
 - Link color & style in listings can be changed in CSS file
-- Added option 'subst on edit <attrib> = <value>"
+- Added option 'subst on edit \<attrib> = \<value>"
 - Removed "number attachments", added "enable attachments"
 - Redesigned attachment uploading
 - Use absolute "Location:" statements for redirection if "URL"
   option is present in elogd.cfg
-- Added proper handling of "<br>" in attributes
+- Added proper handling of "\<br>" in attributes
 - Added "Reply string" option
 - Changed maximum attribute size to 1000 Bytes
 - Fixed problems with language files, cookies and "Location:"'s
 
-Version 2.3.0, released Februar 7th, 2003
-=========================================
+## Version 2.3.0, released Februar 7th, 2003
 
 - Fixed problem with attachment names containing a "+"
 - Fixed small initialization problem with logbook directory
@@ -1112,8 +1142,7 @@ Version 2.3.0, released Februar 7th, 2003
 - Added default.css and compact.css
 - Removed theme.cfg file since it's not used anymore
 
-Version 2.2.5, released Januar 9th, 2003
-========================================
+## Version 2.2.5, released Januar 9th, 2003
 
 - Improved speed for sending many email notifications
 - Added "Omit email to" option
@@ -1127,8 +1156,7 @@ Version 2.2.5, released Januar 9th, 2003
 - Put colors for group and logbook tabs into theme file
 - Added "Title bgcolor" and "Title fontcolor" in elogd.cfg
 
-Version 2.2.4, released December 12th, 2002
-===========================================
+## Version 2.2.4, released December 12th, 2002
 
 - Added option "Menu text = xxxx" and "Find Menu text = xxxx"
 - Fixed bug with "hosts allow = .."
@@ -1141,8 +1169,7 @@ Version 2.2.4, released December 12th, 2002
 - Do not display password in URL if wrong password
 - Added "Quick filter" option
 
-Version 2.2.3, released Nobember 20th, 2002
-===========================================
+## Version 2.2.3, released Nobember 20th, 2002
 
 - Added "charset = ..." option
 - Fixed bug with 10 attachments
@@ -1150,34 +1177,30 @@ Version 2.2.3, released Nobember 20th, 2002
 - Create data directory automatically
 - Allow substitutions in attributes for searches, like "Author=$full_name"
 
-Version 2.2.2, released Nobember 6th, 2002
-==========================================
+## Version 2.2.2, released Nobember 6th, 2002
 
 - "Select" command now works in non-english installations
 - Made self registration work with global password file
 - Fixed bugs when "Start page = ..." was present
 - Added "Message height = ..." option
 - Mail notification now distinguishes between new entry and updated entry
-- Made "Allow <command> = <user>" work in localized versions
+- Made "Allow \<command> = \<user>" work in localized versions
 - Move whole thread when individual message is re-submitted
 - Do not display commands which are not allowed for the current user
 - All text files (preset text, welcome page, ...) can specified with an
   absolute path if they start with "/" (or "\" under Windows)
 
-Version 2.2.1, released October 15th, 2002
-==========================================
+## Version 2.2.1, released October 15th, 2002
 
 - elog program can now handle large attachments
 - find result in threaded mode does not display messages multiple times
 
-Version 2.2.0, released September 25th, 2002
-============================================
+## Version 2.2.0, released September 25th, 2002
 
 - The default view of a logbook is now the page-wise listing of entries
 - Added "Show last xxx" facility
 
-Version 2.1.3, released September 16, 2002
-==========================================
+## Version 2.1.3, released September 16, 2002
 
 - Fixed wrong error "password file not found" if user doesn't exist
 - Fixed double check boxes on select command for threaded display
@@ -1185,11 +1208,10 @@ Version 2.1.3, released September 16, 2002
 - Fixed bug where wrong password caused login screen to re-appear
   even with correct password
 - Don't display check box for edit with "Suppress email on edit = 1"
-- Implemented "Deny <command>" option
+- Implemented "Deny \<command>" option
 - Fixed bug with config other user as admin user
 
-Version 2.1.2, released September 12th, 2002
-============================================
+## Version 2.1.2, released September 12th, 2002
 
 - Self registration now also works without guest menu commands
 - Reversed up/down arrow to indicate sort order
@@ -1200,14 +1222,12 @@ Version 2.1.2, released September 12th, 2002
 - Fixed problems with deleted logbooks
 - Fixed bug that sorting did not work in page mode
 
-Version 2.1.1, released August 13th, 2002
-=========================================
+## Version 2.1.1, released August 13th, 2002
 
 - Describe self registration in doc
 - Added "self register = 2,3" with automatic admin and user notification
 
-Version 2.1.0, released August 9th, 2002
-========================================
+## Version 2.1.0, released August 9th, 2002
 
 - Fixed compiling problem under Solaris
 - Added "Guest menu commands" option for anonymous login
@@ -1227,10 +1247,9 @@ Version 2.1.0, released August 9th, 2002
 - Added "entry data" and "message id" to substitution list
 - Preverve attributes on edit even for preset attributes
 
-Version 2.0.5, released July 23rd, 2002
-=======================================
+## Version 2.0.5, released July 23rd, 2002
 
-- Made "elog:<logbook>/<id>" reference work
+- Made "elog:\<logbook>/\<id>" reference work
 - Fixed problem with Konqueror
 - Corrected doc about "submit page" example
 - Fixed caching problem in Konqueror
@@ -1240,8 +1259,7 @@ Version 2.0.5, released July 23rd, 2002
 - Added '-r' parameter to elog for replies
 - Improved speed for threaded display significantly
 
-Version 2.0.4, released July 8th, 2002
-======================================
+## Version 2.0.4, released July 8th, 2002
 
 - Fixed problem with "?cmd=Search" and wrong colors
 - Propagage "mode=threaded" though "lastxxx"
@@ -1254,34 +1272,30 @@ Version 2.0.4, released July 8th, 2002
 - Fixed bug with reverse sort in threaded display
 - Fixed problem with "0207 1a.log" filenames containing a blank
 
-Version 2.0.3, released June 25th, 2002
-=======================================
+## Version 2.0.3, released June 25th, 2002
 
 - Fixed problem that "Change password" didn't work if 
   "Start page = ?cmd=Last 10" was set in configuration file
 - Updated browser URL to http://localhost:8080/demo in windows installer
 
-Version 2.0.2, released June 21st, 2002
-=======================================
+## Version 2.0.2, released June 21st, 2002
 
 - Fixed problems with "find" and "threaded display"
 - Do "Re: " substituion only on first reply
 - Fixed problems where multiple logbooks shared the same data directory
 
-Version 2.0.1, released June 18th, 2002
-=======================================
+## Version 2.0.1, released June 18th, 2002
 
 - Removed "width=50%" from logbook selection page
 - Added "port" option to config file
 - Created RPM and SRPM files
 - Fixed problem that "Date format = %A... always produced "Sunday"
 
-Version 2.0.0, released June 17th, 2002
-=======================================
+## Version 2.0.0, released June 17th, 2002
 
 - Reworked database system to use indices instead of file offsets
-- Messages can now referenced by http://<your.host>/<logbook>/<id>
-  where <id> is the running message id starting from 1
+- Messages can now referenced by http://\<your.host>/\<logbook>/\<id>
+  where \<id> is the running message id starting from 1
 - Messages can now be edited without destroying "reply-to:" links
 - Messages can now have multiple replies
 - Added "HTML default = 3" option
@@ -1291,7 +1305,7 @@ Version 2.0.0, released June 17th, 2002
   under a proxy)
 - Added display of message ID
 - Sort files in ss_file_find
-- Added link display for "elog:<id>" string where <id> is the 
+- Added link display for "elog:\<id>" string where \<id> is the 
   ID of a logbook message
 - Added redirection if no '/' after logbook
 - Made ".../last10?mode=summary" work
@@ -1301,8 +1315,7 @@ Version 2.0.0, released June 17th, 2002
 - When copying messages between logbooks, keep entry date
 - Fixed problems with resubmit
 
-Version 1.3.6, released June 3rd, 2002
-======================================
+## Version 1.3.6, released June 3rd, 2002
 
 - Added cration of /var/run/elogd.pid
 - Abort if configuration file not found
@@ -1313,17 +1326,15 @@ Version 1.3.6, released June 3rd, 2002
 - Switched to relative path names
 - Added "user" and "group" statements in config file
 - Added "Title image URL" in theme file
-- Add <br> for replies in HTML format
+- Add \<br> for replies in HTML format
 - Added "Start page" in config file, e.g. "start page = last10"
 
-Version 1.3.5, released April 30nd, 2002
-========================================
+## Version 1.3.5, released April 30nd, 2002
 
 - Added icons via "IOptions" statement in configuration files
 - Added some standard icons in themes/default/icons
 
-Version 1.3.4, released April 22nd, 2002
-========================================
+## Version 1.3.4, released April 22nd, 2002
 
 - Do bounds checking for long messages
 - Check for invalid characters (like ",") in attachment file names
@@ -1335,8 +1346,7 @@ Version 1.3.4, released April 22nd, 2002
 - Fixed problems with search highlighting, thanks to 
   Heiko.Scheit@mpi-hd.mpg.de
 
-Version 1.3.3, released April 2nd, 2002
-=======================================
+## Version 1.3.3, released April 2nd, 2002
 
 - Added "Restrict edit" flag
 - Made elogd run under Mac OS X (Darwin)
@@ -1349,20 +1359,18 @@ Version 1.3.3, released April 2nd, 2002
 - Added .jpeg as valid file extension equivalent to .jpg
 - Added support for Dutch, thanks to djek@xs4all.nl
 
-Version 1.3.2, released Januar 23rd, 2002
-=========================================
+## Version 1.3.2, released Januar 23rd, 2002
 
 - Added spaces around message number in find result page to make
   link wider
-- Added "preset <attribute> = %03d" for automatic index generation
+- Added "preset \<attribute> = %03d" for automatic index generation
 - Improved decoding of POST message in order to work with lynx
-- Remove "back" button from error display (NS4.7 does not support <button>)
+- Remove "back" button from error display (NS4.7 does not support \<button>)
 - Fixed wrong URL in email notification
 - Submission of new message possible even if cookie expired during editing
 - Added "Search all logbooks" flag in configuration file
 
-Version 1.3.1, released December 14th, 2001
-===========================================
+## Version 1.3.1, released December 14th, 2001
 
 - Display URL links in search result page
 - Fixed a few missing string translations
@@ -1374,8 +1382,7 @@ Version 1.3.1, released December 14th, 2001
 - Make relative paths work for "Data dir" and "Password file"
 
 
-Version 1.3.0, released December 13th, 2001
-===========================================
+## Version 1.3.0, released December 13th, 2001
 
 - Changed global "Welcome page" to "Selection page"
 - Removed most compiler warnings with "-Wall"
@@ -1389,8 +1396,7 @@ Version 1.3.0, released December 13th, 2001
 - Added "MOptions" for multi-valued attributes
 - Added "HTML default" option
 
-Version 1.2.6, released December 4th, 2001
-==========================================
+## Version 1.2.6, released December 4th, 2001
 
 - Fixed bug with "resubmit as new entry" and deleted attachments
 - Fixed bug where "submit as HTML" got deleted on resubmit
@@ -1399,57 +1405,53 @@ Version 1.2.6, released December 4th, 2001
 - Added -h flag for multi-homed hosts; thanks to Scott Erickson
 - Fixed problem with "Date format" in short listings
 
-Version 1.2.5, released November 21st, 2001
-===========================================
+## Version 1.2.5, released November 21st, 2001
 
 - Removed "Revision date:" from edit form (should better be done via an
   attribute, preset to $date)
 - Fixed bug with "Welcome page"
 - Added "resubmit as new entry" checkbox
 
-Version 1.2.4, released November 20th, 2001
-===========================================
+## Version 1.2.4, released November 20th, 2001
 
 - Added "date format" option
 - Put "copy to" and "move to" under administrative password
-- String "<mailto:user@host>" now gets correctly converted into a hot link
+- String "\<mailto:user@host>" now gets correctly converted into a hot link
 - Use "comment =" string instead of logbook in page title
 - Logout takes you back to logbook selection page
-- Made http://<host>/<logbook>/?cmd=Last&<attribute>=<value> working
+- Made http://\<host>/\<logbook>/?cmd=Last&\<attribute>=\<value> working
 - Added submit button also at bottom of page
 - Added "Enable browsing" flag
 - Implemeted default options in [global] section of elogd.cfg
 - Fixed a bug that $logbook substitution did not work in email subject
-- Added "Use Email from = <string>"
+- Added "Use Email from = \<string>"
 - Made "bottom text" work with query page
 - Added option "find menu commands"
 - Added command "last x" to "find menu commands"
 - Last x gets now multiplied by 2 each time instead of added one
 - Added more spaces in attachment display of find result page
 
-Version 1.2.3, released November 15th, 2001
-===========================================
+## Version 1.2.3, released November 15th, 2001
 
-- Implemented quotation marks for "email <attribute> <value>" in case
+- Implemented quotation marks for "email \<attribute> \<value>" in case
   attribute or value contains blanks
 - Produce error if submitted attachment is too large
 - Fixed crash when nonexisting logbook in URL
-- Changed "options <attribute> = <string>" into
-  "Preset <attribute> = <string>"
-- Added "Preset text = <string> | <file>"
+- Changed "options \<attribute> = \<string>" into
+  "Preset \<attribute> = \<string>"
+- Added "Preset text = \<string> | \<file>"
 - Added "Locked attributes"
 - Added "ftp://" and "mailto:" as clickable links
 - Added FAQs in documentation
 
-Version 1.2.2, released November 14th, 2001
-===========================================
+## Version 1.2.2, released November 14th, 2001
 
 - Added User level access control with login/logout and password file
 - Added "Remove on reply"
-- Added "options <attribute> = $short_name etc."
+- Added "options \<attribute> = $short_name etc."
 - Fixed wrong numbering when searching in several logbooks
 - Display "no entries found" in search page
-- Added "subst <attribute>" option
+- Added "subst \<attribute>" option
 - Cookies are now stored in parameter list
 - Email notification for logbooks with blanks now use %20 for blanks to
   make link working in email
@@ -1459,15 +1461,14 @@ Version 1.2.2, released November 14th, 2001
 - Added "Page title" in [global]
 - Added "Show text" flag for attribute-only logbooks
 - Made elogd.c compile under Cygwin
-- Fixed bug that "p<attribute>" was not working any more
-- Changed "Email <value> =" to "Email <attribute> <value> ="
+- Fixed bug that "p\<attribute>" was not working any more
+- Changed "Email \<value> =" to "Email \<attribute> \<value> ="
 - Added "main tab" in [global]
 - Added "bottom text" option
 - Added $logbook variable
 - Added "number attachments" option
 
-Version 1.2.1, released November 6th, 2001
-==========================================
+## Version 1.2.1, released November 6th, 2001
 
 - Fixed problem with long configuration files (use POST instead GET)
 - Fixed bug with delete command and admin. password
@@ -1476,8 +1477,7 @@ Version 1.2.1, released November 6th, 2001
 - Added attribute substitution to "use email subject"
 - Changed elog program to deal with arbitrary attributes
 
-Version 1.2.0, released October 19th, 2001
-==========================================
+## Version 1.2.0, released October 19th, 2001
 
 - added arbitrary attributes instead of fixed "author", "type", "category" and
   "subject"
@@ -1511,8 +1511,7 @@ Version 1.2.0, released October 19th, 2001
 - Changed "delete password" into "admin password" which is now used
   both to delete messages and to config elogd.cfg
 
-Version 1.1.3, released October 12th, 2001
-==========================================
+## Version 1.1.3, released October 12th, 2001
 
 - Various problems fixed with read passwords:
   o First page of single logbook was always displayed even with read password
@@ -1523,21 +1522,18 @@ Version 1.1.3, released October 12th, 2001
 - Fixed bug which caused the "find" function to display only one entry if
   a file xyx.log is present in the data directory
 
-Version 1.1.2, released October 9th, 2001
-=========================================
+## Version 1.1.2, released October 9th, 2001
 
 - Implemented keep-alive of connection. This speeds up considerably especially
   when browsing through a logbook. It could be that with the Opera browser
   there are some problems. In this case, start elogd with the "-k" flag to
   turn keep-alive off.
 
-Version 1.1.1, released August 31th, 2001
-=========================================
+## Version 1.1.1, released August 31th, 2001
 
 - Fixed various bugs to make Elog work with the Opera browser
 
-Version 1.1.0, released August 28th, 2001
-=========================================
+## Version 1.1.0, released August 28th, 2001
 
 - Added "themes"
 - Added tabs for logbook selection
@@ -1551,23 +1547,20 @@ Version 1.1.0, released August 28th, 2001
   searched by default
 - Configuration and themes file get re-read at each access
 
-Version 1.0.5, released August 8th, 2001
-========================================
+## Version 1.0.5, released August 8th, 2001
 
 - Added separate password for message deletion
 - Added expiration time for passwords
 - Added "suppress Email notification" for message entry
 
-Version 1.0.4, released August 7th, 2001
-========================================
+## Version 1.0.4, released August 7th, 2001
 
 - Fixed bug where Email notification only got sent to "Email All"
 - Fixed bug with wrong display of logbook list if no logbook is
   specified
 - Categories and Types were mixed if several logbooks are used. Fixed.
 
-Version 1.0.3, released August 2nd, 2001
-========================================
+## Version 1.0.3, released August 2nd, 2001
 
 - Added email facility, please refer to the documentation
 - Added "Authors =" option in configuration file
@@ -1575,20 +1568,17 @@ Version 1.0.3, released August 2nd, 2001
 - Fields in "New" page can be pre-populated by using pauthor=xxx etc. in the URL
 - Added "back" button on certain pages
 
-Version 1.0.2, released July 26, 2001
-=====================================
+## Version 1.0.2, released July 26, 2001
 - Added URL = flag in elgod.cfg file and update documentation accourdingly
   to support secure connections over STUNNEL and SSH
 
-Version 1.0.1, released July 24, 2001
-=====================================
+## Version 1.0.1, released July 24, 2001
 
 - Use subject as page title, useful when bookmarking pages
 - Display text with "http://xxx" in logbook pages as active links
 - Increase password expiration from 1h to 1d for computers with daylight
   savings time incorrectly set
 
-Version 1.0.0, released June 20, 2001
-=====================================
+## Version 1.0.0, released June 20, 2001
 
 Initial revision

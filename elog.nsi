@@ -86,6 +86,7 @@ Section "ELOG system (required)" SecSystem
 
   File COPYING
   File README.md
+  File ChangeLog.md
 
   ; stop service to replace elogd.exe
   ExecWait 'net stop "ELOG server"'
@@ -107,9 +108,12 @@ Section "ELOG system (required)" SecSystem
   Delete $INSTDIR\msvcr100.dll
   Delete $INSTDIR\msvcr110.dll
 
-  ; doc directory
+  ; documentation, created by "make docs" in mkdocs\site
+!if ! /FileExists "mkdocs\site\index.html"
+  !error "Documentation not found, create it with 'make docs'"
+!endif
   SetOutPath $INSTDIR\doc
-  File doc\*.*
+  File /r mkdocs\site\*.*
 
   ; script directory
   SetOutPath $INSTDIR\scripts
@@ -222,6 +226,7 @@ Section "Uninstall"
   Delete $INSTDIR\COPYING
   Delete $INSTDIR\README
   Delete $INSTDIR\README.md
+  Delete $INSTDIR\ChangeLog.md
   Delete $INSTDIR\elog.exe
   Delete $INSTDIR\elogd.exe
   Delete $INSTDIR\*.dll
@@ -230,8 +235,7 @@ Section "Uninstall"
   Delete $INSTDIR\eloghelp_*.html
   Delete $INSTDIR\eloglang.*
 
-  Delete $INSTDIR\doc\*
-  RMDir $INSTDIR\doc
+  RMDir /r $INSTDIR\doc
 
   Delete $INSTDIR\scripts\*
   RMDir $INSTDIR\scripts

@@ -307,7 +307,8 @@ elseif (WIN32)
               -DOUTDIR=${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/elog.nsi
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       COMMENT "Creating Windows installer in ${CMAKE_BINARY_DIR}")
-    add_dependencies(dist elogd elog)
+    # the installer contains the documentation built by "make docs"
+    add_dependencies(dist elogd elog docs)
   endif()
 elseif (APPLE)
   # on macOS, "make dist" creates everything in ${CMAKE_BINARY_DIR}/dist:

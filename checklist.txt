@@ -3,17 +3,20 @@ Checklist for new ELOG version
 
 On Mac (MPC1865):
 
-- Put all new options in doc/config.html
-- Increase version in elog-version.h
-- Do the same in doc/index.html
-- Modify ChangeLog
-- Add release date to ChangeLog
+- Describe new options on the right mkdocs/docs/config-*.md page
+  (the A-Z index is created automatically)
+- Increase version in src/elog-version.h
+- Do the same in mkdocs/docs/index.md and mkdocs/docs/download_info.md
+- Update date and version in man/elog.1 and man/elogd.8 if they changed
+- Add the changes to ChangeLog.md
+- Add the release date to ChangeLog.md (the PDF cover takes it from there)
+- cmake --build build --target docs
 - cmake --build build --target loc
 - Translate new strings in eloglang.german
 - "git commit -a -m "Release x.x.x-y"
 - Merge master into develop branch
 
-Windows installer (cross-compiled on the Mac, see doc/download.html):
+Windows installer (cross-compiled on the Mac, see mkdocs/docs/download_info.md):
 
 - cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DUSE_SSL=OFF
 - cmake --build build-win --target dist
