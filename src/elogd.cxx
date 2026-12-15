@@ -1719,6 +1719,7 @@ int setegroup(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -1743,6 +1744,7 @@ int seteuser(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -1766,6 +1768,7 @@ int setgroup(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -1789,6 +1792,7 @@ int setuser(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -25628,15 +25632,16 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
 
          /* use icons if they exist, else just put links there */
          if (svg_icon_body("chevrons-left")[0]) {
-            static const char *nav[4][3] = {
-               {"cmd_first", "chevrons-left", "First entry, Ctrl-Home"},
-               {"cmd_previous", "chevron-left", "Previous entry, Ctrl-PgUp"},
-               {"cmd_next", "chevron-right", "Next entry, Ctrl-PgDn"},
-               {"cmd_last", "chevrons-right", "Last entry, Ctrl-End"}
+            /* loc() with literal strings, so that locext finds them */
+            const char *nav[4][3] = {
+               {"cmd_first", "chevrons-left", loc("First entry, Ctrl-Home")},
+               {"cmd_previous", "chevron-left", loc("Previous entry, Ctrl-PgUp")},
+               {"cmd_next", "chevron-right", loc("Next entry, Ctrl-PgDn")},
+               {"cmd_last", "chevrons-right", loc("Last entry, Ctrl-End")}
             };
             for (i = 0; i < 4; i++) {
                rsprintf("<button type=\"submit\" class=\"navbtn\" name=\"%s\" value=\"1\" title=\"%s\" aria-label=\"%s\">",
-                        nav[i][0], loc(nav[i][2]), loc(nav[i][2]));
+                        nav[i][0], nav[i][2], nav[i][2]);
                rsicon_svg(nav[i][1], 18, NULL);
                rsprintf("</button>\n");
             }
@@ -32238,6 +32243,9 @@ void WINAPI ServiceControlHandler(DWORD controlCode)
 
 void WINAPI ServiceMain(DWORD argc, LPSTR * argv)
 {
+   (void) argc;
+   (void) argv;
+
    // initialise service status
    serviceStatus.dwServiceType = SERVICE_WIN32;
    serviceStatus.dwCurrentState = SERVICE_STOPPED;
@@ -32281,8 +32289,9 @@ void WINAPI ServiceMain(DWORD argc, LPSTR * argv)
 
 int run_service(void)
 {
+   static char service_name[] = ELOGDSERVICENAME; /* lpServiceName is not const */
    SERVICE_TABLE_ENTRY serviceTable[] = {
-      {ELOGDSERVICENAME, ServiceMain},
+      {service_name, ServiceMain},
       {0, 0}
    };
 

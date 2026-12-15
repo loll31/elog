@@ -61,7 +61,10 @@ void read_buf(char *filename, char **buf)
    assert(*buf);
 
    i = read(fh, *buf, size);
-   assert(i == size);
+   if (i != size) {
+      printf("Cannot read file \"%s\"\n", filename);
+      exit(1);
+   }
    (*buf)[size] = 0;
    close(fh);
 }
@@ -71,7 +74,9 @@ void read_buf(char *filename, char **buf)
 int scan_file(char *infile, char *outfile)
 {
    int i, fho, size, first;
-   char *buf, *bufout, *p, *p2, *p3, str[1000], line[1000], eol[3];
+   size_t len;
+   /* line holds str plus " = " and the line ending */
+   char *buf, *bufout, *p, *p2, *p3, str[1000], line[sizeof(str) + 16], eol[3];
    char **found = NULL;
    int n_found = 0;
 
@@ -162,14 +167,12 @@ int scan_file(char *infile, char *outfile)
    read_buf(outfile, &bufout);
    p = bufout;
    do {
-      strncpy(line, p, sizeof(line));
+      /* copy the line for the comparison, but always skip the whole line */
+      len = strcspn(p, "\r\n");
+      memcpy(line, p, len < sizeof(line) ? len : sizeof(line) - 1);
+      line[len < sizeof(line) ? len : sizeof(line) - 1] = 0;
       p2 = p;
-
-      if (strchr(line, '\n'))
-         *strchr(line, '\n') = 0;
-      if (strchr(line, '\r'))
-         *strchr(line, '\r') = 0;
-      p += strlen(line);
+      p += len;
       while (*p == '\r' || *p == '\n')
          p++;
 
