@@ -76,6 +76,13 @@ int el_submit(LOGBOOK *lbs, int message_id, BOOL bedit, const char *date, char a
               char attr_value[MAX_N_ATTR][NAME_LENGTH], int n_attr, const char *text, const char *in_reply_to,
               const char *reply_to, const char *encoding, const char afilename[MAX_ATTACHMENTS][256],
               BOOL mark_original, const char *locked_by, const char *draft);
+int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_ATTR][NAME_LENGTH],
+                char attrib[MAX_N_ATTR][NAME_LENGTH], int n_attr, char *text, int *textsize,
+                char *in_reply_to, char *reply_to, char attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH],
+                char *encoding, char *locked_by, char *draft);
+BOOL is_author(LOGBOOK *lbs, char attrib[MAX_N_ATTR][NAME_LENGTH], char *owner);
+BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id);
+extern char attr_list[MAX_N_ATTR][NAME_LENGTH];
 
 /*---- data structures ---------------------------------------------*/
 
@@ -179,8 +186,40 @@ static bool can_view(LOGBOOK *lbs) {
    return history_allowed(lbs, "Show history", "all");
 }
 
-static bool can_restore(LOGBOOK *lbs) {
-   return history_allowed(lbs, "Restore history", "admin");
+/* Restoring a version modifies the entry, so with "Restore history = all" a user also needs
+   the rights ELOG checks to edit it: the Edit command ("Menu commands", "Allow Edit",
+   "Deny Edit"), "Restrict edit" (only the author) and "Restrict edit time". Administrators
+   can always restore. */
+static bool can_edit_entry(LOGBOOK *lbs, int message_id) {
+   char str[256], command[] = "Edit";
+
+   if (!is_command_allowed(lbs, command, message_id))
+      return false;
+
+   if (getcfg(lbs->name, "Restrict edit", str, sizeof(str)) && atoi(str) == 1) {
+      /* MAX_N_ATTR x NAME_LENGTH is too large for the stack */
+      std::vector<char> buffer((size_t) MAX_N_ATTR * NAME_LENGTH);
+      char (*attrib)[NAME_LENGTH] = reinterpret_cast<char (*)[NAME_LENGTH]>(buffer.data());
+      char owner[256];
+      if (el_retrieve(lbs, message_id, NULL, attr_list, attrib, lbs->n_attr, NULL, NULL, NULL, NULL,
+                      NULL, NULL, NULL, NULL) != EL_SUCCESS)
+         return false;
+      if (!is_author(lbs, attrib, owner))
+         return false;
+   }
+
+   if (getcfg(lbs->name, "Restrict edit time", str, sizeof(str))) {
+      for (int i = 0; i < *lbs->n_el_index; i++)
+         if (lbs->el_index[i].message_id == message_id)
+            return time(NULL) <= lbs->el_index[i].file_time + atof(str) * 3600;
+   }
+   return true;
+}
+
+static bool can_restore(LOGBOOK *lbs, int message_id) {
+   if (!history_allowed(lbs, "Restore history", "admin"))
+      return false;
+   return is_admin(lbs) || can_edit_entry(lbs, message_id);
 }
 
 /*---- reading entries and history files ---------------------------*/
@@ -733,7 +772,7 @@ static void show_version_list(LOGBOOK *lbs, const HistRef &h, const std::vector<
    if (!deleted)
       menu.push_back(std::make_pair(entry_link(h), loc("Back to entry")));
    menu.push_back(std::make_pair(std::string("./"), loc("List")));
-   if (deleted && can_restore(lbs))
+   if (deleted && can_restore(lbs, h.id))
       menu.push_back(std::make_pair(history_link(h, "restore=" + std::to_string(list.back().rev)),
                                     loc("Restore this entry")));
    if (is_admin(lbs)) {
@@ -899,7 +938,7 @@ static void show_version(LOGBOOK *lbs, const HistRef &h, const std::vector<Revis
       menu.push_back(std::make_pair(history_link(h, "diff=" + std::to_string(r->rev) +
                                                          "&amp;diff2=" + std::to_string(current->rev)),
                                     loc("Compare with latest version")));
-   if (can_restore(lbs) && (deleted || current == NULL || current->rev != r->rev))
+   if (can_restore(lbs, h.id) && (deleted || current == NULL || current->rev != r->rev))
       menu.push_back(std::make_pair(history_link(h, "restore=" + std::to_string(r->rev)),
                                     deleted ? loc("Restore this entry") : loc("Restore this version")));
    page_menu(menu);
@@ -1427,7 +1466,7 @@ void show_history(LOGBOOK *lbs, int message_id) {
    bool cancelled = isparam("confirm") && !confirmed;
 
    if (isparam("restore")) {
-      if (!can_restore(lbs)) {
+      if (!can_restore(lbs, h.id)) {
          show_error(loc("You are not allowed to restore versions"));
          return;
       }

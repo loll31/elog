@@ -86,6 +86,42 @@ selected in the app settings.
 `elogd` runs with the user's privileges and stops when the app quits. For a permanent server
 independent of any login session, use the `elogd.plist` LaunchDaemon installed by CMake instead.
 
+### Version history
+
+This version of ELOG can keep every version of the logbook entries, with the date and the user
+of each change. It is enabled per logbook (or in `[global]`) with `Enable history = 1`.
+
+- **History** in the menu of an entry lists its versions (creation, edits, restores,
+  synchronizations). A version can be displayed as it was, and compared with the previous one,
+  with the latest one, or with any other version (check two versions, then **Compare selected
+  versions**): changed attributes and line by line difference of the text.
+- **Restore this version**, on the page of a version, makes it the current content of the entry
+  after a confirmation. Nothing is lost: the restore is recorded as a new version, so it can be
+  undone the same way.
+- **Deleted entries**, in the menu of the logbook list (administrators only), lists the deleted
+  entries; each one can be displayed and restored with **Restore this entry**.
+- Attachments removed from an entry are archived so that previous versions can still show them.
+  An administrator can delete them from the history page (**Delete archived attachments**).
+- Entries written before the history was enabled get their first version ("original version")
+  when they are modified for the first time.
+
+Who can do what:
+
+| Action | Option | Default |
+| --- | --- | --- |
+| View the history, display and compare versions | `Show history = all \| admin` | all |
+| Restore a version | `Restore history = all \| admin` | admin |
+| View and restore deleted entries, delete archived attachments | (not configurable) | administrators |
+
+With `Restore history = all`, restoring is an edit of the entry: a user who is not an
+administrator also needs the right to edit it (`Edit` in `Menu commands`, `Allow Edit` /
+`Deny Edit`, `Restrict edit` for the author only, `Restrict edit time`). Administrators can
+always restore. Without a password file ELOG has no access control and all users count as
+administrators. Details: `Version history` in the [configuration guide](../doc/config.html).
+
+The history of entry *n* is stored in `.history/n.hist` in the logbook directory; the logbook
+files themselves are not changed.
+
 ### HTTPS
 
 The **HTTPS** section of the app settings turns HTTPS on or off (`SSL` option) and generates a
@@ -203,6 +239,46 @@ règlent dans `elogd.cfg`. Un autre fichier de configuration (par exemple
 `elogd` tourne avec les droits de l'utilisateur et s'arrête quand on quitte l'app. Pour un
 serveur permanent indépendant de toute session, utiliser plutôt le LaunchDaemon
 `elogd.plist` installé par CMake.
+
+### Historique des versions
+
+Cette version d'ELOG peut conserver toutes les versions des entrées des logbooks, avec la date
+et l'utilisateur de chaque modification. Il s'active par logbook (ou dans `[global]`) avec
+`Enable history = 1`.
+
+- **Historique**, dans le menu d'une entrée, liste ses versions (création, modifications,
+  restaurations, synchronisations). Une version peut être affichée telle qu'elle était, et
+  comparée avec la précédente, avec la dernière ou avec n'importe quelle autre (cocher deux
+  versions, puis **Comparer les versions sélectionnées**) : attributs modifiés et différences
+  ligne par ligne du texte.
+- **Restaurer cette version**, sur la page d'une version, en fait le contenu actuel de l'entrée
+  après confirmation. Rien n'est perdu : la restauration est enregistrée comme une nouvelle
+  version, et peut donc être annulée de la même façon.
+- **Entrées supprimées**, dans le menu de la liste du logbook (administrateurs seulement), liste
+  les entrées supprimées ; chacune peut être affichée et restaurée avec **Restaurer cette entrée**.
+- Les pièces jointes retirées d'une entrée sont archivées pour que les versions précédentes
+  puissent encore les afficher. Un administrateur peut les supprimer depuis la page de
+  l'historique (**Supprimer les pièces jointes archivées**).
+- Les entrées écrites avant l'activation de l'historique reçoivent leur première version
+  (« version d'origine ») lors de leur première modification.
+
+Qui peut faire quoi :
+
+| Action | Option | Par défaut |
+| --- | --- | --- |
+| Voir l'historique, afficher et comparer les versions | `Show history = all \| admin` | all |
+| Restaurer une version | `Restore history = all \| admin` | admin |
+| Voir et restaurer les entrées supprimées, supprimer les pièces jointes archivées | (non configurable) | administrateurs |
+
+Avec `Restore history = all`, restaurer revient à modifier l'entrée : un utilisateur qui n'est
+pas administrateur doit aussi avoir le droit de la modifier (`Edit` dans `Menu commands`,
+`Allow Edit` / `Deny Edit`, `Restrict edit` pour l'auteur seulement, `Restrict edit time`). Les
+administrateurs peuvent toujours restaurer. Sans fichier de mots de passe, ELOG n'a pas de
+contrôle d'accès et tous les utilisateurs sont considérés comme administrateurs. Détails :
+`Version history` dans le [guide de configuration](../doc/config.html) (en anglais).
+
+L'historique de l'entrée *n* est enregistré dans `.history/n.hist` dans le dossier du logbook ;
+les fichiers du logbook eux-mêmes ne sont pas modifiés.
 
 ### HTTPS
 

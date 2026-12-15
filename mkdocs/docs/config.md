@@ -2321,8 +2321,12 @@ when they are modified for the first time.
   logbook, or only administrators. The default is **all**.
 
 ### `Restore history = all|admin`
-  Who can restore previous versions. The default is **admin**. Viewing
-  deleted entries and deleting archived attachments is always restricted
+  Who can restore previous versions. The default is **admin**. Restoring
+  a version modifies the entry, so with **all** a user who is not an
+  administrator also needs the right to edit the entry: the **Edit** command
+  (`Menu commands`, `Allow Edit`, `Deny Edit`), `Restrict edit` (only the
+  author) and `Restrict edit time` apply. Administrators can always restore.
+  Viewing deleted entries and deleting archived attachments is always restricted
   to administrators. Without a password file there is no access control
   in ELOG, so all users have these rights.
 

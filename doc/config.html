@@ -3094,8 +3094,13 @@ Options Location = Main Building{a}, New Building{b}, Old Building{c}
    </li>
    <li>
       <b><code>Restore history = all|admin</code></b><br>
-      Who can restore previous versions. The default is <b>admin</b>. Viewing
-      deleted entries and deleting archived attachments is always restricted
+      Who can restore previous versions. The default is <b>admin</b>. Restoring
+      a version modifies the entry, so with <b>all</b> a user who is not an
+      administrator also needs the right to edit the entry: the <b>Edit</b>
+      command (<b><code>Menu commands</code></b>, <b><code>Allow Edit</code></b>,
+      <b><code>Deny Edit</code></b>), <b><code>Restrict edit</code></b> (only the
+      author) and <b><code>Restrict edit time</code></b> apply. Administrators
+      can always restore. Viewing deleted entries and deleting archived attachments is always restricted
       to administrators. Without a password file there is no access control
       in ELOG, so all users have these rights.
    </li>
