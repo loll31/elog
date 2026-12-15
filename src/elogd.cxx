@@ -291,11 +291,11 @@ char *stristr(const char *str, const char *pattern) {
       return (char *) str;
 
    for (; *str; str++) {
-      if (toupper(*str) == toupper(*pattern)) {
+      if (toupper((unsigned char) *str) == toupper((unsigned char) *pattern)) {
          for (i = 1;; i++) {
             if (!pattern[i])
                return (char *) str;
-            if (toupper(str[i]) != toupper(pattern[i]))
+            if (toupper((unsigned char) str[i]) != toupper((unsigned char) pattern[i]))
                break;
          }
       }
@@ -4500,6 +4500,39 @@ void strip_markers(char *str) {
          *str = ' ';
 }
 
+/* While a search reads many entries of the same day file, el_retrieve()
+   keeps that file open. This is switched on only around the search loop,
+   in which no entry is written. */
+static BOOL _retrieve_keep_open = FALSE;
+static int _retrieve_fh = -1;
+static char _retrieve_file[MAX_PATH_LENGTH * 3];
+
+static void el_retrieve_keep_open(BOOL keep) {
+   if (_retrieve_fh >= 0)
+      close(_retrieve_fh);
+   _retrieve_fh = -1;
+   _retrieve_file[0] = 0;
+   _retrieve_keep_open = keep;
+}
+
+static int el_retrieve_open(const char *file_name) {
+   if (_retrieve_keep_open && _retrieve_fh >= 0 && strcmp(file_name, _retrieve_file) == 0)
+      return _retrieve_fh;
+
+   el_retrieve_keep_open(_retrieve_keep_open);
+   int fh = open(file_name, O_RDONLY | O_BINARY, 0644);
+   if (_retrieve_keep_open && fh >= 0) {
+      _retrieve_fh = fh;
+      strlcpy(_retrieve_file, file_name, sizeof(_retrieve_file));
+   }
+   return fh;
+}
+
+static void el_retrieve_close(int fh) {
+   if (fh != _retrieve_fh)
+      close(fh);
+}
+
 int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_ATTR][NAME_LENGTH],
                 char attrib[MAX_N_ATTR][NAME_LENGTH], int n_attr, char *text, int *textsize,
                 char *in_reply_to, char *reply_to, char attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH],
@@ -4540,6 +4573,8 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
    int i, index, size, fh;
    char str[NAME_LENGTH], file_name[MAX_PATH_LENGTH * 3], *p;
    char *message, attachment_all[64 * MAX_ATTACHMENTS];
+   static LOGBOOK *last_lbs = NULL;
+   static int last_index = 0;
 
    if (message_id == 0)
       /* open most recent message */
@@ -4548,16 +4583,30 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
    if (message_id == 0)
       return EL_EMPTY;
 
-   for (index = 0; index < *lbs->n_el_index; index++)
-      if (lbs->el_index[index].message_id == message_id)
-         break;
+   /* a search reads the entries in the order of the index, so look next to
+      the entry of the last call first, before searching the whole index */
+   index = *lbs->n_el_index;
+   if (lbs == last_lbs)
+      for (i = last_index - 1; i <= last_index + 1; i++)
+         if (i >= 0 && i < *lbs->n_el_index && lbs->el_index[i].message_id == message_id) {
+            index = i;
+            break;
+         }
+
+   if (index == *lbs->n_el_index)
+      for (index = 0; index < *lbs->n_el_index; index++)
+         if (lbs->el_index[index].message_id == message_id)
+            break;
 
    if (index == *lbs->n_el_index)
       return EL_NO_MSG;
 
+   last_lbs = lbs;
+   last_index = index;
+
    snprintf(file_name, sizeof(file_name), "%s%s%s", lbs->data_dir, lbs->el_index[index].subdir,
             lbs->el_index[index].file_name);
-   fh = open(file_name, O_RDONLY | O_BINARY, 0644);
+   fh = el_retrieve_open(file_name);
    if (fh < 0) {
       /* file might have been deleted, rebuild index */
       el_build_index(lbs, TRUE);
@@ -4571,19 +4620,17 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
    i = my_read(fh, message, TEXT_SIZE + 1000 - 1);
    if (i <= 0) {
       xfree(message);
-      close(fh);
+      el_retrieve_close(fh);
       return EL_FILE_ERROR;
    }
 
    message[i] = 0;
-   close(fh);
-
-   /* remove search highlighting markers, which would be rendered as HTML */
-   strip_markers(message);
+   el_retrieve_close(fh);
 
    if (strncmp(message, "$@MID@$:", 8) != 0) {
       xfree(message);
       /* file might have been edited, rebuild index */
+      el_retrieve_keep_open(_retrieve_keep_open);
       el_build_index(lbs, TRUE);
       return el_retrieve(lbs, message_id, date, attr_list, attrib, n_attr, text, textsize, in_reply_to,
                          reply_to, attachment, encoding, locked_by, draft);
@@ -4603,6 +4650,9 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
       size = p - message;
 
    message[size] = 0;
+
+   /* remove search highlighting markers, which would be rendered as HTML */
+   strip_markers(message);
 
    /* decode message */
    if (date)
@@ -20966,6 +21016,28 @@ time_t search_last_reply(LOGBOOK *lbs, int *message_id) {
 
 /*------------------------------------------------------------------*/
 
+/* check if a search text has no special characters of regular expressions,
+   so that a plain substring search gives the same result as regexec() */
+static BOOL is_literal_pattern(const char *pattern) {
+   const unsigned char *p;
+
+   if (!*pattern)
+      return FALSE;
+   for (p = (const unsigned char *) pattern; *p; p++)
+      if (*p < ' ' || *p > '~' || strchr(".[]()*+?{}|^$\\", *p))
+         return FALSE;
+   return TRUE;
+}
+
+/* search text in a string, as substring if the search text is literal */
+static BOOL subtext_match(regex_t *re, const char *literal, BOOL case_sensitive, const char *str) {
+   regmatch_t pmatch[10];
+
+   if (literal)
+      return (case_sensitive ? strstr(str, literal) : stristr(str, literal)) != NULL;
+   return regexec(re, str, 10, pmatch, 0) != REG_NOMATCH;
+}
+
 void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL default_page, char *info) {
    int i, j, n, index, size, status, d1, m1, y1, h1, n1, c1, d2, m2, y2, h2, n2, c2, n_line, flags,
            printable, n_logbook, n_display, reverse, numeric,
@@ -20986,6 +21058,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
    MSG_LIST *msg_list;
    LOGBOOK *lbs_cur;
    regex_t re_buf[MAX_N_ATTR + 1];
+   const char *subtext_literal = NULL;
    regmatch_t pmatch[10];
 
    /* redirect if empty parameters */
@@ -21468,6 +21541,11 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
       if (!isparam("casesensitive"))
          flags |= REG_ICASE;
       status = regcomp(re_buf, str, flags);
+
+      /* plain words are found faster without the regex engine */
+      if (status == 0 && is_literal_pattern(getparam("subtext")))
+         subtext_literal = getparam("subtext");
+
       if (status) {
          sprintf(line, loc("Error in regular expression \"%s\""), str);
          strlcat(line, ": ", sizeof(line));
@@ -21521,7 +21599,8 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
    sort_attributes = getcfg(lbs->name, "Sort Attributes", str, sizeof(str));
 
-   /* do filtering */
+   /* do filtering, keep the day files open while reading their entries */
+   el_retrieve_keep_open(TRUE);
    for (index = 0; index < n_msg; index++) {
       if (!msg_list[index].lbs)
          continue;
@@ -21677,13 +21756,12 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
          if (isparam("subtext")) {
 
-            status = regexec(re_buf, text, 10, pmatch, 0);
-            if (isparam("sall") && atoi(getparam("sall")) && status == REG_NOMATCH) {
+            found = subtext_match(re_buf, subtext_literal, isparam("casesensitive"), text);
+            if (isparam("sall") && atoi(getparam("sall")) && !found) {
 
                // search text in attributes
                for (i = 0; i < lbs->n_attr; i++) {
-                  status = regexec(re_buf, attrib[i], 10, pmatch, 0);
-                  if (status != REG_NOMATCH)
+                  if (subtext_match(re_buf, subtext_literal, isparam("casesensitive"), attrib[i]))
                      break;
                }
 
@@ -21691,7 +21769,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                   msg_list[index].lbs = NULL;
                   continue;
                }
-            } else if (status == REG_NOMATCH) {
+            } else if (!found) {
                msg_list[index].lbs = NULL;
                continue;
             }
@@ -21761,6 +21839,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             reverse = 0;
       }
    }
+   el_retrieve_keep_open(FALSE);
 
    /*---- in threaded mode, set date of latest entry of thread ----*/
 

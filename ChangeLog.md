@@ -1,5 +1,12 @@
 # ELOG ChangeLog
 
+## Version 3.2.1, not yet released
+
+Improvements
+
+- Searching is much faster in large logbooks, a full text search in
+  100'000 entries takes about one second instead of half a minute
+
 ## Version 3.2.0, released December 15th, 2026
 
 Security
