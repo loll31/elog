@@ -65,6 +65,7 @@ markdown_extensions:
 
 hooks:
   - hooks/option_index.py
+  - hooks/version.py
 
 validation:
   links:
