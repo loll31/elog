@@ -12,7 +12,10 @@
 # for example 3.1.6-38db190b_1. The build number counts the releases on the same commit of
 # the original ELOG.
 #
-# Usage: macos/make-release.sh <build number>     (files in macos/build/release/<release>)
+# Usage: macos/make-release.sh [build number]     (files in macos/build/release/<release>)
+#
+# Without build number: the number of the current commit's release tag, or else the next
+# release number on its original ELOG commit (1 for the first one).
 #
 # Creates the tag v<release> on the current commit if it does not exist yet (it is not
 # pushed). The app shows the commit it was built from in its About window, so
@@ -21,7 +24,7 @@
 
 set -euo pipefail
 
-NUMBER="${1:?usage: make-release.sh <build number>, for example 1 for 3.1.6-38db190b_1}"
+NUMBER="${1:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "${HERE}/.." && pwd)"
 DERIVED="${HERE}/build/release-derived"
@@ -29,13 +32,14 @@ MIN_MACOS="15.0"
 
 fail() { echo "error: $*" >&2; exit 1; }
 
-[[ "${NUMBER}" =~ ^[1-9][0-9]*$ ]] || fail "the build number must be a positive integer"
 [[ -z "$(git -C "${ROOT}" status --porcelain --untracked-files=no)" ]] ||
     fail "the working tree has uncommitted changes"
 
 # release tag v<ELOG version>-<original commit>_<build number>
 eval "$("${ROOT}/tools/elog-version.sh")"
 [[ -n "${UPSTREAM_SHORT}" ]] || fail "the original ELOG commit cannot be determined"
+NUMBER="${NUMBER:-${BUILD_NUMBER}}"
+[[ "${NUMBER}" =~ ^[1-9][0-9]*$ ]] || fail "the build number must be a positive integer"
 WANTED_TAG="v${ELOG_VERSION}-${UPSTREAM_SHORT}_${NUMBER}"
 if [[ -z "${TAG}" ]]; then
     git -C "${ROOT}" rev-parse -q --verify "refs/tags/${WANTED_TAG}" > /dev/null &&

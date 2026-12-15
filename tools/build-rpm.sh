@@ -5,9 +5,10 @@
 # Kerberos support.
 #
 # The package version is the ELOG version and the release comes from tools/elog-version.sh:
-# 38db190b_1 (original ELOG commit and build number) for the release tag v3.1.6-38db190b_1,
-# 38db190b_0.git<commit> for a commit without release tag. The distribution is appended
-# (elog-3.1.6-38db190b_1.el9.x86_64.rpm).
+# 38db190b_1 (original ELOG commit and build number) for the release tag v3.1.6-38db190b_1.
+# A commit without release tag gets the number of the next release followed by ~git<commit>
+# (38db190b_2~git1a2b3c4d), which RPM orders before that release. The distribution is
+# appended (elog-3.1.6-38db190b_1.el9.x86_64.rpm).
 #
 # Requires: git, cmake, make, gcc-c++, rpm-build, openssl-devel, openldap-devel, pam-devel,
 # krb5-devel. The RPM is written to build/rpm.
@@ -23,7 +24,7 @@ eval "$(tools/elog-version.sh)"
 if [[ -n "${TAG}" ]]; then
     release="${UPSTREAM_SHORT}_${BUILD_NUMBER}"
 else
-    release="${UPSTREAM_SHORT:-unknown}_0.git$(git rev-parse --short=8 HEAD)"
+    release="${UPSTREAM_SHORT:-unknown}_${BUILD_NUMBER}~git$(git rev-parse --short=8 HEAD)"
 fi
 echo "Building elog ${ELOG_VERSION}-${release}"
 

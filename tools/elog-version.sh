@@ -8,7 +8,8 @@
 #   base with the default branch of https://gitea.psi.ch/ritt/elog if it is a remote,
 #   otherwise with the "master" branch of this repository, which mirrors it)
 # - build number: release counter on this original commit, given by the tag of HEAD
-#   (v3.1.6-38db190b_2 -> 2); 0 for a commit without release tag
+#   (v3.1.6-38db190b_2 -> 2), starting at 1. A commit without release tag gets the number
+#   of the next release on its original commit (TAG is then empty).
 #
 # Prints shell assignments, to be used with:  eval "$(tools/elog-version.sh)"
 #   ELOG_VERSION UPSTREAM_URL UPSTREAM_COMMIT UPSTREAM_SHORT BUILD_NUMBER VERSION TAG
@@ -54,15 +55,24 @@ fi
 UPSTREAM_COMMIT="$("${GIT[@]}" merge-base HEAD "${upstream_ref}" 2>/dev/null || true)"
 UPSTREAM_SHORT="${UPSTREAM_COMMIT:0:8}"
 
-# release tag of HEAD for this ELOG version and original commit
+# release tag of HEAD for this ELOG version and original commit; without one, the number of
+# the next release on this original commit (1 for the first one)
 TAG=""
-BUILD_NUMBER=0
+BUILD_NUMBER=""
+pattern="^v${ELOG_VERSION//./\\.}-${UPSTREAM_SHORT}_([0-9]+)$"
 for tag in $("${GIT[@]}" tag --points-at HEAD); do
-    if [[ "${tag}" =~ ^v${ELOG_VERSION//./\\.}-${UPSTREAM_SHORT}_([0-9]+)$ ]]; then
+    if [[ "${tag}" =~ ${pattern} ]]; then
         TAG="${tag}"
         BUILD_NUMBER="${BASH_REMATCH[1]}"
     fi
 done
+if [[ -z "${TAG}" ]]; then
+    last=0
+    for tag in $("${GIT[@]}" tag --list "v${ELOG_VERSION}-${UPSTREAM_SHORT}_*"); do
+        [[ "${tag}" =~ ${pattern} ]] && (( 10#${BASH_REMATCH[1]} > last )) && last=$(( 10#${BASH_REMATCH[1]} ))
+    done
+    BUILD_NUMBER=$(( last + 1 ))
+fi
 VERSION="${ELOG_VERSION}-${UPSTREAM_SHORT:-unknown}_${BUILD_NUMBER}"
 
 for name in ELOG_VERSION UPSTREAM_URL UPSTREAM_COMMIT UPSTREAM_SHORT BUILD_NUMBER VERSION TAG \
