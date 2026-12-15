@@ -92,6 +92,7 @@ int _sock;
 BOOL use_keepalive, enable_execute = FALSE;
 BOOL ckedit_exist, image_magick_exist;
 int _verbose_level, _current_message_id;
+BOOL _render_preview;   /* rendering the live preview of the edit form ("Render") */
 int _logging_level, _ssl_flag;
 
 LOGBOOK *lb_list = NULL;
@@ -7075,10 +7076,11 @@ static void md_elog_url(void *vctx, const char *url, int is_image, char *href, i
    if (rest[0] == '/') {
       /* attachment of current entry, like "elog:/1" */
       att_index = atoi(rest + 1) - 1;
-      if (_current_message_id == 0) {
-         /* new entry in preview: use attachment file name */
+      snprintf(param, sizeof(param), "attachment%d", att_index);
+      if (_current_message_id == 0 || (_render_preview && att_index >= 0 && isparam(param))) {
+         /* new entry in preview, or live preview with the attachments of the
+            edit form, which may not be saved yet: use attachment file name */
          target[0] = 0;
-         snprintf(param, sizeof(param), "attachment%d", att_index);
          if (att_index >= 0 && isparam(param))
             strlcpy(target, getparam(param), sizeof(target));
       } else
@@ -10350,7 +10352,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    int i, j, n, index, aindex, size, width, height, fh, length, input_size, input_maxlen,
            format_flags[MAX_N_ATTR], year, month, day, hour, min, sec, n_attr, n_disp_attr, n_lines,
            attr_index[MAX_N_ATTR], enc_selected, show_text, n_moptions, display_inline,
-           allowed_encoding, thumb_status, max_n_lines, fixed_text, autosave, new_entry, status;
+           allowed_encoding, thumb_status, max_n_lines, fixed_text, autosave, new_entry, status,
+           live_preview;
    char str[4000], str2[NAME_LENGTH], preset[2 * NAME_LENGTH], *p, *pend, star[80],
            comment[1000], reply_string[256], list[MAX_N_ATTR][NAME_LENGTH], file_name[256], *buffer,
            format[256], date[80], script_onload[256], script_onfocus[256], script_onunload[256],
@@ -11290,6 +11293,12 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    show_text = !getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1;
    fixed_text = getcfg(lbs->name, "Fix text", str, sizeof(str)) && atoi(str) == 1 && bedit && message_id;
 
+   /* Markdown and ELCode editors show the preview beside the text, the
+      "Preview" button switches it on and off (scripts/preview.js) */
+   live_preview = (enc_selected == 0 || enc_selected == 3) && show_text && !fixed_text;
+   if (live_preview)
+      rsprintf("<script type=\"text/javascript\" src=\"../preview.js?v=%s\"></script>\n", script_version());
+
    if (enc_selected == 2 && ckeditor_available() && show_text && !fixed_text) {
       rsprintf("<script type=\"text/javascript\" charset=\"utf-8\" src=\"../ckeditor/ckeditor5.umd.js?v=%s\"></script>\n", script_version());
       rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../ckeditor/ckeditor5.css?v=%s\">\n", script_version());
@@ -11300,6 +11309,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
    /* drag-and-drip script */
    rsprintf("<script type=\"text/javascript\" src=\"../dnd.js?v=%s\"></script>\n", script_version());
+
+   /* messages of the upload code in dnd.js */
+   rsprintf("<script type=\"text/javascript\">\nwindow.elogUploadText = {login: ");
+   rsputs_js_string(loc("Please login"));
+   rsprintf("};\n</script>\n");
 
    /* CKEDITOR */
    if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text)
@@ -11391,8 +11405,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                loc("Save"));
 
    if (!getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
-               loc("Preview"));
+      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\"%s onClick=\"return mark_submitted();\">\n",
+               loc("Preview"), live_preview ? " class=\"pv-toggle\" aria-pressed=\"false\"" : "");
 
    if (message_id && (!getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1))
       rsprintf(
@@ -12979,8 +12993,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                loc("Save"));
 
    if (!getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
-               loc("Preview"));
+      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\"%s onClick=\"return mark_submitted();\">\n",
+               loc("Preview"), live_preview ? " class=\"pv-toggle\" aria-pressed=\"false\"" : "");
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
       rsprintf("<input type=\"submit\" name=\"cmd\" class=\"danger\" value=\"%s\" onClick=\"return check_delete();\">\n",
@@ -19823,7 +19837,7 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
 
    /* only allow Submit & Co if "New" is allowed */
    if (stristr(menu_str, "New,") || stristr(menu_str, "Edit"))
-      strlcat(other_str, "Update, Upload, Submit, Save, ", sizeof(other_str));
+      strlcat(other_str, "Update, Upload, Submit, Save, Render, ", sizeof(other_str));
 
    /* add save for new user registration */
    if (isparam("new_user_name"))
@@ -19839,6 +19853,11 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
    /* allow always edit of draft messages */
    if (is_draft(lbs, message_id))
       strlcat(other_str, "Edit, ", sizeof(other_str));
+
+   /* and the live preview while editing them, which is a POST request with
+      the number of the entry in "edit_id" */
+   if (isparam("edit_id") && atoi(getparam("edit_id")) > 0 && is_draft(lbs, atoi(getparam("edit_id"))))
+      strlcat(other_str, "Render, ", sizeof(other_str));
 
    /* allow change password if "config" possible */
    if (strieq(command, loc("Change password")) && stristr(menu_str, "Config")) {
@@ -29330,6 +29349,28 @@ void interprete(char *lbook, const char *path)
       return;
    }
 
+   /* render only the text of the edit form for the live preview of the
+      Markdown and ELCode editors (scripts/preview.js) */
+   if (strieq(command, "Render")) {
+      const char *text = isparam("Text") ? getparam("Text") : "";
+      const char *enc = isparam("encoding") ? getparam("encoding") : "";
+
+      _current_message_id = isparam("edit_id") ? atoi(getparam("edit_id")) : 0;
+      _render_preview = TRUE;
+      show_http_header(lbs, FALSE, NULL, 200);
+      if (strieq(enc, "ELCode"))
+         rsputs_elcode(lbs, FALSE, text);
+      else if (strieq(enc, "Markdown"))
+         rsputs_markdown(lbs, FALSE, text);
+      else {
+         rsputs("<pre class=\"messagepre\">");
+         rsputs2(lbs, FALSE, text);
+         rsputs("</pre>");
+      }
+      _render_preview = FALSE;
+      return;
+   }
+
    if (strieq(command, loc("Submit")) || strieq(command, "Submit")) {
 
       if (isparam("mirror_id"))
@@ -30314,6 +30355,7 @@ int process_http_request(const char *crequest, int i_conn, int received) {
    strlen_retbuf = 0;
    _datepicker_written = FALSE;
    _external_redirect_ok = FALSE;
+   _render_preview = FALSE;
    if (strncmp(request, "GET", 3) != 0 && strncmp(request, "POST", 4) != 0) {
       xfree(str);
       xfree(request);

@@ -1209,6 +1209,52 @@ textarea.md-drop {
   outline-offset:-3px;
 }
 
+/* live preview of the Markdown and ELCode editors (preview.js) */
+.pv-split {
+  display:flex;
+  gap:6px;
+  align-items:flex-start;
+}
+
+.pv-split textarea {
+  flex:1 1 50%;
+  width:50% !important;
+  min-width:0;
+}
+
+.pv-pane {
+  flex:1 1 50%;
+  min-width:0;
+  overflow:auto;
+  box-sizing:border-box;
+  padding:4px 8px;
+  background-color:white;
+  border:1px solid #D3D9E3;
+  border-radius:4px;
+}
+
+.pv-error {
+  color:#A23B3B;
+  font-style:italic;
+}
+
+input.pv-toggle.pv-active {
+  background-color:#486090;
+  border-color:#486090;
+  color:white;
+}
+
+/* narrow windows: preview below the text */
+@media (max-width:700px) {
+  .pv-split {
+    flex-direction:column;
+  }
+  .pv-split textarea, .pv-pane {
+    flex:none;
+    width:100% !important;
+  }
+}
+
 /* entries with Markdown encoding */
 .markdown-body {
   line-height:1.45;

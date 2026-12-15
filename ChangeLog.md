@@ -44,10 +44,16 @@ New features
   helpgen/make_help.py ("make helppages")
 - "cmake --install build --component server" updates the web files of
   a server in another directory, set with -DELOG_SERVER_DIR
+- Live preview for Markdown and ELCode: the Preview button shows the
+  result beside the text, updated while typing, with synchronized
+  scrolling
 
 Bug fixes
 
 - The progress bar of drag and drop uploads shows the progress
+- The image button of the Markdown editor inserts the reference only
+  after the file was attached, and failed uploads, e.g. when not logged
+  in, show a message instead of being ignored
 - "Mirror cron" now works like UNIX cron: months are 1-12, "\*" in the
   weekday field matches every day, 0 and 7 are Sunday, and day and
   weekday are combined as in cron

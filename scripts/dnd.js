@@ -100,11 +100,14 @@ function $id(id) {
 // Upload files as elog attachments. The server answers with the full edit
 // page, from which the new attachments are taken. They are added to the
 // attachment section of the current page, then callback(list) is called
-// with a list of {src, thumb, name} of the new attachments, or
-// error_callback() if the upload failed.
+// with a list of {src, thumb, name} of the new attachments. If the upload
+// failed, error_callback(message) is called, or the message is shown if
+// there is no error_callback.
 function elogUploadFiles(files, callback, error_callback) {
    if (!files || files.length == 0)
       return;
+
+   var first_attachment = parent.next_attachment;
 
    var formData = new FormData();
 
@@ -129,11 +132,17 @@ function elogUploadFiles(files, callback, error_callback) {
    if (author)
       formData.append('Author', author.value);
 
-   var failed = function () {
+   var failed = function (message) {
       progressJs().end();
-      console.log("Error uploading files...");
+      // the attachments were not added, so their numbers are free again
+      parent.next_attachment = first_attachment;
+      if (!message)
+         message = "Error uploading files" + (xhr.status ? " (HTTP " + xhr.status + ")" : "");
+      console.log(message);
       if (error_callback)
-         error_callback();
+         error_callback(message);
+      else
+         alert(message);
    };
 
    var xhr = new XMLHttpRequest();
@@ -142,14 +151,27 @@ function elogUploadFiles(files, callback, error_callback) {
       if (evt.lengthComputable)
          progressJs().set(100 * evt.loaded / evt.total);
    });
-   xhr.onerror = failed;
+   xhr.onerror = function () {
+      failed("");
+   };
    xhr.onload = function () {
       if (xhr.status != 200) {
-         failed();
+         failed("");
          return;
       }
 
       var doc = new DOMParser().parseFromString(xhr.responseText, "text/html");
+
+      // without an upload section, the answer is the login page (guests may
+      // not upload) or an error page
+      if (!doc.getElementById("attachment_upload")) {
+         var err = doc.querySelector(".errormsg");
+         if (doc.querySelector("input[name='uname']"))
+            failed(window.elogUploadText && elogUploadText.login ? elogUploadText.login : "Please login");
+         else
+            failed(err ? err.textContent.trim() : "");
+         return;
+      }
 
       // the last attachment sections of the returned page are the new ones
       var all = doc.querySelectorAll(".attachment");

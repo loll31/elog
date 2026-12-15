@@ -239,6 +239,12 @@ important features of each command:
       offered if the administrator enabled it. Which encodings are
       offered and which one is preselected is defined by the options
       [Allowed encoding and Default encoding](config-editing.md).
+    - with *Markdown* and *ELCode*, the "*Preview*" button switches a
+      split view on and off: the text on the left, the formatted result
+      on the right. The result follows the text while typing, at most
+      once per second, and both sides scroll together. The browser
+      remembers whether the split view is on. With *HTML* and *plain*
+      text, "*Preview*" shows the whole entry as it will look.
     - a logbook may be configured to send a notification email to various
       recipients each time an entry is submitted. You can check
       "*Suppress Email notification*" if this is not wanted. The

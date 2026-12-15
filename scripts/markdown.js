@@ -323,24 +323,37 @@ function md_is_image(name) {
    return /\.(png|jpe?g|gif|bmp|svg|webp|tiff?)$/i.test(name);
 }
 
-/* upload files as attachments and insert references to them */
+/* upload files as attachments and insert references to them once the
+   upload succeeded; if it failed (e.g. not logged in), say why */
 function md_upload(files) {
-   if (!files || files.length == 0 || typeof upload != 'function')
+   if (!files || files.length == 0 || typeof elogUploadFiles != 'function')
       return;
    var first = parseInt(window.next_attachment);
-   var text = '';
-   for (var i = 0; i < files.length; i++) {
-      var name = files[i].name.replace(/[\[\]]/g, '');
-      var ref = '(elog:/' + (first + i) + ')';
-      if (md_is_image(files[i].name))
-         text += '![' + name + ']' + ref;
-      else
-         text += '[' + name + ']' + ref;
-      if (i < files.length - 1)
-         text += '\n';
-   }
-   upload(files);
-   md_replace(text);
+   var names = [];
+   for (var i = 0; i < files.length; i++)
+      names.push(files[i].name);
+
+   // remember where to insert, the text may get the focus elsewhere meanwhile
+   var start = md_text.selectionStart, end = md_text.selectionEnd;
+
+   elogUploadFiles(files, function () {
+      var text = '';
+      for (var i = 0; i < names.length; i++) {
+         var name = names[i].replace(/[\[\]]/g, '');
+         var ref = '(elog:/' + (first + i) + ')';
+         if (md_is_image(names[i]))
+            text += '![' + name + ']' + ref;
+         else
+            text += '[' + name + ']' + ref;
+         if (i < names.length - 1)
+            text += '\n';
+      }
+      md_text.focus();
+      md_text.setSelectionRange(start, end);
+      md_replace(text);
+   }, function (message) {
+      alert(message);
+   });
 }
 
 function md_image() {
