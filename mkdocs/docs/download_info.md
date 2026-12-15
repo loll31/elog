@@ -60,7 +60,8 @@ This creates **`elogd.exe`** and **`elog.exe`** in the directory
 without any additional DLLs. For 32-bit Windows, use the toolchain file
 **`cmake/mingw-w64-i686.cmake`** instead.
 
-For https support, OpenSSL has to be built for MinGW-w64 as well. Then
+For https support, OpenSSL has to be built for MinGW-w64 as well (or use
+**`packaging/dist-windows.sh`**, see below). Then
 replace **`-DUSE_SSL=OFF`** by
 **`-DOPENSSL_ROOT_DIR=/path/to/openssl-mingw64`**. Without
 **`-DUSE_SSL=OFF`** or an OpenSSL for MinGW-w64, CMake stops with the
@@ -79,6 +80,40 @@ This creates **`elog<version>.exe`**. If the executables are not in
 **`build-win`**, add **`-DBUILD_DIR=<dir>`**. If **`makensis`** aborts
 with "*std::bad_alloc*" on macOS, the shell has no locale set; start it
 with **`LC_ALL=en_US.UTF-8 makensis ...`**.
+
+## Building all packages on macOS
+
+On macOS, one command creates the source archive, the Windows installer
+and RPM and Debian packages for Intel (x86_64) and ARM (aarch64) Linux:
+
+``` text
+$ brew install mingw-w64 makensis lima
+$ cd elog
+$ cmake -S . -B build
+$ cmake --build build --target dist
+```
+
+The packages end up in **`build/dist`**:
+
+- **`elog-<version>-Source.tar.gz`**
+- **`elog<version>.exe`**: the Windows installer, with OpenSSL linked
+  statically. **`packaging/dist-windows.sh`** downloads OpenSSL once,
+  checks its SHA-256 checksum and builds it for MinGW-w64.
+- **`elog-<version>-<release>.el9.x86_64.rpm`** and
+  **`.aarch64.rpm`**: built on AlmaLinux 9, for Red Hat, Rocky and Alma 9
+- **`elog_<version>-<release>_amd64.deb`** and **`_arm64.deb`**: built
+  on Debian 12, also for Ubuntu 22.04 and later
+
+**`packaging/dist-linux.sh`** builds the Linux packages in containers in
+a [Lima](https://lima-vm.io) virtual machine, by default the one named
+**`radiaweb-dist`**; another can be chosen with the environment variable
+**`ELOG_LIMA_INSTANCE`**. A missing machine is created with Debian 12,
+and a machine that was stopped is stopped again afterwards. On Apple
+silicon, the x86_64 packages are built with Rosetta, which has to be
+enabled in the machine (**`limactl edit <name> --rosetta`**). Without
+Rosetta, qemu is used, under which the cmake of AlmaLinux 9 crashes. **`-DELOG_DIST_WINDOWS=OFF`** or
+**`-DELOG_DIST_LINUX=OFF`** skips the Windows installer or the Linux
+packages.
 
 ## Binary packages
 

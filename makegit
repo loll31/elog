@@ -1,1 +1,11 @@
-echo \#define GIT_REVISION \"`git log -n 1 --pretty=format:'%ad - %h' --date=short`\"
+#!/bin/sh
+# prints the line for git-revision.h; outside a git checkout (e.g. in a
+# source archive) the existing git-revision.h is kept
+rev=$(git log -n 1 --pretty=format:'%ad - %h' --date=short 2>/dev/null)
+if [ -n "$rev" ]; then
+  echo "#define GIT_REVISION \"$rev\""
+elif [ -f git-revision.h ]; then
+  cat git-revision.h
+else
+  echo "#define GIT_REVISION \"\""
+fi

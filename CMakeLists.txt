@@ -211,6 +211,7 @@ endif()
 # - on Linux: a Debian package (if dpkg is installed), an RPM package (if
 #   rpmbuild is installed) and a source archive elog-<version>-Source.tar.gz
 # - for Windows (MinGW-w64): the installer elog<version>.exe with NSIS
+# - on macOS: all of the above in build/dist, see packaging/dist-*.sh
 
 set(CPACK_PACKAGE_NAME "elog")
 set(CPACK_PACKAGE_VERSION ${ELOG_VERSION})
@@ -293,6 +294,27 @@ elseif (WIN32)
       COMMENT "Creating Windows installer in ${CMAKE_BINARY_DIR}")
     add_dependencies(dist elogd elog)
   endif()
+elseif (APPLE)
+  # on macOS, "make dist" creates everything in ${CMAKE_BINARY_DIR}/dist:
+  # the source archive, the Windows installer (cross-compiled with MinGW-w64)
+  # and RPM and Debian packages for x86_64 and aarch64 (built with Lima)
+  option(ELOG_DIST_WINDOWS "Create the Windows installer with \"make dist\"" ON)
+  option(ELOG_DIST_LINUX "Create the Linux packages with Lima with \"make dist\"" ON)
+  include(CPack)
+  set(DIST_COMMANDS COMMAND ${CMAKE_CPACK_COMMAND} --config ${CMAKE_BINARY_DIR}/CPackSourceConfig.cmake
+                            -B ${CMAKE_BINARY_DIR}/dist)
+  if (ELOG_DIST_WINDOWS)
+    list(APPEND DIST_COMMANDS COMMAND sh packaging/dist-windows.sh ${CMAKE_BINARY_DIR} ${ELOG_VERSION})
+  endif()
+  if (ELOG_DIST_LINUX)
+    list(APPEND DIST_COMMANDS COMMAND sh packaging/dist-linux.sh ${CMAKE_BINARY_DIR} ${ELOG_VERSION})
+  endif()
+  add_custom_target(dist
+    ${DIST_COMMANDS}
+    COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/dist/_CPack_Packages
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    USES_TERMINAL
+    COMMENT "Creating packages in ${CMAKE_BINARY_DIR}/dist")
 else()
   include(CPack)
   add_custom_target(dist

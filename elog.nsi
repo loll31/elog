@@ -8,6 +8,8 @@
 ; then create the installer with NSIS (on macOS: brew install makensis):
 ;   makensis -DVERSION=<version> elog.nsi
 ; or simply run "cmake --build build-win --target dist", which does this.
+; On macOS, "cmake --build build --target dist" runs packaging/dist-windows.sh, which
+; also builds OpenSSL for MinGW-w64 and links it statically.
 ; If makensis aborts with "std::bad_alloc" on macOS, no locale is set in the shell. Use
 ;   LC_ALL=en_US.UTF-8 makensis -DVERSION=<version> elog.nsi
 ;

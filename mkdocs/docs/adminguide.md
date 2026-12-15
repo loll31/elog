@@ -83,7 +83,9 @@ existing configuration. Another directory can be chosen with
 it runs on (a Debian package if **`dpkg`** is installed, an RPM package
 if **`rpmbuild`** is installed) and a source archive in the directory
 **`build`**. The package release number can be set with
-**`-DELOG_RELEASE=<n>`**.
+**`-DELOG_RELEASE=<n>`**. On macOS, it creates the Windows installer and
+the Linux packages for Intel and ARM, see
+[Building all packages on macOS](download_info.md#building-all-packages-on-macos).
 
 The **`elogd`** executable can be started manually for testing with : `
 
