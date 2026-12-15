@@ -1,119 +1,142 @@
-.\"                                      Hey, EMACS: -*- nroff -*-
-.\" First parameter, NAME, should be all caps
-.\" Second parameter, SECTION, should be 1-8, maybe w/ subsection
-.\" other parameters are allowed: see man(7), man(1)
-.TH ELOGD 8 "January 15, 2003"
-.\" Please adjust this date whenever revising the manpage.
-.\"
-.\" Some roff macros, for reference:
-.\" .nh        disable hyphenation
-.\" .hy        enable hyphenation
-.\" .ad l      left justify
-.\" .ad b      justify to both left and right margins
-.\" .nf        disable filling
-.\" .fi        enable filling
-.\" .br        insert line break
-.\" .sp <n>    insert n+1 empty lines
-.\" for manpage-specific macros, see man(7)
+.\" Manual page for elogd, the server of the Electronic Logbook ELOG
+.\" Please update the date and version whenever revising this page.
+.TH ELOGD 8 "December 15, 2026" "ELOG 3.1.6" "ELOG"
 .SH NAME
-elogd \- web server program for Electronic Logbook ELOG
+elogd \- web server of the Electronic Logbook ELOG
 .SH SYNOPSIS
-.sp
-\fBelog\fR [ \fB-C \fIurl\fB\fR ] [ \fB-c \fIfile\fB\fR ]
-[ \fB-D\fR ] [ \fB-d \fIdirectory\fB\fR ] [ \fB-f \fIfile\fB\fR ] [ \fB-k\fR ]
-[ \fB-l \fIlogbook\fB\fR ] [ \fB-M\fR ] [ \fB-m\fR ] [ \fB-n \fIhostname\fB\fR ] 
-[ \fB-p \fIport\fB\fR ] [ \fB-S\fR ] 
-[ \fB-s \fIdirectory\fB\fR ] [ \fB-v\fR ] [ \fB-x\fR ]
-
+.B elogd
+[\fB\-C\fR \fIurl\fR]
+[\fB\-c\fR \fIfile\fR]
+[\fB\-D\fR]
+[\fB\-d\fR \fIdir\fR]
+[\fB\-f\fR \fIfile\fR]
+[\fB\-h\fR]
+[\fB\-k\fR]
+[\fB\-l\fR \fIlogbook\fR]
+[\fB\-M\fR]
+[\fB\-m\fR]
+[\fB\-n\fR \fIinterface\fR]
+[\fB\-p\fR \fIport\fR]
+[\fB\-S\fR]
+[\fB\-s\fR \fIdir\fR]
+[\fB\-t\fR \fIpassword\fR]
+[\fB\-v\fR [\fIn\fR]]
+[\fB\-x\fR]
 .SH DESCRIPTION
-.PP
 The Electronic Logbook
 .B ELOG
-can be used to store and retrieve messages through a Web interface. Depending
-on the configuration, the
-.B ELOG
-system can host one or more logbooks which are stored in separate sections on
-the server.
+stores logbook entries and gives access to them through a web interface.
+One server can host several logbooks, each defined in its own section of
+the configuration file.
+.PP
 .B elogd
-is the daemon program serving as a simple web server for the
-.B ELOG
-system. 
-.SH OPTIONS
-\fBelogd\fP accepts the following options:
-.TP
-.BI -C " url"
-clone remote elogd configuration
-.TP
-.BI -c " file"
-specify configuration file
-.TP
-.BR -D
-become a daemon
-.TP
-.BI -d " directory"
-specify logbook root directory
-.TP
-.BI -f " file"
-specify PID file
-.TP
-.BI -M
-synchronize with removing deleted entries
-.TP
-.BI -m
-synchronize logbook(s) with remote server
-.TP
-.BI -n " host"
-host where
-.B elogd
-will run
-.TP
-.BR -k
-do not use keep\-alive
-.TP
-.BI -l " logbook"
-specify logbook for `\-r' and `\-w' commands
-.TP
-.BI -p " port"
-port where
-.B elogd
-will run
-.TP
-.BR -S
-be silent
-.TP
-.BI -s " directory"
-specify resource directory (eg. themes, icons)
-.TP
-.BR -v
-debugging output
-.TP
-.BR -x
-enable execution of shell commands (unless compiled with this feature)
-.SH SEE ALSO
+is the server program of
+.BR ELOG .
+It is a self-contained web server which serves the logbooks directly to
+web browsers and to the command line client
 .BR elog (1).
+Its behavior is defined by the configuration file
+.IR elogd.cfg ,
+which is described in the ELOG documentation.
+.SH OPTIONS
+.TP
+.BI \-C " url"
+Clone the configuration of a remote elogd at \fIurl\fR, optionally
+together with its password files and logbook entries, then exit.
+The remote server must allow this with \fBAllow clone = 1\fR.
+.TP
+.BI \-c " file"
+Configuration file. The default is \fIelogd.cfg\fR in the current
+directory. Give the full path if \fB\-D\fR is used.
+.TP
+.B \-D
+Become a daemon and run in the background.
+.TP
+.BI \-d " dir"
+Logbook root directory, overrides \fBLogbook dir\fR in the configuration
+file.
+.TP
+.BI \-f " file"
+PID file, into which the process ID of elogd is written at startup.
+.TP
+.B \-h
+Show the usage text.
+.TP
+.B \-k
+Do not use TCP keep-alive.
+.TP
+.BI \-l " logbook"
+Logbook for \fB\-m\fR and \fB\-M\fR. Without this option, all logbooks
+are synchronized.
+.TP
+.B \-m
+Synchronize the logbooks with the remote server given by
+\fBMirror server\fR in the configuration file, then exit. Entries
+deleted on the remote server are only listed.
+.TP
+.B \-M
+Like \fB\-m\fR, but also remove the entries which were deleted on the
+remote server.
+.TP
+.BI \-n " interface"
+Host name or IP address of the network interface elogd listens on,
+overrides \fBInterface\fR in the configuration file.
+.TP
+.BI \-p " port"
+TCP port of the web server, overrides \fBPort\fR in the configuration
+file. Without both, the port is 80, or 443 with \fBSSL = 1\fR.
+.TP
+.B \-S
+Silent: under Windows, do not wait for a key press after \fB\-install\fR
+and \fB\-remove\fR.
+.TP
+.BI \-s " dir"
+Resource directory with themes, scripts, language and help files,
+overrides \fBResource dir\fR in the configuration file.
+.TP
+.BI \-t " password"
+Write the password for the SMTP server encrypted into the configuration
+file as \fBSMTP password\fR, then exit.
+.TP
+.BR \-v " [\fIn\fR]"
+Verbose output for debugging: 1 shows the requested URLs, 2 (the
+default) more information, 3 debug output.
+.TP
+.B \-x
+Enable the execution of shell commands, as defined with the
+\fBExecute\fR options and the \fB$shell()\fR substitution in the
+configuration file.
+.SH SIGNALS
+.TP
+.B SIGHUP
+Re-read the configuration file. elogd also re-reads it after it has been
+changed through the web interface.
+.SH FILES
+.TP
+.I elogd.cfg
+Configuration file.
+.TP
+.I ssl/server.crt\fR, \fIssl/server.key
+Certificate and private key in the resource directory, used with
+\fBSSL = 1\fR.
+.SH NOTES
+When started as root, elogd switches to the user and group given by the
+\fBUsr\fR and \fBGrp\fR options, by default \fIelog\fR. The configuration
+file, the resource directory and the logbook directory must be
+accessible by this user.
 .PP
-The full documentation for
-.B ELOG
-is maintained as an html manual. You can reach it from the package document
-directory.
-.SH WARNINGS
-.B elogd
-is run under a separate user/group
-.I elog
-, by default. You might
-change it via
-.I Usr
-and
-.I Grp
-options in configuration file. The configuration and stylesheet files should
-be readable by that user.
+Passwords are sent over the network in plain text unless SSL is used.
+If logbooks are protected with passwords, run elogd with \fBSSL = 1\fR
+or behind a web server which provides HTTPS.
+.SH SEE ALSO
+.BR elog (1)
 .PP
-Passwords are transferred over the network in plain text and therefore, are not
-secure. So if passwords are used
-.B elogd
-should be started with the SSL option in the configuration file for secure connections.
+The full documentation is available on the
+.UR https://elog.psi.ch/elog/
+ELOG web site
+.UE .
 .SH AUTHOR
-Written by Stefan Ritt <stefan.ritt@psi.ch>.
+Written by Stefan Ritt.
 .PP
-This manual page was written by Recai Oktas <roktas@omu.edu.tr>, for the Debian
-GNU/Linux system (but may be used by others).
+The first version of this manual page was written by Recai Oktas for the
+Debian GNU/Linux system.
