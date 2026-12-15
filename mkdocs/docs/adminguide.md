@@ -13,7 +13,7 @@ ELOG is available as an RPM package (Red Hat, Rocky, Alma 9) and as a
 Debian package (Debian 12, Ubuntu 22.04 and later), for Intel (x86_64)
 and ARM (aarch64) processors. Get the file
 **`elog-x.x.x-x.el9.x86_64.rpm`** or **`elog_x.x.x-x_amd64.deb`** from
-the [download](https://elog.psi.ch/elog/download/) section and execute
+the [releases](https://gitea.psi.ch/ritt/elog/releases) page and execute
 as root **`dnf install ./elog-x.x.x-x.el9.x86_64.rpm`** or
 **`apt install ./elog_x.x.x-x_amd64.deb`**. This installs the
 **`elogd`** daemon in **`/usr/local/sbin`**, the **`elog`** program in
@@ -47,8 +47,8 @@ On Linux systems without systemd, elogd can be started with
 
 ### Installation from the source code
 
-[Download](https://elog.psi.ch/elog/download/) the latest
-**`elog-x.x.x-Source.tar.gz`** archive and expand it with
+Download the latest **`elog-x.x.x-Source.tar.gz`** archive from the
+[releases](https://gitea.psi.ch/ritt/elog/releases) page and expand it with
 **`tar -xzvf elog-x.x.x-Source.tar.gz`**, or clone the git repository as
 described on the [download](download_info.md) page.
 
@@ -389,8 +389,8 @@ PNG, GIF and BMP images, but ELOG otherwise runs normally.
 11. It runs in a *console window*, or as a *service* (the Windows
 equivalent of a UNIX *daemon*).
 
-[Download](https://elog.psi.ch/elog/download/windows/) the latest
-**`elog<version>.exe`** file and execute it. The installer puts the
+Download the **`elog<version>.exe`** file of the
+[latest release](https://gitea.psi.ch/ritt/elog/releases/latest) and execute it. The installer puts the
 **ELOG** system into a directory you specify and adds some menu
 shortcuts. With these shortcuts, the daemon `elogd.exe` can be started
 directly and the demo logbook can be accessed with the browser.

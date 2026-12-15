@@ -120,11 +120,17 @@ sudo systemctl restart elogd
 
 ## 8. Publish
 
-- Upload the RPM and Debian packages and the source archive from
-  `build/dist` to https://elog.psi.ch/elog/download/RPMS/ and check them
-  there.
-- Upload the Windows installer to
-  https://elog.psi.ch/elog/download/windows/, also as `elog-latest.exe`.
-- Update https://elog.psi.ch/elog/download/ChangeLog from `ChangeLog.md`.
+Releases are published at https://gitea.psi.ch/ritt/elog/releases:
+
+- Open "New Release", choose the tag `v3.2.0` pushed in step 6, use
+  "ELOG 3.2.0" as title and the section of the new version from
+  `ChangeLog.md` as description.
+- Attach all files from `build/dist`: the source archive, the Windows
+  installer and the RPM and Debian packages.
+- Check that the files can be downloaded from the release page.
 - Copy `mkdocs/site` to the documentation at https://elog.psi.ch/elog/.
 - Announce the new version in the forum.
+
+Older versions are at https://elog.psi.ch/elog/download/ (packages in
+`RPMS/`, Windows installers in `windows/`). New versions are no longer
+put there.

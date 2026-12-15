@@ -16,8 +16,9 @@ repository, use:
 `git clone https://gitea.psi.ch/ritt/elog --recursive`
 
 The option **`--recursive`** also checks out the **`mxml`** library,
-which is included as a git submodule. No tags are used, so it is
-recommended to always use the newest version from the "master" branch.
+which is included as a git submodule. Releases are tagged from version
+3.2.0 on (for example **`v3.2.0`**). The "master" branch contains the
+newest fixes and features.
 
 Building elogd requires a C++ compiler and [CMake](https://cmake.org)
 and is done in the usual way:
@@ -36,7 +37,7 @@ with **`sudo cmake --install build`**. See the
 for the build options and the installation.
 
 News for each version can be seen in the
-[changelog](https://elog.psi.ch/elog/download/ChangeLog).
+[changelog](https://gitea.psi.ch/ritt/elog/src/branch/master/ChangeLog.md).
 
 ## Building the Windows version
 
@@ -128,12 +129,17 @@ first cmake command skips the Windows installer or the Linux packages.
 
 ## Binary packages
 
-Various binary packages are kept in a separate [download repository](https://elog.psi.ch/elog/download/).
+Each release on the [releases](https://gitea.psi.ch/ritt/elog/releases) page contains the source archive,
+the Windows installer and the RPM and Debian packages for Intel (x86_64)
+and ARM (aarch64) Linux. Versions up to 3.1.6 are in the old
+[download area](https://elog.psi.ch/elog/download/).
 
 ## Windows Binaries
 
 The Windows binaries are distributed with an automatic
-[installer](https://elog.psi.ch/elog/download/windows/elog-latest.exe).
+installer, **`elog<version>.exe`**, which is part of the
+[latest release](https://gitea.psi.ch/ritt/elog/releases/latest).
 Execute the installer to install ELOG and to register the elogd server
-as a Windows service. Previous Windows versions can be found
-[here](https://elog.psi.ch/elog/download/windows/).
+as a Windows service. Previous Windows versions are on the
+[releases](https://gitea.psi.ch/ritt/elog/releases) page, those up to 3.1.6 in the old
+[download area](https://elog.psi.ch/elog/download/windows/).
