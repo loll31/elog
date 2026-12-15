@@ -1,7 +1,8 @@
 # The ELOG Home Page  
 
 Home of the *Electronic Logbook* package by [Stefan
-Ritt](mailto:Stefan.Ritt@psi.ch)
+Ritt](https://en.wikipedia.org/wiki/Stefan_Ritt), [Paul Scherrer
+Institute](https://www.psi.ch), Switzerland
 
 *Current version: 3.1.6*
 

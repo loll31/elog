@@ -72,7 +72,8 @@ validation:
     anchors: warn
 
 plugins:
-  - to-pdf
+  - to-pdf:
+      author: Stefan Ritt, Paul Scherrer Institute, Switzerland
   - search
   - offline
   
