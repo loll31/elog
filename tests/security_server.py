@@ -176,6 +176,13 @@ Hosts deny = 127.0.0.1
         match = re.search(r'sid=([0-9A-Fa-f]{16,})', headers.get('Set-Cookie', ''))
         check(status == 302 and match is not None, 'password login works')
         cookie = 'sid=' + match.group(1)
+        for target in ['https://example.invalid/', '//example.invalid/', '/\\example.invalid/', 'javascript:alert(1)']:
+            status, headers, body = request('/protected/', [('uname', 'admin'), ('upassword', 'test-password'), ('redir', target)])
+            location = headers.get('Location', '')
+            check(status == 302 and 'example.invalid' not in location and 'javascript' not in location,
+                  'login does not redirect to ' + target)
+        status, headers, body = request('/protected/', [('uname', 'admin'), ('upassword', 'test-password'), ('redir', '?cmd=Config')])
+        check(headers.get('Location', '').endswith('/protected/?cmd=Config'), 'login redirects within the server')
         check(request('/protected/?cmd=Config', cookie=cookie)[0] == 200, 'authenticated configuration page works')
         status, headers, body = request('/public/', [('notignore', '1')], [('csvfile', 'input.csv', b'csv-success\r\n')])
         check('1 entries successfully imported' in body, 'CSV import works')
@@ -192,6 +199,8 @@ Hosts deny = 127.0.0.1
             tables = ' '.join(re.findall(r'<table[^>]*>', body, re.I))
             check(status == 200 and not re.search(r'\bon\w+\s*=', tables, re.I) and '<script>alert(1)' not in body,
                   'unsafe table attributes dropped: ' + attrib)
+        status, headers, body = request('/public/?cmd=New&js=https://example.invalid/x.js')
+        check(status == 200 and 'example.invalid' not in body, 'no foreign script through the js parameter')
         binary = b'\x00binary attachment\x00end'
         request('/public/', [('cmd', 'Upload')], [('attfile', 'example.txt', binary)])
         found = list(books.rglob('*example.txt'))

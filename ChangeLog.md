@@ -19,6 +19,13 @@ Security
 - Fixed many buffer overflows, memory leaks, a double free and invalid
   pointer uses found in a code audit and with the address sanitizer
 - Do not give guests the default list menu commands
+- Removed jQuery 1.11.1, which has known vulnerabilities; the upload
+  code uses plain JavaScript
+- Removed the undocumented URL parameter "js", through which a link
+  could load foreign JavaScript into the edit page
+- Redirects from request parameters such as "redir" stay on the
+  server, so a link cannot lead users to a foreign site after login;
+  configured URLs like "Logout to URL" still work
 
 New features
 
@@ -40,6 +47,7 @@ New features
 
 Bug fixes
 
+- The progress bar of drag and drop uploads shows the progress
 - "Mirror cron" now works like UNIX cron: months are 1-12, "\*" in the
   weekday field matches every day, 0 and 7 are Sunday, and day and
   weekday are combined as in cron

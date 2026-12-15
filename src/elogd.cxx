@@ -7425,6 +7425,30 @@ void compose_base_url(LOGBOOK *lbs, char *base_url, int size, BOOL email_notify)
 
 /*------------------------------------------------------------------*/
 
+/* TRUE while the target of a redirect comes from the configuration, which
+   may point to another server. Reset for every request. */
+BOOL _external_redirect_ok;
+
+/* TRUE if a redirect target leaves this server: it has a scheme like
+   "https:" or "javascript:", or starts with "//" or a backslash variant
+   of it, which browsers treat as another host */
+static BOOL is_external_location(const char *s) {
+   const char *p;
+
+   while (*s == ' ' || *s == '\t')
+      s++;
+   if ((s[0] == '/' || s[0] == '\\') && (s[1] == '/' || s[1] == '\\'))
+      return TRUE;
+   p = s;
+   if (isalpha((unsigned char) *p)) {
+      while (isalnum((unsigned char) *p) || *p == '+' || *p == '-' || *p == '.')
+         p++;
+      if (*p == ':')
+         return TRUE;
+   }
+   return FALSE;
+}
+
 void set_location(LOGBOOK *lbs, const char *rp) {
    char str[NAME_LENGTH], group[NAME_LENGTH], list[NAME_LENGTH], *p, rel_path[NAME_LENGTH];
    int i;
@@ -7435,6 +7459,12 @@ void set_location(LOGBOOK *lbs, const char *rp) {
       *strchr(rel_path, '\r') = 0;
    if (strchr(rel_path, '\n'))
       *strchr(rel_path, '\n') = 0;
+
+   /* targets from the request ("redir", "cmdline", "lastcmd" ...) must stay on
+      this server, otherwise a link could lead users to a foreign site after
+      login; go to the logbook instead */
+   if (!_external_redirect_ok && is_external_location(rel_path))
+      rel_path[0] = 0;
 
    if (getcfg(lbs ? lbs->name : NULL, "Relative redirect", str, sizeof(str)) && atoi(str) == 1) {
 
@@ -11265,7 +11295,6 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../ckeditor/ckeditor5.css?v=%s\">\n", script_version());
    }
 
-   rsprintf("<script type=\"text/javascript\" src=\"../jquery-1.11.1.min.js\"></script>\n");
    rsprintf("<script type=\"text/javascript\" src=\"../progress/progress.min.js\"></script>\n");
    rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../progress/progressjs.min.css\">\n");
 
@@ -11275,12 +11304,6 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    /* CKEDITOR */
    if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text)
       rsprintf("<script type=\"text/javascript\" src=\"../load-ckeditor.js?v=%s\"></script>\n", script_version());
-
-   /* external script if requested */
-   if (isparam("js")) {
-      rsprintf("<script src=\"%s\" type=\"text/javascript\">\n", getparam("js"));
-      rsprintf("</script>\n\n");
-   }
 
    script_onload[0] = 0;
    script_onfocus[0] = 0;
@@ -27867,6 +27890,7 @@ void show_selection_page(void) {
    if (getcfg("global", "Guest Selection Page", str, sizeof(str)) && !(isparam("unm"))) {
       /* check for URL */
       if (strstr(str, "http://") || strstr(str, "https://")) {
+         _external_redirect_ok = TRUE;
          redirect(NULL, str);
          return;
       }
@@ -28627,6 +28651,7 @@ void interprete(char *lbook, const char *path)
       if (!logbook[0] && getcfg("global", "Selection page", str, sizeof(str))) {
          /* check for URL */
          if (strstr(str, "http://") || strstr(str, "https://")) {
+            _external_redirect_ok = TRUE;
             redirect(NULL, str);
             return;
          }
@@ -29582,8 +29607,10 @@ void interprete(char *lbook, const char *path)
          sprintf(str, "../");
          setparam("redir", str);
       } else {
-         if (getcfg(lbs->name, "Logout to URL", str, sizeof(str)))
+         if (getcfg(lbs->name, "Logout to URL", str, sizeof(str))) {
+            _external_redirect_ok = TRUE;
             setparam("redir", str);
+         }
       }
       set_sid_cookie(lbs, "", "");
       sid_remove(getparam("sid"));
@@ -29615,6 +29642,7 @@ void interprete(char *lbook, const char *path)
 
    /* check for start page */
    if (!_cmdline[0] && getcfg(lbs->name, "Start page", str, sizeof(str)) && str[0]) {
+      _external_redirect_ok = TRUE;
       redirect(lbs, str);
       return;
    }
@@ -30285,6 +30313,7 @@ int process_http_request(const char *crequest, int i_conn, int received) {
    memset(return_buffer, 0, return_buffer_size);
    strlen_retbuf = 0;
    _datepicker_written = FALSE;
+   _external_redirect_ok = FALSE;
    if (strncmp(request, "GET", 3) != 0 && strncmp(request, "POST", 4) != 0) {
       xfree(str);
       xfree(request);

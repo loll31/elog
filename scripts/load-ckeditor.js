@@ -25,21 +25,6 @@
 
 window.elogEditor = null;
 
-// This function takes a string that should be translated
-// and asks the server for the translation to the server's locale.
-// Translation of the string is returned.
-//
-// NOTE: This function works SYNCRHONOUSLY
-function localize(str) {
-   var URL = "?cmd=loc&value=" + str;
-
-   return $.ajax({
-      type: "GET",
-      url: URL,
-      async: false
-   }).responseText;
-}
-
 // Map elogd language abbreviations to CKEditor 5 translation files
 var elogCKLangMap = {
    br: 'pt-br', bg: 'bg', cz: 'cs', dk: 'da', nl: 'nl', fr: 'fr', de: 'de',
@@ -70,81 +55,7 @@ function elogEscape(s) {
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// Upload files as elog attachments. The server answers with the full edit
-// page, from which the new attachments are extracted. They are added to the
-// attachment section of the current page, then callback(list) is called
-// with a list of {src, thumb, name} of the new attachments, or
-// error_callback() if the upload failed.
-function elogUploadFiles(files, callback, error_callback) {
-   if (!files || files.length == 0)
-      return;
-
-   var formData = new FormData();
-
-   // add all the other attachments that were previously added
-   $("input[name^='attachment']").each(function (idx, el) {
-      formData.append($(el).attr('name'), $(el).attr('value'));
-   });
-
-   formData.append('drop-count', files.length);
-   for (var i = 0; i < files.length; i++) {
-      formData.append('next_attachment', parent.next_attachment);
-      formData.append('encoding', "HTML");
-      formData.append('attfile', files[i]);
-      parent.next_attachment += 1;
-   }
-   formData.append('cmd', "Upload");
-
-   var URL = 'upload.html?next_attachment=' + parent.next_attachment;
-
-   $.ajax({
-      xhr: function () {
-         var xhr = new window.XMLHttpRequest();
-         progressJs().start();
-         xhr.upload.addEventListener("progress", function (evt) {
-            if (evt.lengthComputable)
-               progressJs().set(evt.loaded / evt.total);
-         }, false);
-         return xhr;
-      },
-      contentType: false,
-      processData: false,
-      type: 'POST',
-      url: URL,
-      data: formData,
-      success: function (data) {
-         // Extract the last attachment sections of the returned page
-         var attch = $(".attachment", $(data)).slice(-files.length);
-
-         // New attachment upload section that will replace the current one
-         var attch_upload = $("#attachment_upload", $(data));
-
-         var list = [];
-         $("input", attch).each(function () {
-            var src = this.defaultValue;
-            if (!src || src === "Delete")
-               return;
-            // Server prepends 14 characters (date/time) to the file name
-            list.push({src: src, thumb: this.alt || src, name: src.slice(14)});
-         });
-
-         // add the new attachments to the current page
-         $("#attachment_upload").before(attch);
-         $("#attachment_upload").replaceWith(attch_upload);
-
-         progressJs().end();
-
-         if (callback)
-            callback(list);
-      },
-      error: function () {
-         progressJs().end();
-         console.log("Error uploading files...");
-         if (error_callback)
-            error_callback();
-      }
-   });
-}
+// elogUploadFiles() is in dnd.js, which is always loaded before this file
 
 // Insert uploaded files: images as thumbnail linked to the full image,
 // other files as a link
@@ -207,13 +118,14 @@ function elogPlugins() {
             button.set({label: elogCKString('timestamp', 'Insert current time/date'),
                icon: elogIconTimestamp, tooltip: true});
             button.on('execute', function () {
-               $.ajax({
-                  url: "./?cmd=gettimedate",
-                  success: function (data) {
+               fetch("./?cmd=gettimedate", {credentials: "same-origin"})
+                  .then(function (r) {
+                     return r.ok ? r.text() : Promise.reject(r.status);
+                  })
+                  .then(function (data) {
                      elogInsertHtml(editor, data);
                      editor.editing.view.focus();
-                  }
-               });
+                  });
             });
             return button;
          });
@@ -599,8 +511,8 @@ function elogCreateEditor(lang) {
    });
 }
 
-// After the page has loaded, start the editor
-$(document).ready(function () {
+// Load the translation if needed and create the editor
+function elogStartEditor() {
    elogEditorStyles();
 
    var lang = 'en';
@@ -625,4 +537,10 @@ $(document).ready(function () {
       };
       document.head.appendChild(s);
    }
-});
+}
+
+// after the page has loaded, start the editor
+if (document.readyState == "loading")
+   document.addEventListener("DOMContentLoaded", elogStartEditor);
+else
+   elogStartEditor();
