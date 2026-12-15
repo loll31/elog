@@ -7,6 +7,20 @@ Improvements
 - Searching is much faster in large logbooks, a full text search in
   100'000 entries takes about one second instead of half a minute
 
+Bug fixes
+
+- Fixed memory leaks on invalid regular expressions in searches, in the
+  SVG icon cache, of password files on each configuration reload, when
+  sending the configuration to a mirror server and in error paths of
+  cloning, password file conversion and SSL setup
+- Moving or resubmitting an entry with replies no longer cuts the text
+  of the replies to seven characters
+- Uploading an attachment without file extension whose name already
+  exists no longer hangs the server
+- Fixed crashes in mirroring when the remote server cannot be reached
+- Fixed the colour of filled dots in SVG icons, which dropped the
+  character after the attribute and could overflow the icon buffer
+
 ## Version 3.2.0, released December 15th, 2026
 
 Security

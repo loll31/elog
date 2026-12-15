@@ -4225,6 +4225,16 @@ int el_index_logbooks() {
                   lb_list[j].el_index = NULL;
             }
          }
+
+         if (lb_list[i].pwd_xml_tree != NULL) {
+            mxml_free_tree(lb_list[i].pwd_xml_tree);
+
+            /* check if other logbook uses same password file */
+            for (j = i + 1; lb_list[j].name[0]; j++) {
+               if (lb_list[j].pwd_xml_tree == lb_list[i].pwd_xml_tree)
+                  lb_list[j].pwd_xml_tree = NULL;
+            }
+         }
       }
       xfree(lb_list);
    }
@@ -4805,8 +4815,15 @@ int el_submit_attachment(LOGBOOK *lbs, const char *afilename, const char *buffer
                *strchr(str, '.') = 0;
                strlcat(str, "_1", sizeof(str));
                strlcat(str, strchr(ext_file_name, '.'), sizeof(str));
-               strlcpy(ext_file_name, str, sizeof(ext_file_name));
+            } else
+               strlcat(str, "_1", sizeof(str));
+
+            /* stop if the name cannot get longer, otherwise this loops forever */
+            if (strcmp(str, ext_file_name) == 0) {
+               show_error("Cannot find a unique file name for the attachment");
+               return -1;
             }
+            strlcpy(ext_file_name, str, sizeof(ext_file_name));
          }
       } while (fh > 0);
 
@@ -5587,7 +5604,7 @@ int el_correct_links(LOGBOOK *lbs, int old_id, int new_id)
    /* go through reply_to list */
    n = strbreak(reply_to, list, MAX_N_ATTR, ",", FALSE);
    for (i = 0; i < n; i++) {
-      size = sizeof(text);
+      size = TEXT_SIZE;
       el_retrieve(lbs, atoi(list[i]), date, attr_list, (char (*)[1500]) attrib, lbs->n_attr, text, &size,
                   in_reply_to, reply_to, (char (*)[256]) att_file, encoding, locked_by, draft);
 
@@ -10004,13 +10021,15 @@ void attrib_from_param(int n_attr, char attrib[MAX_N_ATTR][NAME_LENGTH]) {
 /* SVG icons from themes/<theme>/icons/svg/<name>.svg, put inline into the page
    so that their colour can be set with CSS (stroke="currentColor") */
 
-#define N_SVG_CACHE 128
-
-static struct {
+/* the cache grows as needed: it is bounded by the number of icon files on disk,
+   and the bodies are handed out as borrowed pointers, so they are never freed */
+typedef struct {
    char name[40];
    char theme[80];
    char *body;
-} svg_cache[N_SVG_CACHE];
+} SVG_CACHE;
+
+static SVG_CACHE *svg_cache = NULL;
 static int n_svg_cache = 0;
 
 static char *svg_read_body(const char *theme, const char *name) {
@@ -10027,7 +10046,8 @@ static char *svg_read_body(const char *theme, const char *name) {
    fseek(f, 0, SEEK_END);
    size = TELL(fileno(f));
    fseek(f, 0, SEEK_SET);
-   buf = (char *) xmalloc(size + 1);
+   /* twice the size, since replacing the colour below makes the text longer */
+   buf = (char *) xmalloc(2 * size + 1);
    size = (int) fread(buf, 1, size, f);
    buf[size] = 0;
    fclose(f);
@@ -10044,7 +10064,7 @@ static char *svg_read_body(const char *theme, const char *name) {
 
    /* the colour of filled dots follows the stroke colour */
    while ((p = strstr(buf, "\"#606060\"")) != NULL) {
-      memmove(p + 13, p + 9, strlen(p + 9) + 1);
+      memmove(p + 14, p + 9, strlen(p + 9) + 1);
       memcpy(p, "\"currentColor\"", 14);
    }
    return buf;
@@ -10053,6 +10073,10 @@ static char *svg_read_body(const char *theme, const char *name) {
 const char *svg_icon_body(const char *name) {
    int i;
    char *body;
+
+   /* names which do not fit into the cache would be read again on every call */
+   if (strlen(name) >= sizeof(svg_cache[0].name) || strlen(theme_name) >= sizeof(svg_cache[0].theme))
+      return "";
 
    for (i = 0; i < n_svg_cache; i++)
       if (strcmp(svg_cache[i].name, name) == 0 && strcmp(svg_cache[i].theme, theme_name) == 0)
@@ -10064,12 +10088,11 @@ const char *svg_icon_body(const char *name) {
    if (body == NULL)
       return "";                /* not cached, so that an icon added later is found */
 
-   if (n_svg_cache < N_SVG_CACHE) {
-      strlcpy(svg_cache[n_svg_cache].name, name, sizeof(svg_cache[0].name));
-      strlcpy(svg_cache[n_svg_cache].theme, theme_name, sizeof(svg_cache[0].theme));
-      svg_cache[n_svg_cache].body = body;
-      n_svg_cache++;
-   }
+   svg_cache = (SVG_CACHE *) xrealloc(svg_cache, sizeof(SVG_CACHE) * (n_svg_cache + 1));
+   strlcpy(svg_cache[n_svg_cache].name, name, sizeof(svg_cache[0].name));
+   strlcpy(svg_cache[n_svg_cache].theme, theme_name, sizeof(svg_cache[0].theme));
+   svg_cache[n_svg_cache].body = body;
+   n_svg_cache++;
    return body;
 }
 
@@ -17221,8 +17244,8 @@ int receive_message(LOGBOOK *lbs, char *url, int message_id, char *error_str, BO
             strlcat(str, str2, sizeof(str));
 
             size = retrieve_url(lbs, str, ssl, &message, TRUE);
-            p = strstr(message, "\r\n\r\n");
-            if (p == NULL) {
+            p = message ? strstr(message, "\r\n\r\n") : NULL;
+            if (size < 0 || p == NULL) {
                xfree(message);
                sprintf(error_str, loc("Cannot receive \"%s\""), str);
                return -1;
@@ -17367,6 +17390,7 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
 #endif
 
    closesocket(sock);
+   xfree(content);
 
    /* check response status */
    if (strstr(response, "302 Found")) {
@@ -17528,6 +17552,8 @@ int adjust_config(char *url) {
       p1 = strstr(buf, "[global]");
       if (p1 == NULL) {
          eputs("Cannot find [global] section in config file.");
+         close(fh);
+         xfree(buf);
          return 0;
       }
       p1 = strchr(p1, '\n');
@@ -17672,6 +17698,10 @@ void receive_pwdfile(LOGBOOK *lbs, char *server, char *error_str) {
          do_crypt(str, pwd, sizeof(pwd));
          setparam("upwd", pwd);
          status = 0;
+
+         /* the next pass retrieves a new buffer */
+         xfree(buffer);
+         buffer = NULL;
       }
 
    } while (status != 200);
@@ -17682,6 +17712,7 @@ void receive_pwdfile(LOGBOOK *lbs, char *server, char *error_str) {
       sprintf(error_str, loc("Cannot open file <b>%s</b>"), str);
       strcat(error_str, ": ");
       strcat(error_str, strerror(errno));
+      xfree(buffer);
       return;
    }
 
@@ -18537,12 +18568,12 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
                         if (!getcfg(lbs->name, "Mirror simulate", str, sizeof(str)) || atoi(str) == 0) {
                            retrieve_url(lbs, url, ssl, &buffer, TRUE);
 
-                           if (strstr(buffer, "Location: ")) {
+                           if (buffer && strstr(buffer, "Location: ")) {
                               if (mode == SYNC_HTML)
                                  rsprintf("ID%d:\t%s\n", message_id, loc("Entry deleted remotely"));
                            } else {
 
-                              if (mode == SYNC_HTML && isparam("debug"))
+                              if (mode == SYNC_HTML && isparam("debug") && buffer)
                                  rsputs(buffer);
 
                               mprint(lbs, mode, loc("Error deleting remote entry"));
@@ -18571,7 +18602,7 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
             rsprintf("%s\n", error_str);
 
          /* keep conflicting messages in cache */
-         for (i = 0; i < n_cache; i++)
+         for (i = 0; i < n_cache && n_remote > 0; i++)
             if (md5_cache[i].message_id != -1) {
 
                if (i == 0)
@@ -18584,7 +18615,7 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
                      }
             }
 
-         if (!getcfg(lbs->name, "Mirror simulate", str, sizeof(str)) || atoi(str) == 0)
+         if (n_remote >= 0 && (!getcfg(lbs->name, "Mirror simulate", str, sizeof(str)) || atoi(str) == 0))
             save_md5(lbs, list[index], md5_remote, n_remote);
 
          if (md5_remote)
@@ -21553,6 +21584,14 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          strlcat(line, str, sizeof(line));
          strencode2(str, line, sizeof(str));
          show_error(str);
+         regfree(re_buf);
+         xfree(slist);
+         xfree(svalue);
+         xfree(gattr);
+         xfree(list);
+         xfree(msg_list);
+         xfree(text);
+         xfree(text1);
          return;
       }
    }
@@ -21586,6 +21625,16 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             strlcat(line, str, sizeof(line));
             strencode2(str, line, sizeof(str));
             show_error(str);
+            regfree(re_buf);
+            for (j = 0; j <= i; j++)
+               regfree(re_buf + 1 + j);
+            xfree(slist);
+            xfree(svalue);
+            xfree(gattr);
+            xfree(list);
+            xfree(msg_list);
+            xfree(text);
+            xfree(text1);
             return;
          }
       }
@@ -26781,6 +26830,7 @@ BOOL convert_password_file(char *file_name) {
          name[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26789,6 +26839,7 @@ BOOL convert_password_file(char *file_name) {
          password[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26797,6 +26848,7 @@ BOOL convert_password_file(char *file_name) {
          full_name[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26805,6 +26857,7 @@ BOOL convert_password_file(char *file_name) {
          email[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26813,6 +26866,7 @@ BOOL convert_password_file(char *file_name) {
          email_notify[i] = 0;
          if (*p && *p != '\n' && *p != '\r') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -31123,6 +31177,7 @@ SSL_CTX *init_ssl(void) {
    if (SSL_CTX_set_cipher_list(ctx,
            "ECDH+AESGCM:ECDH+AES256:ECDH+AES:DH+AESGCM:DH+AES256:DH+AES:!aNULL:!ADH:!DSS:!kDH:!kECDH") <= 0) {
       eprintf("Error setting the cipher list.\n");
+      SSL_CTX_free(ctx);
       return NULL;
    }
 #endif
@@ -31135,28 +31190,38 @@ SSL_CTX *init_ssl(void) {
    strlcat(str, "ssl/server.crt", sizeof(str));
    if (!file_exist(str)) {
       eprintf("Cerificate file \"%s\" not found, aborting\n", str);
+      SSL_CTX_free(ctx);
       return NULL;
    }
-   if (SSL_CTX_use_certificate_file(ctx, str, SSL_FILETYPE_PEM) == 0)
+   if (SSL_CTX_use_certificate_file(ctx, str, SSL_FILETYPE_PEM) == 0) {
+      SSL_CTX_free(ctx);
       return NULL;
+   }
 
    strlcpy(str, resource_dir, sizeof(str));
    strlcat(str, "ssl/server.key", sizeof(str));
    if (!file_exist(str)) {
       eprintf("Key file \"%s\" not found, aborting\n", str);
+      SSL_CTX_free(ctx);
       return NULL;
    }
 
-   if (SSL_CTX_use_PrivateKey_file(ctx, str, SSL_FILETYPE_PEM) == 0)
+   if (SSL_CTX_use_PrivateKey_file(ctx, str, SSL_FILETYPE_PEM) == 0) {
+      SSL_CTX_free(ctx);
       return NULL;
-   if (SSL_CTX_check_private_key(ctx) < 0)
+   }
+   if (SSL_CTX_check_private_key(ctx) < 0) {
+      SSL_CTX_free(ctx);
       return NULL;
+   }
 
    strlcpy(str, resource_dir, sizeof(str));
    strlcat(str, "ssl/chain.crt", sizeof(str));
    if (file_exist(str)) {
-      if (SSL_CTX_use_certificate_chain_file(ctx, str) == 0)
+      if (SSL_CTX_use_certificate_chain_file(ctx, str) == 0) {
+         SSL_CTX_free(ctx);
          return NULL;
+      }
    }
 
    return ctx;
