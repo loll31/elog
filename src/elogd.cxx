@@ -25140,7 +25140,8 @@ BOOL shell_quote(char *dst, int size, const char *src) {
 }
 
 int create_thumbnail(LOGBOOK *lbs, char *file_name) {
-   char str[1024], cmd[3000], fcmd[3500], ts[256], thumb_size[1024], thumb_options[256], q_file[1100],
+   /* cmd holds _convert_cmd, thumb_options, q_file, thumb_size and q_thumb, fcmd also "SHELL \"...\"" */
+   char str[1024], cmd[4000], fcmd[4100], ts[256], thumb_size[1024], thumb_options[256], q_file[1100],
            q_thumb[1100], q_size[600];
    int i, builtin;
 
