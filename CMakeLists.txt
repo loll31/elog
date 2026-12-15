@@ -203,11 +203,25 @@ install(FILES ${CMAKE_SOURCE_DIR}/elogd.cfg.example DESTINATION elog)
 
 # update the web files of a running server whose files are elsewhere, with
 #   cmake -S . -B build -DELOG_SERVER_DIR=/srv/elogs
-#   sudo cmake --install build --component server
-# This copies only scripts/, resources/ and themes/ into ELOG_SERVER_DIR,
-# leaving the configuration, logbooks and the systemd service alone. A full
+#   cd build; sudo make install-server
+# (or "sudo cmake --install build --component server"). This copies only
+# scripts/, resources/ and themes/ into ELOG_SERVER_DIR, leaving the
+# configuration, logbooks and the systemd service alone. A full
 # "make install" does not include it.
-set(ELOG_SERVER_DIR "" CACHE PATH "Directory of a running elogd, updated by \"cmake --install build --component server\"")
+set(ELOG_SERVER_DIR "" CACHE PATH "Directory of a running elogd, updated by \"make install-server\"")
+if (ELOG_SERVER_DIR)
+  add_custom_target(install-server
+    COMMAND ${CMAKE_COMMAND} --install ${CMAKE_BINARY_DIR} --component server
+    COMMENT "Updating the web files in ${ELOG_SERVER_DIR}"
+    VERBATIM
+  )
+else()
+  add_custom_target(install-server
+    COMMAND ${CMAKE_COMMAND} -E echo "Set the directory of the server first: cmake -DELOG_SERVER_DIR=<dir> .."
+    COMMAND ${CMAKE_COMMAND} -E false
+    VERBATIM
+  )
+endif()
 if (ELOG_SERVER_DIR)
   install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
                     ${CMAKE_SOURCE_DIR}/resources

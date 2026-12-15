@@ -107,18 +107,22 @@ cmake -S . -B build -DELOG_SERVER_DIR=/srv/elogs
 ```
 
 ```bash
-cmake --build build
+cd build
 ```
 
 ```bash
-sudo cmake --install build --component server
+make
+```
+
+```bash
+sudo make install-server
 ```
 
 ```bash
 sudo systemctl restart elogd
 ```
 
-- `--component server` copies only `scripts/`, `resources/` and `themes/`
+- `make install-server` copies only `scripts/`, `resources/` and `themes/`
   into `/srv/elogs`. Configuration, logbooks and password files stay as
   they are. Don't use a plain `make install` there: it would install its
   own `elogd.service` for `/usr/local/elog` and restart elogd with it.
