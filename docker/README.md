@@ -115,7 +115,9 @@ Suppress default = 1
 Suppress Email on edit = 1
 ```
 
-The image contains ImageMagick for the thumbnails of attachments.
+The image contains ImageMagick and Ghostscript for the thumbnails of attachments, including PDF
+and PostScript files (the ImageMagick policy of Debian, which forbids these formats, is relaxed
+for them).
 
 ---
 
