@@ -89,8 +89,6 @@ git tag -a v3.2.0 -m "Release 3.2.0"
 git push && git push --tags
 ```
 
-- Merge master into the develop branch.
-
 ## 7. Update the demo server elog.psi.ch
 
 elogd runs there from the checkout, as `~ritt/elog/build/elogd -D -c
