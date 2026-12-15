@@ -583,7 +583,7 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
     int    edit             Edit existing message
     int    download         Download existing message
     int    suppress         Suppress Email notification
-    int    encoding         0:ELCode,1:plain,2:HTML
+    int    encoding         0:ELCode,1:plain,2:HTML,3:Markdown
     char   *attrib_name     Attribute names
     char   *attrib          Attribute values
     char   *text            Message text
@@ -817,6 +817,9 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
    else if (encoding == 2)
       sprintf(content + strlen(content),
               "%s\r\nContent-Disposition: form-data; name=\"encoding\"\r\n\r\nHTML\r\n", boundary);
+   else if (encoding == 3)
+      sprintf(content + strlen(content),
+              "%s\r\nContent-Disposition: form-data; name=\"encoding\"\r\n\r\nMarkdown\r\n", boundary);
 
    for (i = 0; i < n_attr; i++) {
       strcpy(str, attrib_name[i]);
@@ -1012,7 +1015,8 @@ int main(int argc, char *argv[])
 
    text[0] = textfile[0] = uname[0] = upwd[0] = suppress = quote_on_reply = 0;
    host_name[0] = logbook[0] = subdir[0] = 0;
-   n_att = n_attr = reply = edit = download = encoding = 0;
+   n_att = n_attr = reply = edit = download = 0;
+   encoding = 1;                /* plain, ELCode is not allowed by default any more */
    port = 80;
    ssl = 0;
    text_flag = 0;
@@ -1093,7 +1097,7 @@ int main(int argc, char *argv[])
                printf("     [-e <id>]                Edit existing message\n");
                printf("     [-w <id>|last]           Download existing message (last message)\n");
                printf("     [-x]                     Suppress email notification\n");
-               printf("     [-n 0|1|2]               Encoding: 0:ELcode,1:plain,2:HTML\n");
+               printf("     [-n 0|1|2|3]             Encoding: 0:ELCode,1:plain (default),2:HTML,3:Markdown\n");
                printf("     -m <textfile>] | <text>\n");
                printf("\nArguments with blanks must be enclosed in quotes\n");
                printf("The elog message can either be submitted on the command line, piped in like\n");

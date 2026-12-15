@@ -38,6 +38,7 @@
 #include "elogd.h"
 #include "git-revision.h"
 #include "elog-image.h"
+#include "markdown.h"
 
 const char *_git_revision = GIT_REVISION;
 
@@ -5942,8 +5943,43 @@ void strip_html(char *s) {
 
 /*------------------------------------------------------------------*/
 
+/* bits of "Allowed encoding" */
+#define ENC_PLAIN    1
+#define ENC_ELCODE   2
+#define ENC_HTML     4
+#define ENC_MARKDOWN 8
+#define ENC_ALL      15
+
+/* return bit of "Allowed encoding" for an encoding name, 0 if invalid */
+int encoding_bit(const char *encoding) {
+   if (strieq(encoding, "plain"))
+      return ENC_PLAIN;
+   if (strieq(encoding, "ELCode"))
+      return ENC_ELCODE;
+   if (strieq(encoding, "HTML"))
+      return ENC_HTML;
+   if (strieq(encoding, "Markdown"))
+      return ENC_MARKDOWN;
+   return 0;
+}
+
+/* return encodings allowed for new entries as a bit field. ELCode is only kept to display
+   and edit old entries, so it is only offered if enabled explicitly in the configuration */
+int get_allowed_encoding(LOGBOOK *lbs) {
+   char str[80];
+
+   if (getcfg(lbs->name, "Allowed encoding", str, sizeof(str)))
+      return atoi(str);
+   if (getcfg(lbs->name, "Default encoding", str, sizeof(str)) && atoi(str) == 0)
+      return ENC_ALL;
+   return ENC_PLAIN | ENC_HTML | ENC_MARKDOWN;
+}
+
+/* bit of "Allowed encoding" for each "Default encoding" value */
+static const int enc_bit[] = {ENC_ELCODE, ENC_PLAIN, ENC_HTML, ENC_MARKDOWN};
+
 int line_break(char *str, char *encoding) {
-   if (strieq(encoding, "plain") || strieq(encoding, "ELCode")) {
+   if (strieq(encoding, "plain") || strieq(encoding, "ELCode") || strieq(encoding, "Markdown")) {
       return str[0] == '\n';
    }
    // HTML encoding
@@ -6997,6 +7033,111 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
    xfree(lstr);
    return_buffer[j] = 0;
    strlen_retbuf = j;
+}
+
+/*------------------------------------------------------------------*/
+
+typedef struct {
+   LOGBOOK *lbs;
+   BOOL email_notify;
+} MD_ELOG_CTX;
+
+/* resolve URLs in Markdown entries: "elog:" links and inline attachments */
+static void md_elog_url(void *vctx, const char *url, int is_image, char *href, int href_size, char *src,
+                        int src_size) {
+   MD_ELOG_CTX *ctx = (MD_ELOG_CTX *) vctx;
+   char target[1024], base_url[256], domain[256], param[80], tmp[256];
+   const char *rest;
+   int m, att_index = -1, other_logbook = FALSE;
+
+   if (!strnieq(url, "elog:", 5)) {
+      if (is_image) {
+         strlcpy(src, url, src_size);
+         href[0] = 0;
+      } else
+         strlcpy(href, url, href_size);
+      return;
+   }
+
+   rest = url + 5;
+   strlcpy(tmp, rest, sizeof(tmp));
+   if (strchr(tmp, '/'))
+      *strchr(tmp, '/') = 0;
+   for (m = 0; m < (int) strlen(tmp); m++)
+      if (!isdigit(tmp[m]))
+         break;
+
+   if (rest[0] == '/') {
+      /* attachment of current entry, like "elog:/1" */
+      att_index = atoi(rest + 1) - 1;
+      if (_current_message_id == 0) {
+         /* new entry in preview: use attachment file name */
+         target[0] = 0;
+         snprintf(param, sizeof(param), "attachment%d", att_index);
+         if (att_index >= 0 && isparam(param))
+            strlcpy(target, getparam(param), sizeof(target));
+      } else
+         snprintf(target, sizeof(target), "%d%s", _current_message_id, rest);
+   } else if (m < (int) strlen(tmp) && tmp[m] != '#') {
+      /* reference to other logbook, like "elog:Other/12" */
+      snprintf(target, sizeof(target), "../%s", rest);
+      other_logbook = TRUE;
+   } else {
+      /* entry or attachment of other entry, like "elog:12" or "elog:12/1" */
+      strlcpy(target, rest, sizeof(target));
+      if (atoi(tmp) == _current_message_id && strchr(rest, '/'))
+         att_index = atoi(strchr(rest, '/') + 1) - 1;
+   }
+
+   if (ctx->email_notify) {
+      if (is_image && att_index >= 0) {
+         /* inline images are sent as attachments of the email */
+         retrieve_domain(domain, sizeof(domain));
+         snprintf(src, src_size, "cid:att%d@%s", att_index, domain);
+         href[0] = 0;
+         return;
+      }
+      if (other_logbook) {
+         compose_base_url(NULL, base_url, sizeof(base_url), TRUE);
+         snprintf(href, href_size, "%s%s", base_url, rest);
+      } else {
+         compose_base_url(ctx->lbs, base_url, sizeof(base_url), TRUE);
+         snprintf(href, href_size, "%s%s", base_url, target);
+      }
+      if (is_image)
+         strlcpy(src, href, src_size);
+   } else {
+      strlcpy(href, target, href_size);
+      if (is_image)
+         snprintf(src, src_size, "%s?thumb=1", target);
+   }
+}
+
+/* render text of an entry with "Markdown" encoding */
+void rsputs_markdown(LOGBOOK *lbs, BOOL email_notify, const char *str) {
+   MD_ELOG_CTX ctx;
+   MD_OPTIONS opt;
+   char *html, str2[80];
+
+   ctx.lbs = lbs;
+   ctx.email_notify = email_notify;
+
+   memset(&opt, 0, sizeof(opt));
+   opt.url_func = md_elog_url;
+   opt.ctx = &ctx;
+   opt.autolink = TRUE;
+   opt.highlight = TRUE;
+   /* by default, every line break in the text is a line break in the output */
+   opt.hard_breaks = TRUE;
+   if (lbs && getcfg(lbs->name, "Markdown line breaks", str2, sizeof(str2)))
+      opt.hard_breaks = atoi(str2) != 0;
+
+   html = md_to_html(str, &opt);
+   rsputs("<div class=\"markdown-body\">\n");
+   if (html)
+      rsputs(html);
+   rsputs("</div>\n");
+   free(html);
 }
 
 /*------------------------------------------------------------------*/
@@ -9997,7 +10138,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
       /* get encoding */
       strlcpy(encoding, isparam("encoding") ? getparam("encoding") : "", sizeof(encoding));
-      if (!strieq(encoding, "plain") && !strieq(encoding, "ELCode") && !strieq(encoding, "HTML"))
+      if (!encoding_bit(encoding))
          strcpy(encoding, "plain");
    } else {
       if (message_id) {
@@ -10034,33 +10175,39 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       return;
    }
 
-   /* Determine encoding */
-   if (getcfg(lbs->name, "Allowed encoding", str, sizeof(str)))
-      allowed_encoding = atoi(str);
+   /* Determine encoding: 0:ELCode, 1:plain, 2:HTML, 3:Markdown */
+   allowed_encoding = get_allowed_encoding(lbs);
+
+   /* an existing entry keeps its encoding when edited, even if it is not allowed for
+      new entries (like ELCode), so that the text does not get mangled */
+   if (encoding[0] && bedit && message_id)
+      allowed_encoding |= encoding_bit(encoding);
+
+   /* default is the first allowed one of HTML, Markdown, ELCode, plain */
+   if (allowed_encoding & ENC_HTML)
+      enc_selected = 2;
+   else if (allowed_encoding & ENC_MARKDOWN)
+      enc_selected = 3;
+   else if (allowed_encoding & ENC_ELCODE)
+      enc_selected = 0;
    else
-      allowed_encoding = 7;
-
-   enc_selected = 2;            /* Default is HTML */
-
-   if (allowed_encoding == 2)   /* select ELCode if the only one allowed */
-      enc_selected = 0;
-   else if (allowed_encoding == 1)      /* select plain if the only one allowed */
       enc_selected = 1;
-   else if (allowed_encoding == 3)      /* select ELCode if only plain and ELCode allowed */
-      enc_selected = 0;
 
    /* Overwrite from config file */
-   if (getcfg(lbs->name, "Default Encoding", str, sizeof(str)))
+   if (getcfg(lbs->name, "Default Encoding", str, sizeof(str)) && atoi(str) >= 0 && atoi(str) <= 3 &&
+       (allowed_encoding & enc_bit[atoi(str)]))
       enc_selected = atoi(str);
 
-   /* Overwrite from current entry */
-   if (encoding[0]) {
+   /* Overwrite from current entry or form if allowed (a reply to an old ELCode entry uses the default) */
+   if (encoding[0] && (allowed_encoding & encoding_bit(encoding))) {
       if (encoding[0] == 'E')
          enc_selected = 0;
       else if (encoding[0] == 'p')
          enc_selected = 1;
       else if (encoding[0] == 'H')
          enc_selected = 2;
+      else if (encoding[0] == 'M')
+         enc_selected = 3;
    }
 
    show_text = !getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1;
@@ -10769,6 +10916,32 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       rsprintf("var linkHeading_prompt  = \"%s\";\n", loc("Enter heading level (1, 2 or 3)"));
    }
 
+   /* strings for markdown.js */
+   if (enc_selected == 3) {
+      rsprintf("var md_strings = {");
+      rsprintf("bold: \"%s\", ", loc("Bold text CTRL+B"));
+      rsprintf("italic: \"%s\", ", loc("Italics text CTRL+I"));
+      rsprintf("strike: \"%s\", ", loc("Strikethrough text"));
+      rsprintf("heading: \"%s\", ", loc("Insert heading CTRL+H"));
+      rsprintf("h1: \"%s\", ", loc("Heading 1"));
+      rsprintf("h2: \"%s\", ", loc("Heading 2"));
+      rsprintf("h3: \"%s\", ", loc("Heading 3"));
+      rsprintf("h0: \"%s\", ", loc("Normal text"));
+      rsprintf("link: \"%s\", ", loc("Insert hyperlink CTRL+K"));
+      rsprintf("image: \"%s\", ", loc("Insert image or file CTRL+M"));
+      rsprintf("ul: \"%s\", ", loc("Insert list CTRL+L"));
+      rsprintf("ol: \"%s\", ", loc("Insert numbered list"));
+      rsprintf("task: \"%s\", ", loc("Insert task list"));
+      rsprintf("quote: \"%s\", ", loc("Insert quote"));
+      rsprintf("code: \"%s\", ", loc("Insert code CTRL+O"));
+      rsprintf("codeblock: \"%s\", ", loc("Insert code block"));
+      rsprintf("table: \"%s\", ", loc("Insert table"));
+      rsprintf("hr: \"%s\", ", loc("Insert horizontal line"));
+      rsprintf("time: \"%s\", ", loc("Insert current time/date"));
+      rsprintf("help: \"%s\"", loc("Markdown help"));
+      rsprintf("};\n");
+   }
+
    show_browser(browser);
 
    rsprintf("var logbook = \"%s\";\n", lbs->name_enc);
@@ -10793,6 +10966,10 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    /* optionally load ELCode JavaScript code */
    if (enc_selected == 0)
       rsprintf("<script type=\"text/javascript\" src=\"../elcode.js\"></script>\n\n");
+
+   /* optionally load Markdown toolbar JavaScript code */
+   if (enc_selected == 3)
+      rsprintf("<script type=\"text/javascript\" src=\"../markdown.js?v=%s\"></script>\n\n", script_version());
 
    show_text = !getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1;
    fixed_text = getcfg(lbs->name, "Fix text", str, sizeof(str)) && atoi(str) == 1 && bedit && message_id;
@@ -10834,10 +11011,12 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       } else
          strcat(script_onload, "elKeyInit();");
       strcat(script_onfocus, "elKeyInit();");
-   } else if (enc_selected == 1) {
+   } else if (enc_selected == 1 || enc_selected == 3) {
       if (!getcfg(lbs->name, "Message height", str, sizeof(str)) &&
           !getcfg(lbs->name, "Message width", str, sizeof(str)))
          strcat(script_onload, "init_resize();");
+      if (enc_selected == 3)
+         strcat(script_onload, "md_init();");
    }
    strcat(script_onload, "checkText();dndInit();");
 
@@ -11664,11 +11843,17 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          rsputs("</pre>");
       } else if (strieq(encoding, "ELCode"))
          rsputs_elcode(lbs, FALSE, text);
+      else if (strieq(encoding, "Markdown"))
+         rsputs_markdown(lbs, FALSE, text);
       else
          rsputs(text);
 
       rsprintf("</td></tr>\n");
    }
+
+   /* Markdown toolbar, filled by markdown.js */
+   if (enc_selected == 3 && show_text && !fixed_text)
+      rsprintf("<tr><td colspan=2 class=\"toolframe\"><div id=\"md_toolbar\" class=\"md-toolbar\" role=\"toolbar\"></div></td></tr>\n");
 
    if (enc_selected == 0 && show_text && !fixed_text) {
       rsprintf("<tr><td colspan=2 class=\"toolframe\">\n");
@@ -11875,6 +12060,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             rsputs("</pre>");
          } else if (strieq(encoding, "ELCode"))
             rsputs_elcode(lbs, FALSE, text);
+         else if (strieq(encoding, "Markdown"))
+            rsputs_markdown(lbs, FALSE, text);
          else
             rsputs(text);
 
@@ -11961,6 +12148,28 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                         rsprintf("[quote]");
                      rsputs3(text);
                      rsprintf("[/quote]\r\n");
+
+                  } else if (enc_selected == 3) {
+
+                     /* Markdown block quote */
+                     if (orig_author[0]) {
+                        rsputs("> *");
+                        sprintf(str, loc("%s wrote"), orig_author);
+                        rsputs3(str);
+                        rsputs(":*\n>\n");
+                     }
+                     do {
+                        pend = strchr(p, '\n');
+                        if (pend)
+                           *pend = 0;
+                        if (*p && p[strlen(p) - 1] == '\r')
+                           p[strlen(p) - 1] = 0;
+                        rsputs(*p ? "> " : ">");
+                        rsputs3(p);
+                        rsputs("\n");
+                        p = pend ? pend + 1 : NULL;
+                     } while (p && *p);
+                     rsputs("\n");
 
                   } else if (enc_selected == 2) {
 
@@ -12080,9 +12289,9 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
          /* Encoding radio buttons */
 
-         if (allowed_encoding < 1 || allowed_encoding > 7) {
+         if (allowed_encoding < 1 || allowed_encoding > ENC_ALL) {
             rsprintf
-                    ("<h1>Invalid \"Allowed encoding\" in configuration file, value must be between 1 and 7</h1>\n");
+                    ("<h1>Invalid \"Allowed encoding\" in configuration file, value must be between 1 and 15</h1>\n");
             rsprintf("</table><!-- show_standard_title -->\n");
             show_bottom_text(lbs);
             rsprintf("</form></body></html>\r\n");
@@ -12090,49 +12299,43 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             return;
          }
 
-         if (allowed_encoding == 1)
-            rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"plain\">\n");
-         else if (allowed_encoding == 2)
-            rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"ELCode\">\n");
-         else if (allowed_encoding == 4)
-            rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"HTML\">\n");
-         else {
-            if (allowed_encoding == 4)
-               rsprintf("<input type=hidden name=\"encoding\" value=\"HTML\">\n");
-            else if (allowed_encoding == 2)
-               rsprintf("<input type=hidden name=\"encoding\" value=\"ELCode\">\n");
-            else if (allowed_encoding == 1)
-               rsprintf("<input type=hidden name=\"encoding\" value=\"plain\">\n");
-            else {
+         {
+            /* radio buttons in the order HTML, Markdown, ELCode, plain */
+            static const struct {
+               int bit, sel;
+               const char *name, *help;
+            } enc_list[] = {
+                    {ENC_HTML,     2, "HTML",     NULL},
+                    {ENC_MARKDOWN, 3, "Markdown", "HelpMarkdown"},
+                    {ENC_ELCODE,   0, "ELCode",   "HelpELCode"},
+                    {ENC_PLAIN,    1, "plain",    NULL},
+            };
+            int n_enc = 0;
+
+            for (i = 0; i < 4; i++)
+               if (allowed_encoding & enc_list[i].bit)
+                  n_enc++;
+
+            if (n_enc == 1) {
+               for (i = 0; i < 4; i++)
+                  if (allowed_encoding & enc_list[i].bit)
+                     rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"%s\">\n", enc_list[i].name);
+            } else {
                rsprintf("<b>%s</b>: ", loc("Encoding"));
-
-               if (allowed_encoding & 4) {
-                  if (enc_selected == 2)
-                     rsprintf
-                             ("<input type=radio id=\"HTML\" name=\"encoding\" value=\"HTML\" checked=\"checked\">");
+               for (i = 0; i < 4; i++) {
+                  if (!(allowed_encoding & enc_list[i].bit))
+                     continue;
+                  if (enc_selected == enc_list[i].sel)
+                     rsprintf("<input type=radio id=\"%s\" name=\"encoding\" value=\"%s\" checked>",
+                              enc_list[i].name, enc_list[i].name);
                   else
-                     rsprintf
-                             ("<input type=radio id=\"HTML\" name=\"encoding\" value=\"HTML\" onclick=\"cond_submit()\">");
-                  rsprintf("<label for=\"HTML\">HTML&nbsp;&nbsp;</label>\n");
-               }
-
-               if (allowed_encoding & 2) {
-                  if (enc_selected == 0)
-                     rsprintf("<input type=radio id=\"ELCode\" name=\"encoding\" value=\"ELCode\" checked>");
+                     rsprintf("<input type=radio id=\"%s\" name=\"encoding\" value=\"%s\" onclick=\"cond_submit()\">",
+                              enc_list[i].name, enc_list[i].name);
+                  if (enc_list[i].help)
+                     rsprintf("<label for=\"%s\"><a target=\"_blank\" href=\"?cmd=%s\">%s</a>&nbsp;&nbsp;</label>\n",
+                              enc_list[i].name, enc_list[i].help, enc_list[i].name);
                   else
-                     rsprintf
-                             ("<input type=radio id=\"ELCode\" name=\"encoding\" value=\"ELCode\" onclick=\"cond_submit()\">");
-                  rsprintf
-                          ("<label for=\"ELCode\"><a target=\"_blank\" href=\"?cmd=HelpELCode\">ELCode</a>&nbsp;&nbsp;</label>\n");
-               }
-
-               if (allowed_encoding & 1) {
-                  if (enc_selected == 1)
-                     rsprintf("<input type=radio id=\"plain\" name=\"encoding\" value=\"plain\" checked>");
-                  else
-                     rsprintf
-                             ("<input type=radio id=\"plain\" name=\"encoding\" value=\"plain\" onclick=\"cond_submit()\">");
-                  rsprintf("<label for=\"plain\">plain&nbsp;&nbsp;</label>\n");
+                     rsprintf("<label for=\"%s\">%s&nbsp;&nbsp;</label>\n", enc_list[i].name, enc_list[i].name);
                }
             }
          }
@@ -18651,6 +18854,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
             rsputs("</pre>");
          } else if (strieq(encoding, "ELCode"))
             rsputs_elcode(lbs, FALSE, text);
+         else if (strieq(encoding, "Markdown"))
+            rsputs_markdown(lbs, FALSE, text);
          else if (text[0])
             rsputs(text);
          else
@@ -18742,6 +18947,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
             rsputs("</pre>");
          } else if (strieq(encoding, "ELCode"))
             rsputs_elcode(lbs, FALSE, text);
+         else if (strieq(encoding, "Markdown"))
+            rsputs_markdown(lbs, FALSE, text);
          else
             rsputs(text);
 
@@ -19212,7 +19419,8 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
          strcat(menu_str, "Create new logbook, ");
       }
 
-      strcat(menu_str, "Help, HelpELCode, ");
+      strcat(menu_str, "Help, ");
+      strcat(menu_str, "HelpELCode, HelpMarkdown, ");
 
    } else {
       /* check for admin command */
@@ -19227,7 +19435,8 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
          strcat(menu_str, ", ");
       }
 
-      strcat(menu_str, "HelpELCode, Synchronize, ");
+      strcat(menu_str, "HelpELCode, HelpMarkdown, ");
+      strcat(menu_str, "Synchronize, ");
 
       if (is_admin_user(lbs, getparam("unm"))) {
 
@@ -19268,9 +19477,11 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
       strlcat(menu_str, str, sizeof(menu_str));
    else if (getcfg(lbs->name, "Guest Menu commands", str, sizeof(str)) && !logged_in(lbs)) {
       /* guests only get read-only list commands in addition to "Guest Menu commands" */
-      strlcat(menu_str, "Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
+      strlcat(menu_str, "Find, Select, Last x, Help, ", sizeof(menu_str));
+      strlcat(menu_str, "HelpELCode, HelpMarkdown, ", sizeof(menu_str));
    } else {
-      strlcat(menu_str, "New, Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
+      strlcat(menu_str, "New, Find, Select, Last x, Help, ", sizeof(menu_str));
+      strlcat(menu_str, "HelpELCode, HelpMarkdown, ", sizeof(menu_str));
 
       if (getcfg(lbs->name, "Password file", str, sizeof(str)))
          strlcat(menu_str, "Admin, Config, Logout, ", sizeof(menu_str));
@@ -22246,6 +22457,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
          if (isparam("subtext")) {
             highlight_searchtext(re_buf, text, text1, TEXT_SIZE, strieq(encoding, "plain") || strieq(encoding, "ELCode")
+                                                      || strieq(encoding, "Markdown")
                                                       || !strieq(mode, "Full"));
             strlcpy(text, text1, TEXT_SIZE);
          }
@@ -22893,10 +23105,13 @@ void format_email_html(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NAM
       if (isparam("text")) {
          if (encoding[0] == 'H')
             sprintf(mail_text + strlen(mail_text), "\r\n<HR>\r\n%s", getparam("text"));
-         else if (encoding[0] == 'E') {
+         else if (encoding[0] == 'E' || encoding[0] == 'M') {
             sprintf(mail_text + strlen(mail_text), "\r\n<HR>\r\n");
             strlen_retbuf = 0;
-            rsputs_elcode(lbs, TRUE, getparam("text"));
+            if (encoding[0] == 'M')
+               rsputs_markdown(lbs, TRUE, getparam("text"));
+            else
+               rsputs_elcode(lbs, TRUE, getparam("text"));
             strlcpy(mail_text + strlen(mail_text), return_buffer, TEXT_SIZE + 1000 - strlen(mail_text));
             strlen_retbuf = 0;
          } else
@@ -23003,7 +23218,7 @@ int compose_email(LOGBOOK *lbs, char *rcpt_to, char *mail_to, int message_id,
 
    /* get initial HTML flag from message encoding */
    mail_encoding = 1;           // 1:text, 2:short HTML, 4:full HTML
-   if (encoding[0] == 'E' || encoding[0] == 'H')
+   if (encoding[0] == 'E' || encoding[0] == 'H' || encoding[0] == 'M')
       mail_encoding = 4;
 
    /* overwrite with config setting */
@@ -23655,27 +23870,26 @@ void submit_elog(LOGBOOK *lbs) {
    }
 
    /* check if allowed encoding */
-   if (getcfg(lbs->name, "Allowed encoding", str, sizeof(str)))
-      allowed_encoding = atoi(str);
-   else
-      allowed_encoding = 7;
+   allowed_encoding = get_allowed_encoding(lbs);
 
    strlcpy(encoding, isparam("encoding") ? getparam("encoding") : "plain", sizeof(encoding));
 
    /* check for valid encoding */
-   if (!strieq(encoding, "plain") && !strieq(encoding, "ELCode") && !strieq(encoding, "HTML"))
+   if (!encoding_bit(encoding))
       strcpy(encoding, "plain");
 
-   if (strieq(encoding, "plain") && (allowed_encoding & 1) == 0) {
-      show_error("Plain encoding not allowed");
-      return;
+   /* an edited entry may keep its encoding, even if not allowed for new entries (like ELCode) */
+   if ((allowed_encoding & encoding_bit(encoding)) == 0 && bedit) {
+      char orig_encoding[80];
+      orig_encoding[0] = 0;
+      if (el_retrieve(lbs, atoi(getparam("edit_id")), NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL,
+                      orig_encoding, NULL, NULL) == EL_SUCCESS && strieq(orig_encoding, encoding))
+         allowed_encoding |= encoding_bit(encoding);
    }
-   if (strieq(encoding, "ELCode") && (allowed_encoding & 2) == 0) {
-      show_error("ELCode encoding not allowed");
-      return;
-   }
-   if (strieq(encoding, "HTML") && (allowed_encoding & 4) == 0) {
-      show_error("HTML encoding not allowed");
+
+   if ((allowed_encoding & encoding_bit(encoding)) == 0) {
+      sprintf(str, "%s encoding not allowed", encoding);
+      show_error(str);
       return;
    }
 
@@ -24516,6 +24730,10 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
          sprintf(str, "[IMG]elog:%d/", src_id);
          while (stristr(text, str))
             strsubst(text, TEXT_SIZE, str, "[IMG]elog:/");
+      } else if (strieq(encoding, "Markdown")) {
+         sprintf(str, "(elog:%d/", src_id);
+         while (stristr(text, str))
+            strsubst(text, TEXT_SIZE, str, "(elog:/");
       } else if (strieq(encoding, "HTML")) {
          sprintf(str, "?lb=%s\"", lbs->name_enc);
          sprintf(str2, "?lb=%s\"", dest_logbook);
@@ -24608,6 +24826,28 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
 
 /*------------------------------------------------------------------*/
 
+/* check if attachment i is shown as an image like "![name](elog:/1)" in a Markdown text */
+static int is_inline_markdown_attachment(const char *text, int message_id, int i) {
+   char ref[2][80];
+   const char *p, *q;
+   int k, n;
+
+   sprintf(ref[0], "(elog:/%d", i + 1);
+   sprintf(ref[1], "(elog:%d/%d", message_id, i + 1);
+   for (k = 0; k < 2; k++) {
+      n = strlen(ref[k]);
+      for (p = strstr(text, ref[k]); p; p = strstr(p + 1, ref[k])) {
+         if (isdigit((unsigned char) p[n]) || p == text || p[-1] != ']')
+            continue;
+         /* look for "![" on the same line */
+         for (q = p - 1; q > text && *q != '\n'; q--)
+            if (q[0] == '!' && q[1] == '[')
+               return 1;
+      }
+   }
+   return 0;
+}
+
 int is_inline_attachment(const char *encoding, int message_id, const char *text, int i, char *att) {
    char str[1024], att_enc[256], domain[256], *pt, *p;
 
@@ -24620,6 +24860,8 @@ int is_inline_attachment(const char *encoding, int message_id, const char *text,
       sprintf(str, "[img]elog:%d/%d[/img]", message_id, i + 1);
       if (stristr(text, str))
          return 1;
+   } else if (strieq(encoding, "Markdown")) {
+      return is_inline_markdown_attachment(text, message_id, i);
    } else if (strieq(encoding, "HTML")) {
       strlcpy(att_enc, att, sizeof(att_enc));
       att_enc[13] = '/';
@@ -25774,6 +26016,8 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             rsputs(text);
          } else if (strieq(encoding, "ELCode")) {
             rsputs_elcode(lbs, email, text);
+         } else if (strieq(encoding, "Markdown")) {
+            rsputs_markdown(lbs, email, text);
          } else {
             rsputs("<pre class=\"messagepre\">");
             rsputs2(lbs, email, text);
@@ -27641,6 +27885,177 @@ void show_calendar(LOGBOOK *lbs) {
 
 /*------------------------------------------------------------------*/
 
+/*------------------------------------------------------------------*/
+
+/* helpers for the Markdown help page */
+static void md_help_section(const char *title, const char *intro) {
+   rsprintf("<tr><td class=\"md-help-section\">%s</td></tr>\n", title);
+   rsprintf("<tr><td class=\"md-help-text\">\n");
+   if (intro && *intro)
+      rsprintf("<p>%s</p>\n", intro);
+}
+
+static void md_help_table_start() {
+   rsprintf("<table class=\"md-help\">\n");
+   rsprintf("<tr><th class=\"md-help-src\">%s</th><th class=\"md-help-key\">%s</th><th class=\"md-help-res\">%s</th></tr>\n",
+            loc("You type"), loc("Keyboard shortcut"), loc("You get"));
+}
+
+static void md_help_row(LOGBOOK *lbs, const char *src, const char *key) {
+   rsprintf("<tr><td class=\"md-help-src\"><pre>");
+   rsputs3(src);
+   rsprintf("</pre></td><td class=\"md-help-key\">%s</td><td class=\"md-help-res\">", key ? key : "");
+   _current_message_id = 0;
+   rsputs_markdown(lbs, FALSE, src);
+   rsprintf("</td></tr>\n");
+}
+
+static void md_help_section_end() {
+   rsprintf("</td></tr>\n");
+}
+
+/* show a help page with Markdown examples, rendered by the built-in converter */
+void show_markdown_help(LOGBOOK *lbs) {
+   char str[256];
+   int hard_breaks;
+
+   hard_breaks = TRUE;
+   if (lbs && getcfg(lbs->name, "Markdown line breaks", str, sizeof(str)))
+      hard_breaks = atoi(str) != 0;
+
+   show_html_header(lbs, FALSE, loc("Markdown help"), TRUE, FALSE, NULL, FALSE, 0, 200);
+   rsprintf("<body class=\"md-help-body\">\n");
+   rsprintf("<table class=\"md-help-page\" cellpadding=\"0\" cellspacing=\"0\">\n");
+   rsprintf("<tr><td class=\"md-help-title\">%s</td></tr>\n", loc("Markdown help"));
+
+   rsprintf("<tr><td class=\"md-help-text\">\n");
+   rsprintf("<p>%s</p>\n",
+            loc("Markdown is a simple way to format an ELOG entry with plain text. Special characters like *, # or > mark bold text, headings, quotes and so on. The text stays readable even without formatting. The toolbar above the text field inserts these characters for you."));
+   rsprintf("<p>%s</p>\n",
+            loc("The tables below show what you type and how the entry looks. HTML tags are not interpreted, they are shown as text."));
+   md_help_section_end();
+
+   /* text formatting */
+   md_help_section(loc("Text formatting"), NULL);
+   md_help_table_start();
+   md_help_row(lbs, "**Hello**", "Ctrl+B");
+   md_help_row(lbs, "*Hello*", "Ctrl+I");
+   md_help_row(lbs, "***Hello***", NULL);
+   md_help_row(lbs, "~~Hello~~", NULL);
+   md_help_row(lbs, "`Hello`", "Ctrl+O");
+   md_help_row(lbs, "**bold with *italic* inside**", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* headings */
+   md_help_section(loc("Headings"),
+                   loc("A line starting with one to six # characters becomes a heading. Pressing the shortcut repeatedly cycles through the levels."));
+   md_help_table_start();
+   md_help_row(lbs, "# Heading 1\n## Heading 2\n### Heading 3", "Ctrl+H");
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* paragraphs */
+   md_help_section(loc("Paragraphs and line breaks"),
+                   hard_breaks ?
+                   loc("Every line break is kept, like in plain text. An empty line starts a new paragraph.") :
+                   loc("Lines that follow each other are joined into one paragraph. An empty line starts a new paragraph. To force a line break, end a line with two spaces or a backslash."));
+   md_help_table_start();
+   if (hard_breaks)
+      md_help_row(lbs, "First line\nsecond line\n\nNew paragraph", NULL);
+   else
+      md_help_row(lbs, "These lines are\njoined together.\nThis one ends with a \\\nline break.\n\nNew paragraph", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* lists */
+   md_help_section(loc("Lists"),
+                   loc("Lines starting with -, * or + become a bulleted list, lines starting with a number and a period become a numbered list. Indent a line to create a sub-list. When you press Enter in a list, the next item is started automatically. Pressing Enter on an empty item ends the list."));
+   md_help_table_start();
+   md_help_row(lbs, "- Apples\n- Oranges\n  - Navel\n  - Blood", "Ctrl+L");
+   md_help_row(lbs, "1. First\n2. Second\n3. Third", NULL);
+   md_help_row(lbs, "- [x] Done\n- [ ] To do", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* quotes */
+   md_help_section(loc("Quoting"),
+                   loc("Lines starting with > are shown as a quote. When you reply to a Markdown entry, the original text is quoted this way."));
+   md_help_table_start();
+   md_help_row(lbs, "> Quoted text\n> > Nested quote", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* code */
+   md_help_section(loc("Fixed width text"),
+                   loc("Text between two lines of three backticks is shown in a fixed width font, exactly as typed. This is useful for program code or tabular output. Lines indented by four spaces have the same effect."));
+   md_help_table_start();
+   md_help_row(lbs, "```\nint main() {\n   return 0;\n}\n```", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* links */
+   md_help_section(loc("Creating links"),
+                   loc("Web addresses and email addresses are turned into links automatically. To show a different text, put it in square brackets followed by the address in parentheses. Links to other ELOG entries use elog: followed by the entry ID."));
+   md_help_table_start();
+   md_help_row(lbs, "[ELOG home page](https://elog.psi.ch/elog/)", "Ctrl+K");
+   md_help_row(lbs, "https://elog.psi.ch/elog/", NULL);
+   md_help_row(lbs, "<john.doe@example.org>", NULL);
+   md_help_row(lbs, "elog:1\n[See entry 1](elog:1)", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* images */
+   md_help_section(loc("Embedding images"),
+                   loc("An image is written like a link with an exclamation mark in front. The text in square brackets is shown if the image cannot be loaded."));
+   md_help_table_start();
+   md_help_row(lbs, "![ELOG logo](elog.png)", "Ctrl+M");
+   rsprintf("</table>\n");
+   rsprintf("<p>%s</p>\n",
+            loc("To include an image from your computer, click the image button, press the shortcut, drag the file into the text field or paste a screenshot. The file is attached to the entry and a reference like ![name](elog:/1) is inserted, where elog:/1 stands for the first attachment, elog:/2 for the second and so on. Attachments referenced in this way are not shown again at the end of the entry."));
+   md_help_section_end();
+
+   /* tables */
+   md_help_section(loc("Tables"),
+                   loc("Columns are separated by |. The second line separates the header from the rows, a colon on the left, on both sides or on the right aligns the column."));
+   md_help_table_start();
+   md_help_row(lbs, "| Left | Center | Right |\n|:-----|:------:|------:|\n| a    | b      | c     |\n| 1    | 2      | 3     |", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* horizontal line */
+   md_help_section(loc("Horizontal line"), NULL);
+   md_help_table_start();
+   md_help_row(lbs, "Above\n\n---\n\nBelow", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* escaping */
+   md_help_section(loc("Escape character"),
+                   loc("To show a special character as it is, put a backslash in front of it."));
+   md_help_table_start();
+   md_help_row(lbs, "\\*not italic\\*\n\\# not a heading", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* other shortcuts */
+   md_help_section(loc("Other keyboard shortcuts"), NULL);
+   rsprintf("<ul>\n");
+   rsprintf("<li><b>Ctrl+Enter</b>: %s</li>\n", loc("Submit"));
+   rsprintf("<li><b>Enter</b>: %s</li>\n", loc("continues a list or quote"));
+   rsprintf("</ul>\n");
+   rsprintf("<p>%s</p>\n", loc("On macOS, Cmd can be used instead of Ctrl for B, I, K, M and Enter."));
+   rsprintf("<p>%s <a href=\"https://commonmark.org/help/\" target=\"_blank\">commonmark.org/help</a>.</p>\n",
+            loc("More information can be found at"));
+   md_help_section_end();
+
+   rsprintf("</table>\n");
+   rsprintf("<div class=\"md-help-footer\"><a href=\"https://elog.psi.ch/elog/\">ELOG Home Page</a></div>\n");
+   rsprintf("</body></html>\r\n");
+}
+
+/*------------------------------------------------------------------*/
+
 void show_uploader(LOGBOOK *lbs) {
    char str[256];
 
@@ -27731,7 +28146,10 @@ void show_uploader_finished(LOGBOOK *lbs) {
       rsprintf("       opener.parent.document.form1.submit();\n");
       rsprintf("    } else {\n");
       rsprintf("       i = opener.document.form1.next_attachment.value;\n");
-      rsprintf("       elcode2(opener.document, opener.document.form1.Text, 'IMG', 'elog:/'+i);\n");
+      rsprintf("       if (typeof opener.md_insert_image == 'function')\n");
+      rsprintf("          opener.md_insert_image('elog:/'+i, '%s');\n", "");
+      rsprintf("       else\n");
+      rsprintf("          elcode2(opener.document, opener.document.form1.Text, 'IMG', 'elog:/'+i);\n");
       rsprintf("       opener.document.form1.inlineatt.value = '%s';\n", att);
       rsprintf("       opener.document.form1.jcmd.value = 'Upload';\n");
       rsprintf("       opener.cond_submit();\n");
@@ -28646,7 +29064,14 @@ void interprete(char *lbook, const char *path)
       return;
    }
 
-   if (strieq(command, loc("HelpELCode"))) {
+   /* links use the English command name, so accept it in every language */
+   if (strieq(command, loc("HelpMarkdown")) || strieq(command, "HelpMarkdown")) {
+      show_markdown_help(lbs);
+      return;
+   }
+
+   /* links use the English command name, so accept it in every language */
+   if (strieq(command, loc("HelpELCode")) || strieq(command, "HelpELCode")) {
       /* send local help file */
       strlcpy(file_name, resource_dir, sizeof(file_name));
       strlcat(file_name, "resources", sizeof(file_name));
@@ -28867,7 +29292,7 @@ void interprete(char *lbook, const char *path)
             send_file_direct(file_name, false);
       } else {
          show_http_header(NULL, FALSE, NULL, 200);
-         rsputs(loc("Cloning not allowed. Set \"Allow clone = 1\" to enable cloning."));
+         rsputs(loc("Cloning not allowed. Set \"Allow clone\" to 1 to enable cloning."));
          rsputs("\r\n");
          return;
       }
@@ -30056,7 +30481,7 @@ int process_http_request(const char *crequest, int i_conn, int received) {
          download_config();
       else {
          show_http_header(NULL, FALSE, NULL, 200);
-         rsputs(loc("Cloning not allowed. Set \"Allow clone = 1\" to enable cloning."));
+         rsputs(loc("Cloning not allowed. Set \"Allow clone\" to 1 to enable cloning."));
          rsputs("\r\n");
          xfree(str);
          xfree(request);

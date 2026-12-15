@@ -20,7 +20,7 @@ elog \- utility program for Electronic Logbook ELOG
 .SH SYNOPSIS
 .sp
 \fBelog\fR \fB-a \fIattribute=value\fB\fR [ \fB-e \fIid\fB\fR ] [ \fB-f \fIfile...\fB\fR ]
-\fB-h \fIhost\fB\fR [ \fB-l \fIlogbook\fB\fR ] [ \fB-m \fItextfile\fB\fR ]
+\fB-h \fIhost\fB\fR [ \fB-l \fIlogbook\fB\fR ] [ \fB-m \fItextfile\fB\fR ] [ \fB-n \fIencoding\fB\fR ]
 [ \fB-p \fIport\fB\fR ] [ \fB-r \fIid\fB\fR ] [ \fB-s \fIsubdir\fB\fR ]
 [ \fB-u \fIusername\fB \fIpassword\fB\fR ] [ \fB-v\fR ]
 [ \fB-w \fIpassword\fB\fR ] \fImessage\fB\fR  [ \fB-x\fR ]
@@ -73,6 +73,10 @@ name of logbook or experiment
 .TP
 .BI -m " textfile"
 submit message from textfile
+.TP
+.BI -n " encoding"
+encoding of the message: 0 for ELCode, 1 for plain text (default), 2 for HTML
+and 3 for Markdown
 .TP
 .BI -p " port"
 port where

@@ -486,10 +486,55 @@ Are you sure to delete the attachment? = Soll der Anhang wirklich gelöscht werd
 Error sending Email via "%s" = Fehler beim Senden der Email via "%s"
 
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Please wait = 
-is too long = 
-Email address = 
-A password recovery email has been sent if the user exists in the database = 
+Please wait = Bitte warten
+is too long = ist zu lang
+Email address = Email Adresse
+A password recovery email has been sent if the user exists in the database = Eine E-Mail zur Wiederherstellung des Zugangs wurde verschickt, falls der Benutzer in der Datenbank existiert
+Insert equation = Formel einfügen
+Insert smiley = Smiley einfügen
+Strikethrough text = Durchgestrichen
+Insert hyperlink CTRL+K = Link einfügen CTRL+K
+Insert image or file CTRL+M = Bild oder Datei einfügen CTRL+M
+Insert numbered list = Nummerierte Liste einfügen
+Insert task list = Aufgabenliste einfügen
+Insert code block = Codeblock einfügen
+Markdown help = Markdown-Hilfe
+You type = Eingabe
+You get = Ergebnis
+More information can be found at = Weitere Informationen gibt es unter
+HelpMarkdown = HilfeMarkdown
+Keyboard shortcut = Tastenkürzel
+Markdown is a simple way to format an ELOG entry with plain text. Special characters like *, # or > mark bold text, headings, quotes and so on. The text stays readable even without formatting. The toolbar above the text field inserts these characters for you. = Markdown ist eine einfache Art, einen ELOG-Eintrag mit reinem Text zu formatieren. Sonderzeichen wie *, # oder > kennzeichnen Fettschrift, Überschriften, Zitate usw. Der Text bleibt auch ohne Formatierung lesbar. Die Werkzeugleiste über dem Textfeld fügt diese Zeichen für Sie ein.
+The tables below show what you type and how the entry looks. HTML tags are not interpreted, they are shown as text. = Die folgenden Tabellen zeigen, was Sie eingeben und wie der Eintrag aussieht. HTML-Tags werden nicht interpretiert, sondern als Text angezeigt.
+Text formatting = Textformatierung
+Headings = Überschriften
+A line starting with one to six # characters becomes a heading. Pressing the shortcut repeatedly cycles through the levels. = Eine Zeile, die mit einem bis sechs #-Zeichen beginnt, wird zur Überschrift. Wiederholtes Drücken des Tastenkürzels wechselt durch die Stufen.
+Paragraphs and line breaks = Absätze und Zeilenumbrüche
+Every line break is kept, like in plain text. An empty line starts a new paragraph. = Jeder Zeilenumbruch bleibt erhalten, wie bei reinem Text. Eine leere Zeile beginnt einen neuen Absatz.
+Lines that follow each other are joined into one paragraph. An empty line starts a new paragraph. To force a line break, end a line with two spaces or a backslash. = Aufeinanderfolgende Zeilen werden zu einem Absatz zusammengefügt. Eine leere Zeile beginnt einen neuen Absatz. Für einen erzwungenen Zeilenumbruch beenden Sie die Zeile mit zwei Leerzeichen oder einem Backslash.
+Lists = Listen
+Lines starting with -, * or + become a bulleted list, lines starting with a number and a period become a numbered list. Indent a line to create a sub-list. When you press Enter in a list, the next item is started automatically. Pressing Enter on an empty item ends the list. = Zeilen, die mit -, * oder + beginnen, werden zu einer Aufzählung, Zeilen mit einer Zahl und einem Punkt zu einer nummerierten Liste. Durch Einrücken einer Zeile entsteht eine Unterliste. Drücken Sie in einer Liste die Eingabetaste, wird automatisch der nächste Punkt begonnen. Die Eingabetaste auf einem leeren Punkt beendet die Liste.
+Quoting = Zitieren
+Lines starting with > are shown as a quote. When you reply to a Markdown entry, the original text is quoted this way. = Zeilen, die mit > beginnen, werden als Zitat angezeigt. Bei einer Antwort auf einen Markdown-Eintrag wird der ursprüngliche Text auf diese Weise zitiert.
+Fixed width text = Text in fester Breite
+Text between two lines of three backticks is shown in a fixed width font, exactly as typed. This is useful for program code or tabular output. Lines indented by four spaces have the same effect. = Text zwischen zwei Zeilen mit je drei Backticks wird genau wie eingegeben in einer Schrift mit fester Breite angezeigt. Das ist nützlich für Programmcode oder tabellarische Ausgaben. Um vier Leerzeichen eingerückte Zeilen haben dieselbe Wirkung.
+Creating links = Links erstellen
+Web addresses and email addresses are turned into links automatically. To show a different text, put it in square brackets followed by the address in parentheses. Links to other ELOG entries use elog: followed by the entry ID. = Web- und E-Mail-Adressen werden automatisch zu Links. Um einen anderen Text anzuzeigen, setzen Sie ihn in eckige Klammern, gefolgt von der Adresse in runden Klammern. Links auf andere ELOG-Einträge bestehen aus elog: gefolgt von der Nummer des Eintrags.
+Embedding images = Bilder einbetten
+An image is written like a link with an exclamation mark in front. The text in square brackets is shown if the image cannot be loaded. = Ein Bild wird wie ein Link geschrieben, mit einem Ausrufezeichen davor. Der Text in eckigen Klammern wird angezeigt, falls das Bild nicht geladen werden kann.
+To include an image from your computer, click the image button, press the shortcut, drag the file into the text field or paste a screenshot. The file is attached to the entry and a reference like ![name](elog:/1) is inserted, where elog:/1 stands for the first attachment, elog:/2 for the second and so on. Attachments referenced in this way are not shown again at the end of the entry. = Um ein Bild von Ihrem Computer einzufügen, klicken Sie auf die Bild-Schaltfläche, drücken das Tastenkürzel, ziehen die Datei in das Textfeld oder fügen einen Bildschirmausschnitt ein. Die Datei wird an den Eintrag angehängt und ein Verweis wie ![name](elog:/1) eingefügt, wobei elog:/1 für den ersten Anhang steht, elog:/2 für den zweiten usw. Auf diese Weise referenzierte Anhänge werden am Ende des Eintrags nicht noch einmal angezeigt.
+Tables = Tabellen
+Columns are separated by |. The second line separates the header from the rows, a colon on the left, on both sides or on the right aligns the column. = Spalten werden durch | getrennt. Die zweite Zeile trennt die Kopfzeile von den übrigen Zeilen. Ein Doppelpunkt links, auf beiden Seiten oder rechts richtet die Spalte entsprechend aus.
+Horizontal line = Horizontale Linie
+Escape character = Escape-Zeichen
+To show a special character as it is, put a backslash in front of it. = Um ein Sonderzeichen unverändert anzuzeigen, setzen Sie einen Backslash davor.
+Other keyboard shortcuts = Weitere Tastenkürzel
+continues a list or quote = setzt eine Liste oder ein Zitat fort
+On macOS, Cmd can be used instead of Ctrl for B, I, K, M and Enter. = Unter macOS kann für B, I, K, M und Enter auch Cmd statt Ctrl verwendet werden.
+Heading 1 = Überschrift 1
+Heading 2 = Überschrift 2
+Heading 3 = Überschrift 3
+Normal text = Normaler Text
+
+Really remove user \"%s\"? = Benutzer \"%s\" wirklich entfernen?
+Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonen nicht erlaubt. Setzen Sie "Allow clone" auf 1, um das Klonen zu erlauben.
