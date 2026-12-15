@@ -38,6 +38,9 @@
 #endif
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic ignored "-Wreturn-local-addr" /* false positive in stbi_load_from_memory() */
+/* false positive of GCC 12 in the vectorized loops of stbi__convert_format(),
+   which assumes that the converted image buffer may have size 0 */
+#pragma GCC diagnostic ignored "-Wstringop-overflow"
 #endif
 
 /* only the decoders needed, to keep the attack surface small */
