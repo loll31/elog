@@ -393,7 +393,7 @@ long my_timezone() {
 
 void get_rfc2822_date(char *date, int size, time_t ltime) {
    time_t now;
-   char buf[256];
+   char buf[32];
    int offset;
    struct tm *ts;
 
@@ -9166,7 +9166,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Date format %.*s", NAME_LENGTH - 1, attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                      strcpy(format, DEFAULT_DATE_FORMAT);
@@ -9179,7 +9179,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Time format %.*s", NAME_LENGTH - 1, attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                      strcpy(format, DEFAULT_TIME_FORMAT);
@@ -9879,8 +9879,9 @@ static char *svg_read_body(const char *theme, const char *name) {
    FILE *f;
    int size;
 
-   snprintf(file_name, sizeof(file_name), "%sthemes%c%s%cicons%csvg%c%s.svg", resource_dir, DIR_SEPARATOR,
-            theme, DIR_SEPARATOR, DIR_SEPARATOR, DIR_SEPARATOR, name);
+   if (snprintf(file_name, sizeof(file_name), "%sthemes%c%s%cicons%csvg%c%s.svg", resource_dir, DIR_SEPARATOR,
+                theme, DIR_SEPARATOR, DIR_SEPARATOR, DIR_SEPARATOR, name) >= (int) sizeof(file_name))
+      return NULL;
    f = fopen(file_name, "rb");
    if (f == NULL)
       return NULL;
@@ -10401,7 +10402,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    for (index = 0; index < lbs->n_attr; index++) {
 
       /* check for preset string */
-      snprintf(str, sizeof(str), "Preset %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0) {
 
          if ((!bedit && !breply && !bduplicate) ||      /* don't subst on edit or reply */
@@ -10422,7 +10423,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on first reply %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on first reply %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && breply) {
          if (orig_tag[0] == 0) {
             if (!breedit || (breedit && i == 2)) {      /* subst on reedit only if preset is under condition */
@@ -10443,7 +10444,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on reply %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on reply %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && breply) {
 
          if (!breedit || (breedit && i == 2)) { /* subst on reedit only if preset is under condition */
@@ -10463,7 +10464,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on edit %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on edit %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && bedit) {
 
          if (!breedit || (breedit && i == 2)) { /* subst on reedit only if preset is under condition */
@@ -10483,7 +10484,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on duplicate %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on duplicate %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && bduplicate) {
 
          if (!breedit || (breedit && i == 2)) { /* subst on reedit only if preset is under condition */
@@ -10504,7 +10505,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       }
 
       /* check for p<attribute> */
-      snprintf(str, sizeof(str), "p%s", attr_list[index]);
+      snprintf(str, sizeof(str), "p%.*s", NAME_LENGTH - 1, attr_list[index]);
       if (isparam(str))
          strlcpy(attrib[index], getparam(str), NAME_LENGTH);
    }
@@ -10522,7 +10523,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       for (index = 0; index < lbs->n_attr; index++) {
 
          /* check for preset string */
-         snprintf(str, sizeof(str), "Preset %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Preset %.*s", NAME_LENGTH - 1, attr_list[index]);
          if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0) {
 
             if ((!bedit && !breply && !bduplicate) ||   /* don't subst on edit or reply */
@@ -10543,7 +10544,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             }
          }
 
-         snprintf(str, sizeof(str), "Preset on reply %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Preset on reply %.*s", NAME_LENGTH - 1, attr_list[index]);
          if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && breply) {
 
             if (!breedit || (breedit && i == 2)) {      /* subst on reedit only if preset is under condition */
@@ -10563,7 +10564,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             }
          }
 
-         snprintf(str, sizeof(str), "Preset on duplicate %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Preset on duplicate %.*s", NAME_LENGTH - 1, attr_list[index]);
          if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && bduplicate) {
 
             if (!breedit || (breedit && i == 2)) {      /* subst on reedit only if preset is under condition */
@@ -16871,7 +16872,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
       str[sizeof(str)-1] = 0;
       if (strchr(str, '<'))
          *strchr(str, '<') = 0;
-      snprintf(error_str, 256, "Missing required attribute \"%s\"\n", str);
+      snprintf(error_str, 256, "Missing required attribute \"%.200s\"\n", str);
    } else
       sprintf(error_str, "Error transmitting message\n");
 
@@ -17159,7 +17160,7 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
       str[sizeof(str)-1] = 0;
       if (strchr(str, '<'))
          *strchr(str, '<') = 0;
-      snprintf(error_str, 256, "Missing required attribute \"%s\"\n", str);
+      snprintf(error_str, 256, "Missing required attribute \"%.200s\"\n", str);
    } else
       strlcpy(error_str, "Error transmitting message\n", 256);
 }
@@ -21362,7 +21363,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
             /* replace icon name with their comments if present */
             if (attr_flags[i] & AF_ICON) {
-               snprintf(str, sizeof(str), "Icon comment %s", attrib[i]);
+               snprintf(str, sizeof(str), "Icon comment %.*s", NAME_LENGTH - 1, attrib[i]);
                if (getcfg(lbs->name, str, comment, sizeof(comment)))
                   strlcpy(attrib[i], comment, NAME_LENGTH);
             }
@@ -21373,7 +21374,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                /* OR of any of the values */
                searched = found = FALSE;
                for (j = 0; j < MAX_N_LIST && attr_options[i][j][0]; j++) {
-                  sprintf(str, "%s_%d", attr_list[i], j);
+                  snprintf(str, sizeof(str), "%.*s_%d", NAME_LENGTH - 1, attr_list[i], j);
                   if (isparam(str)) {
                      searched = TRUE;
                      if (strstr(attrib[i], getparam(str))) {
@@ -21409,7 +21410,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                /* OR of any of the values */
                searched = found = FALSE;
                for (j = 0; j < MAX_N_LIST; j++) {
-                  sprintf(str, "%s_%d", attr_list[i], j);
+                  snprintf(str, sizeof(str), "%.*s_%d", NAME_LENGTH - 1, attr_list[i], j);
                   if (isparam(str)) {
                      searched = TRUE;
                      if (strstr(attrib[i], getparam(str))) {
@@ -21975,7 +21976,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          }
          if (attr_flags[i] & (AF_MULTI | AF_MUSERLIST | AF_MUSEREMAIL)) {
             for (j = 0; j < MAX_N_LIST; j++) {
-               snprintf(str, sizeof(str), "%s_%d", attr_list[i], j);
+               snprintf(str, sizeof(str), "%.*s_%d", NAME_LENGTH - 1, attr_list[i], j);
                if (isparam(str))
                   disp_filter = TRUE;
                if (isparam(attr_list[i]))
@@ -22444,7 +22445,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                if (attr_flags[i] & AF_DATE) {
 
-                  snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Date format %.*s", NAME_LENGTH - 1, attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                         strcpy(format, DEFAULT_DATE_FORMAT);
@@ -22459,7 +22460,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                } else if (attr_flags[i] & AF_DATETIME) {
 
-                  snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Time format %.*s", NAME_LENGTH - 1, attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                         strcpy(format, DEFAULT_TIME_FORMAT);
@@ -23482,13 +23483,13 @@ int compose_email(LOGBOOK *lbs, char *rcpt_to, char *mail_to, int message_id,
          strlcat(str, error, sizeof(str));
       }
       url_encode(str, sizeof(str));
-      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%s", str);
+      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%.*s", MAIL_PARAM_SIZE - 8, str);
    } else if (error[0]) {
       sprintf(str, loc("Error sending Email via \"%s\""), smtp_host);
       strlcat(str, ": ", sizeof(str));
       strlcat(str, error, sizeof(str));
       url_encode(str, sizeof(str));
-      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%s", str);
+      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%.*s", MAIL_PARAM_SIZE - 8, str);
    } else {
       if (!getcfg(lbs->name, "Display email recipients", str, sizeof(str)) || atoi(str) == 1) {
          if (mail_param[0] == 0)
@@ -24233,7 +24234,7 @@ void submit_elog(LOGBOOK *lbs) {
    /* subst attributes for edits */
    if (bedit) {
       for (index = 0; index < n_attr; index++) {
-         sprintf(str, "Subst on edit %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Subst on edit %.*s", NAME_LENGTH - 1, attr_list[index]);
          if (getcfg(lbs->name, str, str2, sizeof(str2))) {
 
             /* do not format date for date attributes */
@@ -24263,7 +24264,7 @@ void submit_elog(LOGBOOK *lbs) {
    /* subst attributes for replies */
    if (isparam("reply_to")) {
       for (index = 0; index < n_attr; index++) {
-         sprintf(str, "Subst on reply %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Subst on reply %.*s", NAME_LENGTH - 1, attr_list[index]);
          if (getcfg(lbs->name, str, str2, sizeof(str2))) {
             /* do not format date for date attributes */
             i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))

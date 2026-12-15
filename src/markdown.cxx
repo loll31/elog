@@ -1456,7 +1456,7 @@ static int parse_list(CTX *ctx, char **l, int n, int i, BUF *out) {
 static void parse_blocks(CTX *ctx, char **l, int n, int tight, BUF *out) {
    int i = 0, j, k, lev, flen, find, nh, nd;
    const char *cs, *ce, *info;
-   char fch, tag[8];
+   char fch, tag[16];
    int align[MAX_COLS];
    CELL cell[MAX_COLS];
 
