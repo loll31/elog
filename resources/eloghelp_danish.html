@@ -1,54 +1,224 @@
-<!--
-$Revision$
--->
-
-<title>ELOG Elektronisk Logbog Hjælp</title>
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELOG-hj&#230;lp</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Hj&#230;lp til den elektroniske logbog</span></h1>
+    <a class="back" href="./">&larr; Tilbage til logbogen</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-ELOG Elektronisk Logbog Hjælp<br></font></td></tr>
+<p class="intro">
+ELOG gemmer logbogsindl&#230;g og deres vedh&#230;ftede filer og g&#248;r dem tilg&#230;ngelige via webbrowseren. En server kan rumme flere logb&#248;ger, som kan organiseres i grupper og vises som faner &#248;verst p&#229; siden.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>Den Elektroniske Logbog (<i>ELog</i>) kan bruges til at gemme og hente
-  beskeder gennem en Web brugerflade. Afhænging af opsætning, kan ELog systemet agere vært, for en eller
-Flere <i>logbøger</i> som er gemt i separate sektioner på serveren.<p></td></tr>
+<section>
+  <h2>L&#230;se indl&#230;g</h2>
+  <dl>
+    <dt>Liste</dt>
+    <dd>Startsiden for en logbog viser de seneste indl&#230;g. Klik p&#229; et indl&#230;g for at se hele indholdet og de vedh&#230;ftede filer.</dd>
+    <dt>Fuld, Beskrivelse, Vis som Tr&#229;de</dt>
+    <dd>Viser listen med hele teksten for hvert indl&#230;g, med &#233;n linje pr. indl&#230;g eller med svar indrykket under det indl&#230;g, de besvarer.</dd>
+    <dt>Gennemse</dt>
+    <dd>I et enkelt indl&#230;g g&#229;r pileknapperne til det f&#248;rste, forrige, n&#230;ste og sidste indl&#230;g.</dd>
+    <dt>Hurtigfilter</dt>
+    <dd>Hvis logbogen har hurtigfiltre, begr&#230;nser felterne over listen den med det samme, for eksempel til indl&#230;ggene fra den seneste uge eller af &#233;n type.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color="#FFFFFF"><b>Kort Oversigt</b></font></td></tr>
+<section>
+  <h2>Skrive indl&#230;g</h2>
+  <dl>
+    <dt>Ny</dt>
+    <dd>Opretter et nyt indl&#230;g. Felter markeret med <b>*</b> skal udfyldes.</dd>
+    <dt>Svar</dt>
+    <dd>Opretter et svar p&#229; det viste indl&#230;g, ligesom et svar p&#229; en e-mail. Svar knyttes til det oprindelige indl&#230;g.</dd>
+    <dt>&#198;ndr</dt>
+    <dd>&#198;ndrer et eksisterende indl&#230;g, hvis logbogen tillader det.</dd>
+    <dt>Dupliker</dt>
+    <dd>Starter et nyt indl&#230;g med attributterne og teksten fra det viste indl&#230;g.</dd>
+    <dt>Vedh&#230;ftede filer</dt>
+    <dd>Tilf&#248;j filer med knappen til filoverf&#248;rsel eller ved at tr&#230;kke dem ind i redigeringsformularen. Billeder vises med en miniature.</dd>
+    <dt>Tekstformater</dt>
+    <dd>Afh&#230;ngigt af logbogen kan teksten skrives som almindelig tekst, i <a href="?cmd=HelpMarkdown">Markdown</a>, i <a href="?cmd=HelpELCode">ELCode</a> eller med HTML-editoren. Knapperne over tekstfeltet hj&#230;lper med formateringen, og <b>Forh&#229;ndsvisning</b> viser resultatet, f&#248;r du sender indl&#230;gget.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Som standard, vises siden med de sidste indlæg&nbsp; 
-  fra en logbog. Ved at klikke på et indlæg, vises alt indhold.
-  Man kan bruge browser knapperne for at vise det første, forrige, næste og 
-  sidste indlæg.</p>
-  <p>Med knappen <b>Ny</b> oprettes et nyt indlæg. Med knappen <b>ændre </b>, 
-  kan man ændre et eksisterende indlæg, hvis dette er tilladt i konfigurations 
-  filen.<b> Besvar</b> knappen&nbsp; besvarer et eksisterende indlæg, på samme 
-  måde som i en e-mail.</p>
-  <p><b>Find</b> knappen åbner en søge side, hvor indlæg fra en logbog kan 
-  vises, sorteret på regler.Et udfyldt felt virker som et yderligere filter,
-  som tilføjes og læggesind, o.s.v. Hvis intet filter er valgt, vises alle
-  indlæg fra en given logbog. </p>
-  <p>
-  
-  
+<section>
+  <h2>Finde indl&#230;g</h2>
+  <dl>
+    <dt>Find</dt>
+    <dd>&#197;bner en s&#248;geside. Hvert udfyldt felt er en betingelse, og et indl&#230;g skal opfylde dem alle. Er alle felter tomme, vises alle indl&#230;g. Tekstfelter er <a href="https://en.wikipedia.org/wiki/Regular_expression">regul&#230;re udtryk</a>, s&#229; <code>str&#229;le|magnet</code> finder det ene eller det andet ord.</dd>
+    <dt>V&#230;lg</dt>
+    <dd>Viser afkrydsningsfelter i listen, s&#229; du kan &#230;ndre, slette, kopiere eller flytte flere indl&#230;g p&#229; &#233;n gang, hvis logbogen tillader det.</dd>
+    <dt>RSS-feed</dt>
+    <dd>En logbogs nye indl&#230;g er tilg&#230;ngelige som nyhedsfeed under <code>elog.rdf</code> i logbogens adresse.</dd>
+  </dl>
+</section>
 
-</td></tr>
+<section>
+  <h2>Konfiguration</h2>
+  <p>Hver logbog konfigureres i filen <code>elogd.cfg</code> p&#229; serveren. Sl&#229; en indstilling op direkte i dokumentationen (p&#229; engelsk):</p>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Mere information</b></font></td></tr>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Navn p&#229; indstilling, f.eks. Attributes, Quick filter, Theme" aria-label="Navn p&#229; indstilling">
+    <button type="submit">Sl&#229; op</button>
+  </form>
+  <p class="hint">&#197;bner dokumentationen og s&#248;ger efter indstillingen. <a href="https://elog.psi.ch/elog/config-az.html">Indekset over indstillinger A&ndash;Z</a> viser alle indstillinger.</p>
 
-<tr><td bgcolor=#FFFFFF><br>For mere information, specielt omkring opsætning af&nbsp; ELog, 
-  gå til&nbsp; <A HREF="http://elog.psi.ch/elog">ELOG hjemmesiden</A>.<P>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Syntaks for elogd.cfg</b><small>Notation, og hvor du finder en indstilling</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Globale indstillinger</b><small>Port, URL, SSL, sprog, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Logbogsgrupper</b><small>Grupper, topgrupper og faner</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Generelle logbogsindstillinger</b><small>Menuer, sider, hj&#230;lp, tekst</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Attributter</b><small>Felter, valgmuligheder, obligatoriske v&#230;rdier</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Betingede attributter</b><small>Felter, der afh&#230;nger af andre felter</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Substitution og formatering</b><small>Forudindstillinger, $-variabler, datoformater</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Lister, s&#248;gning og gennemsyn</b><small>Listevisning, hurtigfilter, s&#248;gning</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Indl&#230;g og vedh&#230;ftede filer</b><small>Redigering, tegnkodninger, miniaturer</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Adgangskontrol</b><small>Adgangskoder, brugere, g&#230;steadgang</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>Underretning via e-mail</b><small>SMTP, modtagere, mailindhold</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Temaer</b><small>Farver, CSS, ikoner</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Spejling</b><small>Synkroniser logb&#248;ger mellem servere</small></a>
+  </div>
+</section>
 
-</td></tr></table></td></tr></table>
+<section>
+  <h2>Mere information</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Brugervejledning</b><small>Brug af ELOG og kommandolinjeklienten elog</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Administratorvejledning</b><small>Installation og drift af serveren</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Ofte stillede sp&#248;rgsm&#229;l</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Sp&#248;rgsm&#229;l og diskussioner</small></a>
+  </div>
+</section>
 
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001
-</address>
+</main>
 
-</body></html>
+<footer>
+  <div class="inner">
+    <span>ELOG af <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Schweiz</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,49 +1,224 @@
-<!--
-$Revision$
--->
-
-<html><head>
-<title>Elektroniczna pomoc programu Electronic Logbook (ELOG)</title>
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pomoc ELOG</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Pomoc do elektronicznego dziennika</span></h1>
+    <a class="back" href="./">&larr; Powr&#243;t do dziennika</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-Elektroniczna pomoc programu Electronic Logbook (ELOG)<br></font></td></tr>
+<p class="intro">
+ELOG przechowuje wpisy dziennika wraz z za&#322;&#261;cznikami i udost&#281;pnia je w przegl&#261;darce internetowej. Jeden serwer mo&#380;e obs&#322;ugiwa&#263; kilka dziennik&#243;w, kt&#243;re mo&#380;na &#322;&#261;czy&#263; w grupy i wy&#347;wietla&#263; jako zak&#322;adki u g&#243;ry strony.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>Electronic Logbook (<i>ELog</i>) może być używany do składowania i pobierania wiadomości
-przez interfejs webowy. W zależności od konfiguracji, ELog może przechowywać jeden lub więcej dziennik (zwany <i>logbooks</i>).
-Każdy z nich jest przechowywany w osobnej sekcji na serwerze.<p></td></tr>
+<section>
+  <h2>Przegl&#261;danie wpis&#243;w</h2>
+  <dl>
+    <dt>Lista wpis&#243;w</dt>
+    <dd>Strona startowa dziennika zawiera list&#281; najnowszych wpis&#243;w. Kliknij wpis, aby zobaczy&#263; jego pe&#322;n&#261; tre&#347;&#263; i za&#322;&#261;czniki.</dd>
+    <dt>Wszystko, Podsumowanie, Wed&#322;ug w&#261;tk&#243;w</dt>
+    <dd>Wy&#347;wietla list&#281; z pe&#322;nym tekstem ka&#380;dego wpisu, po jednym wierszu na wpis lub z odpowiedziami wci&#281;tymi pod wpisem, kt&#243;rego dotycz&#261;.</dd>
+    <dt>Nawigacja</dt>
+    <dd>W widoku pojedynczego wpisu przyciski ze strza&#322;kami przechodz&#261; do pierwszego, poprzedniego, nast&#281;pnego i ostatniego wpisu.</dd>
+    <dt>Szybki filtr</dt>
+    <dd>Je&#347;li dziennik ma szybkie filtry, pola nad list&#261; od razu j&#261; zaw&#281;&#380;aj&#261;, na przyk&#322;ad do wpis&#243;w z ostatniego tygodnia lub jednego typu.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFFF><b>Szybki przegląd</b></font></td></tr>
+<section>
+  <h2>Tworzenie wpis&#243;w</h2>
+  <dl>
+    <dt>Nowy</dt>
+    <dd>Tworzy nowy wpis. Pola oznaczone <b>*</b> s&#261; wymagane.</dd>
+    <dt>Odpowiedz</dt>
+    <dd>Tworzy odpowied&#378; na wy&#347;wietlany wpis, podobnie jak odpowied&#378; na e-mail. Odpowiedzi s&#261; powi&#261;zane z oryginalnym wpisem.</dd>
+    <dt>Edycja</dt>
+    <dd>Zmienia istniej&#261;cy wpis, je&#347;li dziennik na to pozwala.</dd>
+    <dt>Duplikuj</dt>
+    <dd>Rozpoczyna nowy wpis z atrybutami i tekstem wy&#347;wietlanego wpisu.</dd>
+    <dt>Za&#322;&#261;czniki</dt>
+    <dd>Pliki mo&#380;na doda&#263; przyciskiem &#8222;Prze&#347;lij&#8221; lub przeci&#261;gaj&#261;c je na formularz edycji. Obrazy s&#261; wy&#347;wietlane jako miniatury.</dd>
+    <dt>Formaty tekstu</dt>
+    <dd>W zale&#380;no&#347;ci od dziennika tekst mo&#380;na pisa&#263; jako zwyk&#322;y tekst, w formacie <a href="?cmd=HelpMarkdown">Markdown</a>, w <a href="?cmd=HelpELCode">ELCode</a> lub w edytorze HTML. Przyciski nad polem tekstowym u&#322;atwiaj&#261; formatowanie, a <b>Pogl&#261;d</b> pokazuje wynik przed zatwierdzeniem.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Domyślnie, strona zawierająca ostatnie wpisy z lobgooka jest wyświetlana. 
-Kliknięcie na wpis powoduje wyświetlenie jego zawartości. One can use the browser buttons
-to display the first, previous, next and last message.<p>
+<section>
+  <h2>Wyszukiwanie wpis&#243;w</h2>
+  <dl>
+    <dt>Szukaj</dt>
+    <dd>Otwiera stron&#281; wyszukiwania. Ka&#380;de wype&#322;nione pole jest warunkiem, a wpis musi spe&#322;nia&#263; je wszystkie. Gdy wszystkie pola s&#261; puste, wy&#347;wietlane s&#261; wszystkie wpisy. Pola tekstowe s&#261; <a href="https://en.wikipedia.org/wiki/Regular_expression">wyra&#380;eniami regularnymi</a>, wi&#281;c <code>wi&#261;zka|magnes</code> znajduje dowolne z tych s&#322;&#243;w.</dd>
+    <dt>Wybierz</dt>
+    <dd>Wy&#347;wietla na li&#347;cie pola wyboru, aby edytowa&#263;, usun&#261;&#263;, skopiowa&#263; lub przenie&#347;&#263; kilka wpis&#243;w naraz, je&#347;li dziennik na to pozwala.</dd>
+    <dt>Kana&#322; RSS</dt>
+    <dd>Nowe wpisy dziennika s&#261; dost&#281;pne jako kana&#322; informacyjny pod &#347;cie&#380;k&#261; <code>elog.rdf</code> w adresie dziennika.</dd>
+  </dl>
+</section>
 
-Przycisk <b>Nowy</b> tworzy nowy wpis. Przyciskiem <b>Edycja</b> można edytować istniejący wpis, o ile jest to dozwolone w pliku konfiguracyjnym.
- Przycisk <b>Odpowiedz</b> tworzy odpowiedź do istniejącego już wpisu, podobnie jak ma to miejsce w przypadku wiadomości email.<p>
+<section>
+  <h2>Konfiguracja</h2>
+  <p>Ka&#380;dy dziennik jest konfigurowany w pliku <code>elogd.cfg</code> na serwerze. Opcj&#281; mo&#380;na wyszuka&#263; bezpo&#347;rednio w dokumentacji (w j&#281;zyku angielskim):</p>
 
-Przycisk <b>Szukaj</b> otwiera stronę wyszukiwania, gdzie wpisy z logbooka mogą być filtrowane. 
-Każde niepuste pole działa jak dodatkowy filtr, który jest łączony z innymi regułami.
-Jeżeli filtr nie zosatnie wybrany, wszystkie wpisy z logbooka zostaną wyświetlone.<p>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Nazwa opcji, np. Attributes, Quick filter, Theme" aria-label="Nazwa opcji">
+    <button type="submit">Wyszukaj</button>
+  </form>
+  <p class="hint">Otwiera dokumentacj&#281; i wyszukuje opcj&#281;. <a href="https://elog.psi.ch/elog/config-az.html">Indeks opcji A&ndash;Z</a> zawiera wszystkie opcje.</p>
 
-</td></tr>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Sk&#322;adnia elogd.cfg</b><small>Notacja i gdzie znale&#378;&#263; opcj&#281;</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Opcje globalne</b><small>Port, URL, SSL, j&#281;zyk, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Grupy dziennik&#243;w</b><small>Grupy, grupy nadrz&#281;dne i zak&#322;adki</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Og&#243;lne opcje dziennika</b><small>Menu, strony, pomoc, tekst</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Atrybuty</b><small>Pola, opcje, warto&#347;ci wymagane</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Atrybuty warunkowe</b><small>Pola zale&#380;ne od innych p&#243;l</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Podstawianie i formatowanie</b><small>Warto&#347;ci domy&#347;lne, zmienne $, formaty daty</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Listy, wyszukiwanie i nawigacja</b><small>Wy&#347;wietlanie listy, szybki filtr, wyszukiwanie</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Wpisy i za&#322;&#261;czniki</b><small>Edycja, kodowanie znak&#243;w, miniatury</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Kontrola dost&#281;pu</b><small>Has&#322;a, u&#380;ytkownicy, dost&#281;p go&#347;cia</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>Powiadomienia e-mail</b><small>SMTP, odbiorcy, tre&#347;&#263; wiadomo&#347;ci</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Motywy</b><small>Kolory, CSS, ikony</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Replikacja</b><small>Synchronizacja dziennik&#243;w mi&#281;dzy serwerami</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Więcej informacji</b></font></td></tr>
+<section>
+  <h2>Wi&#281;cej informacji</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Podr&#281;cznik u&#380;ytkownika</b><small>Korzystanie z ELOG i klienta wiersza polece&#324; elog</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Podr&#281;cznik administratora</b><small>Instalacja i uruchamianie serwera</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Najcz&#281;&#347;ciej zadawane pytania</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Pytania i dyskusje</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Po więcej informacji, zwłaszcza dotyczących konfiguracji, udaj się na <A HREF="http://elog.psi.ch/elog">domową stronę projektu ELOG</A>.<P>
+</main>
 
-</td></tr></table></td></tr></table>
+<footer>
+  <div class="inner">
+    <span>ELOG &#8211; autor: <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Szwajcaria</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001
-</address>
-
-</body></html>
+</body>
+</html>

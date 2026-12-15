@@ -10219,6 +10219,35 @@ int check_edit_time(LOGBOOK *lbs, int message_id) {
 
 /*------------------------------------------------------------------*/
 
+/* help file <prefix><language>.html in the resources directory: the language as written in
+   "Language" (like zh_CN-UTF8), in lower case (like German -> german), or English */
+BOOL find_help_file(const char *prefix, char *file_name, int size) {
+   char lang[256];
+   int i, n;
+
+   lang[0] = 0;
+   getcfg("global", "Language", lang, sizeof(lang));
+
+   for (n = 0; n < 3; n++) {
+      if (n == 1)
+         for (i = 0; lang[i]; i++)
+            lang[i] = my_tolower(lang[i]);
+      if (n == 2 || !lang[0])
+         strcpy(lang, "english");
+      strlcpy(file_name, resource_dir, size);
+      strlcat(file_name, "resources", size);
+      strlcat(file_name, DIR_SEPARATOR_STR, size);
+      strlcat(file_name, prefix, size);
+      strlcat(file_name, lang, size);
+      strlcat(file_name, ".html", size);
+      if (exist_file(file_name))
+         return TRUE;
+   }
+   return FALSE;
+}
+
+/*------------------------------------------------------------------*/
+
 /* CKEditor 5 is available: checked again as long as it is missing, so that it is used
    when installed while elogd is running */
 BOOL ckeditor_available(void) {
@@ -29253,24 +29282,10 @@ void interprete(char *lbook, const char *path)
       }
 
       /* send local help file */
-      strlcpy(file_name, resource_dir, sizeof(file_name));
-      strlcat(file_name, "resources", sizeof(file_name));
-      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-      strlcat(file_name, "eloghelp_", sizeof(file_name));
-      if (getcfg("global", "Language", str, sizeof(str))) {
-         for (i = 0; i < (int) strlen(str); i++)
-            str[i] = my_tolower(str[i]);
-         strlcat(file_name, str, sizeof(file_name));
-      } else
-         strlcat(file_name, "english", sizeof(file_name));
-      strlcat(file_name, ".html", sizeof(file_name));
-      f = fopen(file_name, "r");
-      if (f == NULL)
-         redirect(lbs, "https://elog.psi.ch/elog/userguide.html");
-      else {
-         fclose(f);
+      if (find_help_file("eloghelp_", file_name, sizeof(file_name)))
          send_file_direct(file_name, true);
-      }
+      else
+         redirect(lbs, "https://elog.psi.ch/elog/userguide.html");
       return;
    }
 
@@ -29283,24 +29298,10 @@ void interprete(char *lbook, const char *path)
    /* links use the English command name, so accept it in every language */
    if (strieq(command, loc("HelpELCode")) || strieq(command, "HelpELCode")) {
       /* send local help file */
-      strlcpy(file_name, resource_dir, sizeof(file_name));
-      strlcat(file_name, "resources", sizeof(file_name));
-      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-      strlcat(file_name, "elcode_", sizeof(file_name));
-      if (getcfg("global", "Language", str, sizeof(str))) {
-         for (i = 0; i < (int) strlen(str); i++)
-            str[i] = my_tolower(str[i]);
-         strlcat(file_name, str, sizeof(file_name));
-      } else
-         strlcat(file_name, "english", sizeof(file_name));
-      strlcat(file_name, ".html", sizeof(file_name));
-      f = fopen(file_name, "r");
-      if (f == NULL)
-         redirect(lbs, "https://elog.psi.ch/elog/elcode_english.html");
-      else {
-         fclose(f);
+      if (find_help_file("elcode_", file_name, sizeof(file_name)))
          send_file_direct(file_name, true);
-      }
+      else
+         redirect(lbs, "https://elog.psi.ch/elog/userguide.html");
       return;
    }
 

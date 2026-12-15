@@ -1,66 +1,224 @@
-<!--
-$Revision$
--->
-
-<html><head>
-<title>Aide sur la main-courante &eacute;lectronique ELOG</title>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aide ELOG</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Aide du cahier de bord &#233;lectronique</span></h1>
+    <a class="back" href="./">&larr; Retour au cahier de bord</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-Aide sur la main-courante &eacute;lectronique ELOG<br></font></td></tr>
+<p class="intro">
+ELOG enregistre les entr&#233;es des cahiers de bord et leurs pi&#232;ces jointes et les rend accessibles depuis le navigateur web. Un serveur peut h&#233;berger plusieurs cahiers de bord, qui peuvent &#234;tre organis&#233;s en groupes et affich&#233;s sous forme d'onglets en haut de la page.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>La "<b>main-courante &eacute;lectronique</b>" (<i>ELog</i>) peut &ecirc;tre utilis&eacute;e pour
-cr&eacute;er des messages et y acc&eacute;der &agrave; travers une interface Web. Suivant le param&eacute;trage, un serveur ELog
-peut h&eacute;berger un ou plusieurs "<b>registres</b>" (</i>logbooks</i>) qui sont enregistr&eacute;s s&eacute;par&eacute;ment.
-<p>
+<section>
+  <h2>Consulter les entr&#233;es</h2>
+  <dl>
+    <dt>Liste</dt>
+    <dd>La page d'accueil d'un cahier de bord liste ses entr&#233;es les plus r&#233;centes. Cliquez sur une entr&#233;e pour afficher son contenu complet et ses pi&#232;ces jointes.</dd>
+    <dt>D&#233;tail, R&#233;sum&#233;, Arborescence</dt>
+    <dd>Affiche la liste avec le texte complet de chaque entr&#233;e, avec une ligne par entr&#233;e, ou avec les r&#233;ponses en retrait sous l'entr&#233;e &#224; laquelle elles r&#233;pondent.</dd>
+    <dt>Navigation</dt>
+    <dd>Sur une entr&#233;e, les boutons fl&#233;ch&#233;s m&#232;nent &#224; la premi&#232;re, &#224; la pr&#233;c&#233;dente, &#224; la suivante et &#224; la derni&#232;re entr&#233;e.</dd>
+    <dt>Filtre rapide</dt>
+    <dd>Si le cahier de bord dispose de filtres rapides, les champs au-dessus de la liste la restreignent imm&#233;diatement, par exemple aux entr&#233;es de la semaine pass&#233;e ou d'un type donn&#233;.</dd>
+  </dl>
+</section>
 
-</td></tr>
+<section>
+  <h2>R&#233;diger des entr&#233;es</h2>
+  <dl>
+    <dt>Cr&#233;er</dt>
+    <dd>Cr&#233;e une nouvelle entr&#233;e. Les champs marqu&#233;s d'un <b>*</b> sont obligatoires.</dd>
+    <dt>R&#233;pondre</dt>
+    <dd>Cr&#233;e une r&#233;ponse &#224; l'entr&#233;e affich&#233;e, comme la r&#233;ponse &#224; un e-mail. Les r&#233;ponses sont li&#233;es &#224; l'entr&#233;e d'origine.</dd>
+    <dt>Modifier</dt>
+    <dd>Modifie une entr&#233;e existante, si le cahier de bord le permet.</dd>
+    <dt>Dupliquer</dt>
+    <dd>Commence une nouvelle entr&#233;e avec les attributs et le texte de l'entr&#233;e affich&#233;e.</dd>
+    <dt>Pi&#232;ces jointes</dt>
+    <dd>Ajoutez des fichiers avec le bouton &#171; Envoyer &#187; ou en les faisant glisser sur le formulaire de saisie. Les images sont affich&#233;es avec une miniature.</dd>
+    <dt>Formats de texte</dt>
+    <dd>Selon le cahier de bord, le texte peut &#234;tre r&#233;dig&#233; en texte brut, en <a href="?cmd=HelpMarkdown">Markdown</a>, en <a href="?cmd=HelpELCode">ELCode</a> ou avec l'&#233;diteur HTML. Les boutons au-dessus du champ de texte aident &#224; la mise en forme, et <b>Pr&#233;visualisation</b> affiche le r&#233;sultat avant l'envoi.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFFF><b>Aper&ccedil;u rapide</b></font></td></tr>
+<section>
+  <h2>Rechercher des entr&#233;es</h2>
+  <dl>
+    <dt>Chercher</dt>
+    <dd>Ouvre une page de recherche. Chaque champ rempli constitue une condition, et une entr&#233;e doit toutes les remplir. Si tous les champs sont vides, toutes les entr&#233;es sont affich&#233;es. Les champs de texte sont des <a href="https://en.wikipedia.org/wiki/Regular_expression">expressions r&#233;guli&#232;res</a> : <code>faisceau|aimant</code> trouve l'un ou l'autre mot.</dd>
+    <dt>S&#233;lectionner</dt>
+    <dd>Affiche des cases &#224; cocher dans la liste pour modifier, supprimer, copier ou d&#233;placer plusieurs entr&#233;es &#224; la fois, si le cahier de bord le permet.</dd>
+    <dt>Flux RSS</dt>
+    <dd>Les nouvelles entr&#233;es d'un cahier de bord sont disponibles sous forme de flux d'actualit&#233;s &#224; l'adresse du cahier de bord suivie de <code>elog.rdf</code>.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>
-Par d&eacute;faut, la derni&egrave;re entr&eacute;e en date est affich&eacute;e. On peut utiliser les boutons de navigation
-pour afficher l'entr&eacute;e pr&eacute;c&eacute;dente ou suivante, ou aller directement &agrave; la premi&egrave;re ou &agrave; la derni&egrave;re.
-<p>
-Si l'une des cases &agrave; c&ocirc;t&eacute; des intitul&eacute;s de champs est coch&eacute;e, seuls les messages ayant la m&ecirc;me
-valeur pour cet attribut seront affich&eacute;s par les boutons de navigation : ceci peut &ecirc;tre utilis&eacute;
-comme un filtre rapide, pour parcourir toutes les entr&eacute;es d'un m&ecirc;me auteur ou d'une
-cat&eacute;gorie donn&eacute;e.
-<p>
-La commande <b>Cr&eacute;er</b> permet d'ajouter une nouvelle entr&eacute;e. La commande <b>Modifier</b>,
-si le param&eacute;trage l'autorise, permet l'&eacute;dition d'une entr&eacute;e existante. La commande <b>R&eacute;pondre</b>
-cr&eacute;e une entr&eacute;e en r&eacute;f&eacute;rence &agrave; une entr&eacute;e existante, comme lorsqu'on r&eacute;pond &agrave; un m&eacute;l.
-<p>
-La commande <b>Chercher</b> affiche un formulaire de recherche, qui permet de filtrer
-les entr&eacute;es suivant divers crit&egrave;res. Chaque crit&egrave;re non-vide ajoute un filtre, et les filtres
-sont cumul&eacute;s ("ET" logique). Si aucun crit&egrave;re n'est renseign&eacute;, toutes les entr&eacute;es du journal
-sont affich&eacute;es.
-<p>
-Les commandes <b>Dernier jour</b> et <b>10 Derni&egrave;res entr&eacute;es</b> agissent comme des
-recherches simplifi&eacute;es, affichant respectivement les entr&eacute;es des derni&egrave;res 24 heures, et les 10 derni&egrave;res
-entr&eacute;es cr&eacute;&eacute;es.
-<p>
+<section>
+  <h2>Configuration</h2>
+  <p>Chaque cahier de bord est configur&#233; dans le fichier <code>elogd.cfg</code> sur le serveur. Recherchez une option directement dans la documentation (en anglais) :</p>
 
-</td></tr>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Nom de l'option, p. ex. Attributes, Quick filter, Theme" aria-label="Nom de l'option">
+    <button type="submit">Rechercher</button>
+  </form>
+  <p class="hint">Ouvre la documentation et y recherche l'option. L'<a href="https://elog.psi.ch/elog/config-az.html">index des options A&ndash;Z</a> r&#233;pertorie toutes les options.</p>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Plus d'informations</b></font></td></tr>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Syntaxe de elogd.cfg</b><small>Notation et o&#249; trouver une option</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Options globales</b><small>Port, URL, SSL, langue, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Groupes de cahiers de bord</b><small>Groupes, groupes principaux et onglets</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Options g&#233;n&#233;rales des cahiers de bord</b><small>Menus, pages, aide, textes</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Attributs</b><small>Champs, options, valeurs obligatoires</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Attributs conditionnels</b><small>Champs qui d&#233;pendent d'autres champs</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Substitution et mise en forme</b><small>Valeurs pr&#233;d&#233;finies, variables $, formats de date</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Listes, recherche et navigation</b><small>Affichage des listes, filtre rapide, recherche</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Entr&#233;es et pi&#232;ces jointes</b><small>Modification, encodages, miniatures</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Contr&#244;le d'acc&#232;s</b><small>Mots de passe, utilisateurs, acc&#232;s invit&#233;</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>Notification par e-mail</b><small>SMTP, destinataires, contenu des e-mails</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Th&#232;mes</b><small>Couleurs, CSS, ic&#244;nes</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Mise en miroir</b><small>Synchroniser les cahiers de bord entre serveurs</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Pour plus de pr&eacute;cisions, notamment sur le param&eacute;trage d'un serveur ELog, r&eacute;f&eacute;rez-vous
-&agrave; la <A HREF="http://elog.psi.ch/elog">page d'accueil ELOG</A> (en anglais).<P>
+<section>
+  <h2>Plus d'informations</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Guide de l'utilisateur</b><small>Utiliser ELOG et le client en ligne de commande elog</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Guide de l'administrateur</b><small>Installation et exploitation du serveur</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Questions fr&#233;quentes</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Questions et discussions</small></a>
+  </div>
+</section>
 
-</td></tr></table></td></tr></table>
+</main>
 
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001
-<br>Traduit en fran&ccedil;ais par <a href="mailto:fredp@multimania.com">Fred Pacquier</a>, d&eacute;cembre 2001
-</address>
+<footer>
+  <div class="inner">
+    <span>ELOG par <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Suisse</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-</body></html>
+</body>
+</html>

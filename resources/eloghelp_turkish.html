@@ -1,55 +1,224 @@
-<!--
-$Revision$
--->
-
-<html><head>
-<title>ELOG Elektronik Kayıt Defteri Yardımı</title>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELOG Yard&#305;m</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
- 
+
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Elektronik Kay&#305;t Defteri Yard&#305;m&#305;</span></h1>
+    <a class="back" href="./">&larr; Kay&#305;t defterine d&#246;n</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-ELOG Elektronik Kayıt Defteri Yardımı<br></font></td></tr>
+<p class="intro">
+ELOG, kay&#305;t defteri girdilerini ve eklerini saklar ve bunlara web taray&#305;c&#305;s&#305;ndan eri&#351;ilmesini sa&#287;lar. Bir sunucu birden &#231;ok kay&#305;t defteri bar&#305;nd&#305;rabilir; bunlar gruplar halinde d&#252;zenlenebilir ve sayfan&#305;n &#252;st k&#305;sm&#305;nda sekmeler olarak g&#246;sterilebilir.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>Elektronik Kayıt Defteri(<i>ELog</i>), web arabirimi 
-içerisinden mesajları depolamak ve erişmek için kullanılır. Yapılandırmaya bağlı 
-olarak, Elog sistemi bir veya birden fazla, sunucu üzerinde ayrı bölümlerde 
-depolanan, <i>kayıt defterlerini</i> host edebilir<p></td></tr>
+<section>
+  <h2>Girdileri okuma</h2>
+  <dl>
+    <dt>Liste</dt>
+    <dd>Kay&#305;t defterinin ba&#351;lang&#305;&#231; sayfas&#305; en son girdileri listeler. Bir girdinin t&#252;m i&#231;eri&#287;ini ve eklerini g&#246;rmek i&#231;in girdiye t&#305;klay&#305;n.</dd>
+    <dt>T&#252;m, &#214;zet, &#304;lmekler</dt>
+    <dd>Listeyi her girdinin tam metniyle, girdi ba&#351;&#305;na tek sat&#305;r olarak ya da yan&#305;tlar&#305; yan&#305;tlad&#305;klar&#305; girdinin alt&#305;nda girintili olarak g&#246;sterir.</dd>
+    <dt>Gezinme</dt>
+    <dd>Tek bir girdi g&#246;r&#252;nt&#252;lenirken ok d&#252;&#287;meleri ilk, &#246;nceki, sonraki ve son girdiye gider.</dd>
+    <dt>H&#305;zl&#305; filtre</dt>
+    <dd>Kay&#305;t defterinde h&#305;zl&#305; filtreler varsa, listenin &#252;zerindeki alanlar listeyi an&#305;nda daralt&#305;r; &#246;rne&#287;in yaln&#305;zca son haftan&#305;n veya belirli bir t&#252;r&#252;n girdilerini g&#246;sterir.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFFF><b>Genel Açıklama</b></font></td></tr>
+<section>
+  <h2>Girdi yazma</h2>
+  <dl>
+    <dt>Yeni</dt>
+    <dd>Yeni bir girdi olu&#351;turur. <b>*</b> ile i&#351;aretli alanlar&#305;n doldurulmas&#305; zorunludur.</dd>
+    <dt>Yan&#305;tla</dt>
+    <dd>G&#246;sterilen girdiye, bir e-postay&#305; yan&#305;tlar gibi bir yan&#305;t olu&#351;turur. Yan&#305;tlar as&#305;l girdiye ba&#287;lan&#305;r.</dd>
+    <dt>D&#252;zenle</dt>
+    <dd>Kay&#305;t defteri izin veriyorsa mevcut bir girdiyi de&#287;i&#351;tirir.</dd>
+    <dt>&#199;ift</dt>
+    <dd>G&#246;sterilen girdinin &#246;znitelikleri ve metniyle yeni bir girdi ba&#351;lat&#305;r.</dd>
+    <dt>Ekler</dt>
+    <dd>Dosyalar&#305; &#8220;Y&#252;kle&#8221; d&#252;&#287;mesiyle ya da d&#252;zenleme formunun &#252;zerine s&#252;r&#252;kleyerek ekleyin. Resimler k&#252;&#231;&#252;k resim olarak g&#246;sterilir.</dd>
+    <dt>Metin bi&#231;imleri</dt>
+    <dd>Kay&#305;t defterine ba&#287;l&#305; olarak metin d&#252;z metin olarak, <a href="?cmd=HelpMarkdown">Markdown</a> ile, <a href="?cmd=HelpELCode">ELCode</a> ile veya HTML d&#252;zenleyicisiyle yaz&#305;labilir. Metin alan&#305;n&#305;n &#252;zerindeki d&#252;&#287;meler bi&#231;imlendirmeye yard&#305;mc&#305; olur; <b>&#214;nizleme</b> ise g&#246;ndermeden &#246;nce sonucu g&#246;sterir.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Varsayılan olarak, sayfa kayıt defterinden 
-görüntülenen son girdileri ihtiva eder. Bir girdinin üzerini tıkladığınızda, tüm 
-içerik görüntülenir. Gezginin düğmeleri kullanılarak ilk, önceki, sonraki ve son 
-mesaj görüntülenebilir.<p>
+<section>
+  <h2>Girdi bulma</h2>
+  <dl>
+    <dt>Bul</dt>
+    <dd>Bir arama sayfas&#305; a&#231;ar. Doldurulan her alan bir ko&#351;uldur ve girdinin bu ko&#351;ullar&#305;n t&#252;m&#252;n&#252; sa&#287;lamas&#305; gerekir. T&#252;m alanlar bo&#351;sa t&#252;m girdiler g&#246;sterilir. Metin alanlar&#305; <a href="https://en.wikipedia.org/wiki/Regular_expression">d&#252;zenli ifade</a> olarak yorumlan&#305;r; bu nedenle <code>&#305;&#351;&#305;n|m&#305;knat&#305;s</code> iki kelimeden birini i&#231;eren girdileri bulur.</dd>
+    <dt>Se&#231;</dt>
+    <dd>Kay&#305;t defteri izin veriyorsa, birden &#231;ok girdiyi ayn&#305; anda d&#252;zenlemek, silmek, kopyalamak veya ta&#351;&#305;mak i&#231;in listede onay kutular&#305; g&#246;sterir.</dd>
+    <dt>RSS beslemesi</dt>
+    <dd>Bir kay&#305;t defterinin yeni girdileri, kay&#305;t defteri adresine eklenen <code>elog.rdf</code> alt&#305;nda haber beslemesi olarak sunulur.</dd>
+  </dl>
+</section>
 
-<b>Yeni</b> düğmesi yeni bir girdi yaratır. <b>Düzenle</b> düğmesi ile eğer 
-yapılandırma dosyası içinde izin verildiyse, mevcut olan bir mesajı 
-düzenleyebilirsiniz. <b>Yanıtla</b> düğmesi mevcut olan mesaja e-postadaki 
-yanıtlama gibi cevap yaratır.<p>
+<section>
+  <h2>Yap&#305;land&#305;rma</h2>
+  <p>Her kay&#305;t defteri sunucudaki <code>elogd.cfg</code> dosyas&#305;nda yap&#305;land&#305;r&#305;l&#305;r. Bir se&#231;ene&#287;i do&#287;rudan belgelerde (&#304;ngilizce) arayabilirsiniz:</p>
 
-<b>Bul</b> düğmesi, filtre kurallarına göre kayıt defterinden görüntüleyebilen 
-bir sorgu sayfası açar, Her bir alan, eklenen diğer kurallar ile ilave filtre 
-gibi çalışır. Eğer hiç filtre seçilmezse, kayıt defterindeki tüm mesajlar 
-görüntülenir.<p>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Se&#231;enek ad&#305;, &#246;r. Attributes, Quick filter, Theme" aria-label="Se&#231;enek ad&#305;">
+    <button type="submit">Ara</button>
+  </form>
+  <p class="hint">Belgeleri a&#231;ar ve se&#231;ene&#287;i arar. <a href="https://elog.psi.ch/elog/config-az.html">A&ndash;Z se&#231;enek dizini</a> t&#252;m se&#231;enekleri listeler.</p>
 
-</td></tr>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>elogd.cfg s&#246;zdizimi</b><small>G&#246;sterim ve se&#231;eneklerin nerede bulunaca&#287;&#305;</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Genel se&#231;enekler</b><small>Port, URL, SSL, dil, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Kay&#305;t defteri gruplar&#305;</b><small>Gruplar, &#252;st gruplar ve sekmeler</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Genel kay&#305;t defteri se&#231;enekleri</b><small>Men&#252;ler, sayfalar, yard&#305;m, metin</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>&#214;znitelikler</b><small>Alanlar, se&#231;enekler, zorunlu de&#287;erler</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Ko&#351;ullu &#246;znitelikler</b><small>Ba&#351;ka alanlara ba&#287;l&#305; alanlar</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>De&#287;i&#351;tirme ve bi&#231;imlendirme</b><small>&#214;n ayarlar, $ de&#287;i&#351;kenleri, tarih bi&#231;imleri</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Listeler, arama ve gezinme</b><small>Liste g&#246;r&#252;n&#252;m&#252;, h&#305;zl&#305; filtre, arama</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Girdiler ve ekler</b><small>D&#252;zenleme, karakter kodlamalar&#305;, k&#252;&#231;&#252;k resimler</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Eri&#351;im denetimi</b><small>Parolalar, kullan&#305;c&#305;lar, misafir eri&#351;imi</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>E-posta bildirimi</b><small>SMTP, al&#305;c&#305;lar, e-posta i&#231;eri&#287;i</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Temalar</b><small>Renkler, CSS, simgeler</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Yans&#305;lama</b><small>Kay&#305;t defterlerini sunucular aras&#305;nda e&#351;itleme</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Daha fazla bilgi</b></font></td></tr>
+<section>
+  <h2>Daha fazla bilgi</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Kullan&#305;c&#305; k&#305;lavuzu</b><small>ELOG ve elog komut sat&#305;r&#305; istemcisinin kullan&#305;m&#305;</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Y&#246;netici k&#305;lavuzu</b><small>Kurulum ve sunucunun &#231;al&#305;&#351;t&#305;r&#305;lmas&#305;</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>S&#305;k sorulan sorular</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Sorular ve tart&#305;&#351;malar</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Daha fazla bilgi için, özellikle Elog'un ayarlanması 
-hakkında, <A HREF="http://elog.psi.ch/elog">ELOG anasayfasına</A> bakın.<P>
+</main>
 
-</td></tr></table></td></tr></table>
+<footer>
+  <div class="inner">
+    <span>ELOG &#8211; geli&#351;tiren: <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, &#304;svi&#231;re</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-<hr> <address> <a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 Ağustos 
-2001<br>Bu belge İngilizce'den Türkçe'ye <a 
-href="mailto:devrim.esenturk@ada.net.tr">Devrim Esentürk</a> tarafından 
-çevrilmiştir. Temmuz 2005<br> </address>
-
-</body></html>
+</body>
+</html>

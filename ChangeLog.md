@@ -30,8 +30,9 @@ New features
 - Import dates written by the CSV and XML export
 - Substitute attributes in "Edit Page title"
 - Answer HTTP HEAD requests with the headers of the matching GET
-- Redesigned English help page with direct links to the configuration
-  documentation and an option lookup
+- Redesigned help pages in all languages with direct links to the
+  configuration documentation and an option lookup, created by
+  helpgen/make_help.py ("make helppages")
 
 Bug fixes
 
@@ -65,6 +66,8 @@ Bug fixes
   instead of closing the connection, which a proxy reported as error
 - CKEditor and icons installed while elogd is running are used without
   a restart
+- Help and ELCode help were not found for the Chinese languages on
+  Linux; fall back to the English files instead of missing web pages
 
 Build and packaging
 

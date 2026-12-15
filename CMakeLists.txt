@@ -133,6 +133,18 @@ if (NOT CMAKE_CROSSCOMPILING)
   )
 endif()
 
+# "make helppages" (or "cmake --build build --target helppages") creates the help pages
+# resources/eloghelp_*.html of all languages from helpgen/, see
+# helpgen/make_help.py
+find_program(PYTHON3_EXECUTABLE NAMES python3 python)
+if (PYTHON3_EXECUTABLE)
+  add_custom_target(helppages
+    COMMAND ${PYTHON3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/helpgen/make_help.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    COMMENT "Creating help pages in resources/"
+  )
+endif()
+
 # "make docs" (or "cmake --build build --target docs") creates the HTML
 # documentation from mkdocs/ in mkdocs/site and the PDF in mkdocs/site/pdf
 # with MkDocs, see cmake/docs.cmake

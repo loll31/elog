@@ -1,63 +1,224 @@
-<!--
-$Revision: 1524 $
--->
-
-<!--
-Swedish translation by: johan.nyberg@tsl.uu.se, 2006-09-29
--->
-
-<title>ELOG Elektronisk Loggbok Hjälp</title>
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELOG-hj&#228;lp</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Hj&#228;lp f&#246;r den elektroniska loggboken</span></h1>
+    <a class="back" href="./">&larr; Tillbaka till loggboken</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-ELOG Elektronisk Loggbok Hjälp<br></font></td></tr>
+<p class="intro">
+ELOG lagrar loggboksinl&#228;gg och deras bilagor och g&#246;r dem tillg&#228;ngliga via webbl&#228;saren. En server kan inneh&#229;lla flera loggb&#246;cker, som kan ordnas i grupper och visas som flikar h&#246;gst upp p&#229; sidan.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>Den elektroniska loggboken (<i>ELog</i>)
-kan användas till att spara och hämta meddelanden (kallas
-<i>poster</i>) via ett
-webb-gränssnitt. ELog systemet kan, beroende på den aktuella
-konfigurationen, innehålla flera olika <i>loggböcker</i> vilka sparas
-i separata sektioner på ELog servern.<p></td></tr>
+<section>
+  <h2>L&#228;sa inl&#228;gg</h2>
+  <dl>
+    <dt>Lista</dt>
+    <dd>Startsidan f&#246;r en loggbok visar de senaste inl&#228;ggen. Klicka p&#229; ett inl&#228;gg f&#246;r att se hela inneh&#229;llet och bilagorna.</dd>
+    <dt>Fullst&#228;ndig, Kortfattad, Visa som tr&#229;dar</dt>
+    <dd>Visar listan med hela texten f&#246;r varje inl&#228;gg, med en rad per inl&#228;gg eller med svar indragna under det inl&#228;gg de besvarar.</dd>
+    <dt>Bl&#228;ddra</dt>
+    <dd>I ett enskilt inl&#228;gg g&#229;r pilknapparna till det f&#246;rsta, f&#246;reg&#229;ende, n&#228;sta och sista inl&#228;gget.</dd>
+    <dt>Snabbfilter</dt>
+    <dd>Om loggboken har snabbfilter begr&#228;nsar f&#228;lten ovanf&#246;r listan den direkt, till exempel till inl&#228;ggen fr&#229;n den senaste veckan eller av en viss typ.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color="#FFFFFF"><b>Kort översikt</b></font></td></tr>
+<section>
+  <h2>Skriva inl&#228;gg</h2>
+  <dl>
+    <dt>Ny</dt>
+    <dd>Skapar ett nytt inl&#228;gg. F&#228;lt markerade med <b>*</b> &#228;r obligatoriska.</dd>
+    <dt>Svara</dt>
+    <dd>Skapar ett svar p&#229; det visade inl&#228;gget, som ett svar p&#229; ett e-postmeddelande. Svar l&#228;nkas till det ursprungliga inl&#228;gget.</dd>
+    <dt>&#196;ndra</dt>
+    <dd>&#196;ndrar ett befintligt inl&#228;gg, om loggboken till&#229;ter det.</dd>
+    <dt>Dubblett</dt>
+    <dd>P&#229;b&#246;rjar ett nytt inl&#228;gg med attributen och texten fr&#229;n det visade inl&#228;gget.</dd>
+    <dt>Bilagor</dt>
+    <dd>L&#228;gg till filer med uppladdningsknappen eller genom att dra dem till redigeringsformul&#228;ret. Bilder visas med en miniatyr.</dd>
+    <dt>Textformat</dt>
+    <dd>Beroende p&#229; loggboken kan texten skrivas som vanlig text, i <a href="?cmd=HelpMarkdown">Markdown</a>, i <a href="?cmd=HelpELCode">ELCode</a> eller med HTML-redigeraren. Knapparna ovanf&#246;r textf&#228;ltet hj&#228;lper till med formateringen, och <b>F&#246;rhandsgranska</b> visar resultatet innan du skickar inl&#228;gget.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Som standard, visas sidan med de senaste
-posterna i en loggbok. Genom att klicka på en post visas dess
-fullständiga innehåll. Man kan använda webbläsarens knappar för att
-visa första, föregående, nästa och sista post.<p>
+<section>
+  <h2>Hitta inl&#228;gg</h2>
+  <dl>
+    <dt>S&#246;k</dt>
+    <dd>&#214;ppnar en s&#246;ksida. Varje ifyllt f&#228;lt &#228;r ett villkor, och ett inl&#228;gg m&#229;ste uppfylla alla villkor. Om alla f&#228;lt &#228;r tomma visas alla inl&#228;gg. Textf&#228;lten &#228;r <a href="https://en.wikipedia.org/wiki/Regular_expression">regulj&#228;ra uttryck</a>, s&#229; <code>str&#229;le|magnet</code> hittar vilket som helst av orden.</dd>
+    <dt>V&#228;lj</dt>
+    <dd>Visar kryssrutor i listan f&#246;r att &#228;ndra, radera, kopiera eller flytta flera inl&#228;gg samtidigt, om loggboken till&#229;ter det.</dd>
+    <dt>RSS-fl&#246;de</dt>
+    <dd>En loggboks nya inl&#228;gg finns som nyhetsfl&#246;de under <code>elog.rdf</code> i loggbokens adress.</dd>
+  </dl>
+</section>
 
-Med knappen <b>Ny</b> kan en ny post skapas. Med knappen <b>Ändra</b>, 
-kan man editera en existerande post, om detta är tillåtet enligt
-ELog systemets konfigurationsfil. <b>Svara</b> knappen, används för
-att svara på en existerande post, på liknande sätt som när
-man svarar på ett e-post meddelande.<p>
+<section>
+  <h2>Konfiguration</h2>
+  <p>Varje loggbok konfigureras i filen <code>elogd.cfg</code> p&#229; servern. Sl&#229; upp ett alternativ direkt i dokumentationen (p&#229; engelska):</p>
 
-<b>Sök</b> knappen öppnar en söksida, med vars hjälp poster från en
-loggbok kan visas efter att ha sorterats enligt angivna filtreringsregler. Varje
-icke-tomt fält fungerar som ett ytterligare filter, vilket 
-läggs till redan existerande filter genom ett logiskt OCH. Om inget
-filter anges visas alla poster i loggboken.<p>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Alternativets namn, t.ex. Attributes, Quick filter, Theme" aria-label="Alternativets namn">
+    <button type="submit">Sl&#229; upp</button>
+  </form>
+  <p class="hint">&#214;ppnar dokumentationen och s&#246;ker efter alternativet. <a href="https://elog.psi.ch/elog/config-az.html">Alternativindexet A&ndash;Z</a> listar alla alternativ.</p>
 
-</td></tr>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Syntax f&#246;r elogd.cfg</b><small>Notation och var du hittar ett alternativ</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Globala alternativ</b><small>Port, URL, SSL, spr&#229;k, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Loggboksgrupper</b><small>Grupper, toppgrupper och flikar</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Allm&#228;nna loggboksalternativ</b><small>Menyer, sidor, hj&#228;lp, text</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Attribut</b><small>F&#228;lt, val, obligatoriska v&#228;rden</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Villkorliga attribut</b><small>F&#228;lt som beror p&#229; andra f&#228;lt</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Ers&#228;ttning och formatering</b><small>F&#246;rval, $-variabler, datumformat</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Listor, s&#246;kning och bl&#228;ddring</b><small>Listvisning, snabbfilter, s&#246;kning</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Inl&#228;gg och bilagor</b><small>Redigering, teckenkodningar, miniatyrer</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>&#197;tkomstkontroll</b><small>L&#246;senord, anv&#228;ndare, g&#228;st&#229;tkomst</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>E-postavisering</b><small>SMTP, mottagare, e-postinneh&#229;ll</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Teman</b><small>F&#228;rger, CSS, ikoner</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Spegling</b><small>Synkronisera loggb&#246;cker mellan servrar</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Mera information</b></font></td></tr>
+<section>
+  <h2>Mer information</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Anv&#228;ndarhandbok</b><small>Anv&#228;nda ELOG och kommandoradsklienten elog</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Administrat&#246;rshandbok</b><small>Installation och drift av servern</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Vanliga fr&#229;gor</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Fr&#229;gor och diskussioner</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>För mera information, speciellt gällande
-konfigureringen av ELog, se <a
-HREF="http://elog.psi.ch/elog">ELOG systemets hemsida</a>.<p>
+</main>
 
-</td></tr></table></td></tr></table>
+<footer>
+  <div class="inner">
+    <span>ELOG av <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Schweiz</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001
-</address>
-
-</body></html>
+</body>
+</html>

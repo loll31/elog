@@ -1,89 +1,224 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
-<html>
+<!DOCTYPE html>
+<html lang="pt-BR">
 <head>
-<!--
-$Revision$
--->
-  <title>ELOG Electronic Logbook Help</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajuda do ELOG</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
-  <body>
-  
-<table border="0" width="100%" bgcolor="#486090" cellpadding="1"
- cellspacing="0" align="center">
-  <tbody>
-    <tr>
-      <td>
-      <table cellpadding="5" cellspacing="0" border="0" width="100%"
- bgcolor="#486090">
-  <tbody>
-          <tr>
-            <td align="center" bgcolor="#486090"> <font
- face="verdana,arial,helvetica,sans-serif" size="5" color="#ffffff">Ajuda
-do ELOG Electronic Logbook<br>
-            </font></td>
-          </tr>
-  <tr>
-            <td bgcolor="#ffffff"><br>
-The Electronic Logbook (<i>ELog</i>) pode ser usado para armazenar e recuperar
-mensagens atrav&eacute;s de uma interface Web. Dependendo da configura&ccedil;&atilde;o,
-o sistema ELog pode administrar um ou mais <i>logbooks</i>, que s&atilde;o
-armazenados em se&ccedil;&otilde;es separadas no servidor.
-            <p></p>
-            </td>
-          </tr>
-  <tr>
-            <td bgcolor="#486090"><font color="#ffffff"><b>Resumo r&aacute;pido</b></font></td>
-          </tr>
-  <tr>
-            <td bgcolor="#ffffff"><br>
-Por padr&atilde;o, a &uacute;ltima mensagem em um logbook &eacute; exibida.
-Pode-se usar os bot&otilde;es de navega&ccedil;&atilde;o para exibir a primeira
-mensagem, a mensagem anterior, a pr&oacute;xima, e a &uacute;ltima mensagem.
-            <p>  Se um dos checkboxes pr&oacute;ximos a um dos campos de
-atributo estiver checado, apenas mensagens referentes &agrave;quele atributo
-ser&atilde;o exibidas pelos bot&otilde;es de navega&ccedil;&atilde;o. Isso
-pode ser usado como um filtro r&aacute;pido para exibir apenas p&aacute;ginas
-de um certo autor ou categoria, por exemplo.</p>
-            <p>O bot&atilde;o <b>Novo</b> cria uma nova mensagem. Com o bot&atilde;o
-            <b>Editar</b> pode-se editar uma mensagem existente, se isso
-for permitido pelo arquivo de configura&ccedil;&atilde;o. O bot&atilde;o
-            <b>Responder</b> cria uma resposta para uma mensagem existente,
-semelhante &agrave; uma resposta de email.</p>
-            <p>  O bot&atilde;o <b>Procurar</b> abre uma p&aacute;gina de
-busca, na qual mensagens de um logbook podem ser exibidas com base em regras
-de filtragem. Cada campo que n&atilde;o estiver vazio funciona como um filtro
-adicional, que &eacute; acrescentado &agrave;s outras regras. Se nenhum filtro
-for selecionado, todas as mensagens de um logbook ser&atilde;o exibidas.
-Os bot&otilde;es <b>&Uacute;ltimo dia</b> e <b>&Uacute;ltimas 10</b> exibem
-todas as mensagens das &uacute;ltimas 24 horas e as dez &uacute;ltimas mensangens,
-respectivamente.</p>
-            <p>  </p>
-            </td>
-          </tr>
-  <tr>
-            <td bgcolor="#486090"><font color="#fffff0"><b>Maiores informa&ccedil;&otilde;es</b></font></td>
-          </tr>
-  <tr>
-            <td bgcolor="#ffffff"><br>
-Para maiores informa&ccedil;&otilde;es, especialmente quanto &agrave; configura&ccedil;&atilde;o
-do ELog, consulte a <a href="http://elog.psi.ch/elog">P&aacute;gina do ELOG</a>
-.
-            <p>  </p>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      </td>
-    </tr>
-  </tbody>
-</table>
-  
-<hr> 
-<address> <a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August
-2001<br>
-Traduzido para o portugu&ecirc;s do Brasil por <a href="mailto:caugm@ig.com.br">Carlos
-Augusto Marcicano</a>, abril de 2002.<br>
- </address>
-  
+
+<body>
+
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Ajuda do livro de registro eletr&#244;nico</span></h1>
+    <a class="back" href="./">&larr; Voltar ao livro de registro</a>
+  </div>
+</header>
+
+<main>
+
+<p class="intro">
+O ELOG armazena as entradas dos livros de registro e seus anexos e os torna acess&#237;veis pelo navegador web. Um servidor pode hospedar v&#225;rios livros de registro, que podem ser organizados em grupos e exibidos como abas no topo da p&#225;gina.
+</p>
+
+<section>
+  <h2>Ler entradas</h2>
+  <dl>
+    <dt>Lista</dt>
+    <dd>A p&#225;gina inicial de um livro de registro lista suas entradas mais recentes. Clique em uma entrada para ver seu conte&#250;do completo e seus anexos.</dd>
+    <dt>Completo, Resumo, Threaded</dt>
+    <dd>Exibe a lista com o texto completo de cada entrada, com uma linha por entrada ou com as respostas recuadas abaixo da entrada a que respondem.</dd>
+    <dt>Navega&#231;&#227;o</dt>
+    <dd>Em uma entrada individual, os bot&#245;es de seta levam &#224; primeira, &#224; anterior, &#224; pr&#243;xima e &#224; &#250;ltima entrada.</dd>
+    <dt>Filtro r&#225;pido</dt>
+    <dd>Se o livro de registro tiver filtros r&#225;pidos, os campos acima da lista a restringem imediatamente, por exemplo &#224;s entradas da &#250;ltima semana ou de um determinado tipo.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>Escrever entradas</h2>
+  <dl>
+    <dt>Novo</dt>
+    <dd>Cria uma nova entrada. Os campos marcados com <b>*</b> s&#227;o obrigat&#243;rios.</dd>
+    <dt>Responder</dt>
+    <dd>Cria uma resposta &#224; entrada exibida, como a resposta a um e-mail. As respostas ficam vinculadas &#224; entrada original.</dd>
+    <dt>Editar</dt>
+    <dd>Altera uma entrada existente, se o livro de registro permitir.</dd>
+    <dt>Duplicar</dt>
+    <dd>Inicia uma nova entrada com os atributos e o texto da entrada exibida.</dd>
+    <dt>Anexos</dt>
+    <dd>Adicione arquivos com o bot&#227;o "Upload" ou arrastando-os para o formul&#225;rio de edi&#231;&#227;o. As imagens s&#227;o exibidas com uma miniatura.</dd>
+    <dt>Formatos de texto</dt>
+    <dd>Dependendo do livro de registro, o texto pode ser escrito como texto simples, em <a href="?cmd=HelpMarkdown">Markdown</a>, em <a href="?cmd=HelpELCode">ELCode</a> ou com o editor HTML. Os bot&#245;es acima do campo de texto ajudam na formata&#231;&#227;o, e <b>Preview</b> mostra o resultado antes do envio.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>Procurar entradas</h2>
+  <dl>
+    <dt>Procurar</dt>
+    <dd>Abre uma p&#225;gina de busca. Cada campo preenchido &#233; uma condi&#231;&#227;o, e uma entrada precisa atender a todas elas. Com todos os campos vazios, todas as entradas s&#227;o exibidas. Os campos de texto s&#227;o <a href="https://en.wikipedia.org/wiki/Regular_expression">express&#245;es regulares</a>, de modo que <code>feixe|&#237;m&#227;</code> encontra qualquer uma das duas palavras.</dd>
+    <dt>Selecionar</dt>
+    <dd>Exibe caixas de sele&#231;&#227;o na lista para editar, apagar, copiar ou mover v&#225;rias entradas de uma vez, se o livro de registro permitir.</dd>
+    <dt>Feed RSS</dt>
+    <dd>As novas entradas de um livro de registro est&#227;o dispon&#237;veis como feed de not&#237;cias no endere&#231;o do livro de registro seguido de <code>elog.rdf</code>.</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>Configura&#231;&#227;o</h2>
+  <p>Cada livro de registro &#233; configurado no arquivo <code>elogd.cfg</code> no servidor. Consulte uma op&#231;&#227;o diretamente na documenta&#231;&#227;o (em ingl&#234;s):</p>
+
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Nome da op&#231;&#227;o, p. ex. Attributes, Quick filter, Theme" aria-label="Nome da op&#231;&#227;o">
+    <button type="submit">Consultar</button>
+  </form>
+  <p class="hint">Abre a documenta&#231;&#227;o e procura a op&#231;&#227;o. O <a href="https://elog.psi.ch/elog/config-az.html">&#237;ndice de op&#231;&#245;es A&ndash;Z</a> lista todas as op&#231;&#245;es.</p>
+
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Sintaxe do elogd.cfg</b><small>Nota&#231;&#227;o e onde encontrar uma op&#231;&#227;o</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Op&#231;&#245;es globais</b><small>Porta, URL, SSL, idioma, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Grupos de livros de registro</b><small>Grupos, grupos principais e abas</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Op&#231;&#245;es gerais do livro de registro</b><small>Menus, p&#225;ginas, ajuda, textos</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Atributos</b><small>Campos, op&#231;&#245;es, valores obrigat&#243;rios</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Atributos condicionais</b><small>Campos que dependem de outros campos</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Substitui&#231;&#227;o e formata&#231;&#227;o</b><small>Valores predefinidos, vari&#225;veis $, formatos de data</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Listas, busca e navega&#231;&#227;o</b><small>Exibi&#231;&#227;o de listas, filtro r&#225;pido, busca</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Entradas e anexos</b><small>Edi&#231;&#227;o, codifica&#231;&#245;es, miniaturas</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Controle de acesso</b><small>Senhas, usu&#225;rios, acesso de convidados</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>Notifica&#231;&#227;o por e-mail</b><small>SMTP, destinat&#225;rios, conte&#250;do dos e-mails</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Temas</b><small>Cores, CSS, &#237;cones</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Espelhamento</b><small>Sincronizar livros de registro entre servidores</small></a>
+  </div>
+</section>
+
+<section>
+  <h2>Mais informa&#231;&#245;es</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Guia do usu&#225;rio</b><small>Uso do ELOG e do cliente de linha de comando elog</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Guia do administrador</b><small>Instala&#231;&#227;o e opera&#231;&#227;o do servidor</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Perguntas frequentes</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>F&#243;rum</b><small>Perguntas e discuss&#245;es</small></a>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="inner">
+    <span>ELOG por <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Su&#237;&#231;a</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
+
 </body>
 </html>

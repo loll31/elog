@@ -105,9 +105,11 @@ distributions*.
 
 The online help is contained in the file
 **`resources/eloghelp_<name>.html`**, like `eloghelp_english.html` or
-`eloghelp_german.html`. For new languages, a new file of that type must
-be created as well. If it does not exist, elogd shows the English help
-from the ELOG web site.
+`eloghelp_german.html`. These files are created by the script
+**`helpgen/make_help.py`** of the source code from a common template
+and one text file per language; for a new language, add a text file
+there and the language to the script. If the file does not exist, elogd shows the English help
+file, or the user guide on the ELOG web site if that is missing too.
 
 ## `charset = <name>`
 

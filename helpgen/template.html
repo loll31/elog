@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{page_title}}</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="inner">
+    <h1>ELOG <span>{{title}}</span></h1>
+    <a class="back" href="./">&larr; {{back}}</a>
+  </div>
+</header>
+
+<main>
+
+<p class="intro">
+{{intro}}
+</p>
+
+<section>
+  <h2>{{h_read}}</h2>
+  <dl>
+    <dt>{{b_List}}</dt>
+    <dd>{{dd_list}}</dd>
+    <dt>{{b_Full}}, {{b_Summary}}, {{b_Threaded}}</dt>
+    <dd>{{dd_views}}</dd>
+    <dt>{{dt_browse}}</dt>
+    <dd>{{dd_browse}}</dd>
+    <dt>{{dt_quickfilter}}</dt>
+    <dd>{{dd_quickfilter}}</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>{{h_write}}</h2>
+  <dl>
+    <dt>{{b_New}}</dt>
+    <dd>{{dd_new}}</dd>
+    <dt>{{b_Reply}}</dt>
+    <dd>{{dd_reply}}</dd>
+    <dt>{{b_Edit}}</dt>
+    <dd>{{dd_edit}}</dd>
+    <dt>{{b_Duplicate}}</dt>
+    <dd>{{dd_duplicate}}</dd>
+    <dt>{{dt_attachments}}</dt>
+    <dd>{{dd_attachments}}</dd>
+    <dt>{{dt_formats}}</dt>
+    <dd>{{dd_formats}}</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>{{h_find}}</h2>
+  <dl>
+    <dt>{{b_Find}}</dt>
+    <dd>{{dd_find}}</dd>
+    <dt>{{b_Select}}</dt>
+    <dd>{{dd_select}}</dd>
+    <dt>{{dt_rss}}</dt>
+    <dd>{{dd_rss}}</dd>
+  </dl>
+</section>
+
+<section>
+  <h2>{{h_config}}</h2>
+  <p>{{config_intro}}</p>
+
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="{{lookup_placeholder}}" aria-label="{{lookup_label}}">
+    <button type="submit">{{lookup_button}}</button>
+  </form>
+  <p class="hint">{{lookup_hint}}</p>
+
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>{{c_syntax}}</b><small>{{c_syntax_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>{{c_global}}</b><small>{{c_global_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>{{c_groups}}</b><small>{{c_groups_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>{{c_logbook}}</b><small>{{c_logbook_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>{{c_attributes}}</b><small>{{c_attributes_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>{{c_conditions}}</b><small>{{c_conditions_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>{{c_subst}}</b><small>{{c_subst_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>{{c_lists}}</b><small>{{c_lists_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>{{c_editing}}</b><small>{{c_editing_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>{{c_access}}</b><small>{{c_access_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>{{c_email}}</b><small>{{c_email_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>{{c_themes}}</b><small>{{c_themes_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>{{c_mirroring}}</b><small>{{c_mirroring_d}}</small></a>
+  </div>
+</section>
+
+<section>
+  <h2>{{h_more}}</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>{{m_userguide}}</b><small>{{m_userguide_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>{{m_adminguide}}</b><small>{{m_adminguide_d}}</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>{{m_faq}}</b><small>{{m_faq_d}}</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>{{m_forum}}</b><small>{{m_forum_d}}</small></a>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="inner">
+    <span>{{footer}}</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
+
+</body>
+</html>

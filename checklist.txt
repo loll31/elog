@@ -13,6 +13,8 @@ On Mac (MPC1865):
 - cmake --build build --target docs
 - cmake --build build --target loc
 - Translate new strings in eloglang.german
+- If the help page or button names changed: edit helpgen/template.html and
+  helpgen/texts/*.json, then cmake --build build --target helppages
 - "git commit -a -m "Release x.x.x-y"
 - Merge master into develop branch
 
