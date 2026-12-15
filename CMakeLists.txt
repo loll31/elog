@@ -92,13 +92,12 @@ if (USE_PAM)
   include_directories(${PAM_INCLUDE_DIR})
 endif (USE_PAM)
 
-set(GIT_REVISION_TMP ${GIT_REVISION}.tmp)
-
+# src/git-revision.h with the date and hash of the last commit, updated on
+# every build, see cmake/git-revision.cmake
 add_custom_target(git_revision_h
-  COMMAND ${CMAKE_SOURCE_DIR}/makegit > ${GIT_REVISION_TMP}
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
-  COMMAND ${CMAKE_COMMAND} -E remove ${GIT_REVISION_TMP}
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/
+  COMMAND ${CMAKE_COMMAND} -DELOG_ROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/git-revision.cmake
+  BYPRODUCTS ${GIT_REVISION}
+  VERBATIM
 )
 
 add_executable(elogd 
@@ -323,7 +322,8 @@ elseif (APPLE)
     list(APPEND DIST_COMMANDS COMMAND sh packaging/dist-windows.sh ${CMAKE_BINARY_DIR} ${ELOG_VERSION})
   endif()
   if (ELOG_DIST_LINUX)
-    list(APPEND DIST_COMMANDS COMMAND sh packaging/dist-linux.sh ${CMAKE_BINARY_DIR} ${ELOG_VERSION})
+    list(APPEND DIST_COMMANDS COMMAND ${CMAKE_COMMAND} -E env CMAKE=${CMAKE_COMMAND}
+                            sh packaging/dist-linux.sh ${CMAKE_BINARY_DIR} ${ELOG_VERSION})
   endif()
   add_custom_target(dist
     ${DIST_COMMANDS}

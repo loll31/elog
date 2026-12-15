@@ -85,7 +85,7 @@ fi
 # sources of the working tree (tracked, submodule and new files), without the host repository
 mkdir -p "$build_root/package" "$build_root/dist"
 stage=$(mktemp -d "$build_root/package/linux.XXXXXXXX")
-(cd src && ../makegit > git-revision.h.tmp && mv git-revision.h.tmp git-revision.h)
+"${CMAKE:-cmake}" -DELOG_ROOT="$PWD" -P cmake/git-revision.cmake
 { git ls-files --recurse-submodules; git ls-files -o --exclude-standard; echo src/git-revision.h; } |
     while read -r f; do [ -f "$f" ] && echo "$f"; done |
     COPYFILE_DISABLE=1 tar --no-xattrs -czf "$stage/source.tar.gz" -T -
