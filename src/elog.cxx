@@ -955,7 +955,8 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
       puts(response);
    }
 
-   /* check response status */
+   /* check response status, status becomes 0 if elogd reports an error */
+   status = 0;
    if (strstr(response, "302 Found")) {
       if (strstr(response, "Location:")) {
          if (strstr(response, "has moved"))
@@ -975,9 +976,12 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
                printf("Message successfully transmitted, ID=%s\n", strrchr(str, '/') + 1);
             else
                printf("Message successfully transmitted, ID=%s\n", str);
+            status = 1;
          }
-      } else
+      } else {
          printf("Message successfully transmitted\n");
+         status = 1;
+      }
    } else if (strstr(response, "Logbook Selection"))
       printf("Error: No logbook specified\n");
    else if (strstr(response, "enter password"))
@@ -1005,7 +1009,7 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
    else
       printf("Error transmitting message\n");
 
-   return 1;
+   return status;
 }
 
 /*------------------------------------------------------------------*/
@@ -1017,7 +1021,7 @@ int main(int argc, char *argv[])
    char *buffer[MAX_ATTACHMENTS], attachment[MAX_ATTACHMENTS][256];
    INT att_size[MAX_ATTACHMENTS];
    INT i, n, fh, n_att, n_attr, port, reply, quote_on_reply, edit, download, encoding, suppress, size, ssl,
-       text_flag;
+       text_flag, status;
    char attr_name[MAX_N_ATTR][NAME_LENGTH], attrib[MAX_N_ATTR][NAME_LENGTH];
 
    text[0] = textfile[0] = uname[0] = upwd[0] = suppress = quote_on_reply = 0;
@@ -1236,13 +1240,14 @@ int main(int argc, char *argv[])
    }
 
    /* now submit message */
-   submit_elog(host_name, port, ssl, subdir, logbook,
-               uname, upwd, reply, quote_on_reply, edit, download, suppress, encoding, attr_name, attrib, n_attr, text,
-               attachment, buffer, att_size);
+   status = submit_elog(host_name, port, ssl, subdir, logbook,
+                        uname, upwd, reply, quote_on_reply, edit, download, suppress, encoding, attr_name, attrib,
+                        n_attr, text, attachment, buffer, att_size);
 
    for (i = 0; i < MAX_ATTACHMENTS; i++)
       if (buffer[i])
          free(buffer[i]);
 
-   return 0;
+   /* exit status 1 if the connection failed or elogd reported an error */
+   return status == 1 ? 0 : 1;
 }

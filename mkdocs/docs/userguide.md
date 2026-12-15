@@ -402,6 +402,10 @@ given on the command line or with **`-m`**. With **`-w <id>`** or
 **`-w last`**, the entry is downloaded and printed together with its
 attributes.
 
+**`elog`** exits with status 0 on success and 1 on any error, for
+example if elogd cannot be reached or reports a missing required
+attribute, so scripts can check whether an entry was submitted.
+
 The **`elog`** program makes it possible to submit logbook entries
 automatically from the system or from scripts. In some shift logbooks
 this feature is used to enter alarm messages automatically into the

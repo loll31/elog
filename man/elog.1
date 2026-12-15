@@ -112,9 +112,9 @@ Verbose output, shows the requests sent to elogd and its responses.
 Read the text of the entry from \fItextfile\fR.
 .SH EXIT STATUS
 .B elog
-returns 1 if the command line is wrong or a file cannot be read, and 0
-otherwise. Errors reported by elogd, for example a missing required
-attribute, are printed, but do not change the exit status.
+returns 0 on success, and 1 if the command line is wrong, a file cannot
+be read, elogd cannot be reached, or elogd reports an error, for example
+a missing required attribute. The reason is printed as an error message.
 .SH EXAMPLES
 Submit an entry with two attributes and an attachment:
 .PP

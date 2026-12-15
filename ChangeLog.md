@@ -52,8 +52,8 @@ Bug fixes
   mirroring, and an overflow in XML import
 - Encode non-ASCII mail subjects also on ARM Linux
 - Fixed NULL logbook access in mail functions
-- elog client reports "Attribute must be numeric" errors correctly
-- Fixed all compiler warnings on all systems
+- elog client reports "Attribute must be numeric" errors correctly and
+  exits with status 1 if elogd reports an error
 
 Build and packaging
 
