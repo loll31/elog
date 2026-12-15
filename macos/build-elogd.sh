@@ -143,15 +143,15 @@ if git -C "${ELOG_SRC}" rev-parse --git-dir > /dev/null 2>&1; then
     fi
 
     [[ -n "${FORK_REMOTE}" ]] && info ForkURL "$(web_url "$("${GIT[@]}" remote get-url "${FORK_REMOTE}")")"
+    # a release shows its tag, other builds their branch (or any tag of a detached HEAD)
     branch="$("${GIT[@]}" rev-parse --abbrev-ref HEAD)"
-    if [[ "${branch}" != "HEAD" ]]; then
-        info ForkRef "${branch}"
-        info ForkRefType branch
-    else
-        # detached HEAD, for example a clone of a release tag
+    if [[ -n "${TAG}" || "${branch}" == "HEAD" ]]; then
         tag="${TAG:-$("${GIT[@]}" describe --tags --exact-match HEAD 2>/dev/null || true)}"
         info ForkRef "${tag}"
         [[ -n "${tag}" ]] && info ForkRefType tag
+    else
+        info ForkRef "${branch}"
+        info ForkRefType branch
     fi
     info ForkCommit "$("${GIT[@]}" rev-parse HEAD)"
     info ForkDate "$("${GIT[@]}" log -1 --format=%cs HEAD)"
