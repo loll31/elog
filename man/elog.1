@@ -1,110 +1,149 @@
-.\"                                      Hey, EMACS: -*- nroff -*-
-.\" First parameter, NAME, should be all caps
-.\" Second parameter, SECTION, should be 1-8, maybe w/ subsection
-.\" other parameters are allowed: see man(7), man(1)
-.TH ELOG 1 "January 15, 2002"
-.\" Please adjust this date whenever revising the manpage.
-.\"
-.\" Some roff macros, for reference:
-.\" .nh        disable hyphenation
-.\" .hy        enable hyphenation
-.\" .ad l      left justify
-.\" .ad b      justify to both left and right margins
-.\" .nf        disable filling
-.\" .fi        enable filling
-.\" .br        insert line break
-.\" .sp <n>    insert n+1 empty lines
-.\" for manpage-specific macros, see man(7)
+.\" Manual page for elog, the command line client of the Electronic Logbook ELOG
+.\" Please update the date and version whenever revising this page.
+.TH ELOG 1 "December 15, 2026" "ELOG 3.2.0" "ELOG"
 .SH NAME
-elog \- utility program for Electronic Logbook ELOG
+elog \- command line client of the Electronic Logbook ELOG
 .SH SYNOPSIS
-.sp
-\fBelog\fR \fB-a \fIattribute=value\fB\fR [ \fB-e \fIid\fB\fR ] [ \fB-f \fIfile...\fB\fR ]
-\fB-h \fIhost\fB\fR [ \fB-l \fIlogbook\fB\fR ] [ \fB-m \fItextfile\fB\fR ]
-[ \fB-p \fIport\fB\fR ] [ \fB-r \fIid\fB\fR ] [ \fB-s \fIsubdir\fB\fR ]
-[ \fB-u \fIusername\fB \fIpassword\fB\fR ] [ \fB-v\fR ]
-[ \fB-w \fIpassword\fB\fR ] \fImessage\fB\fR  [ \fB-x\fR ]
-.SH DESCRIPTION
+.B elog
+.B \-h
+.I host
+[\fB\-p\fR \fIport\fR]
+[\fB\-d\fR \fIsubdir\fR]
+[\fB\-s\fR]
+.B \-l
+.I logbook
+[\fB\-u\fR \fIusername password\fR]
+[\fB\-a\fR \fIattribute\fB=\fIvalue\fR ...]
+[\fB\-f\fR \fIfile\fR ...]
+[\fB\-r\fR \fIid\fR [\fB\-q\fR] | \fB\-e\fR \fIid\fR]
+[\fB\-n\fR \fIencoding\fR]
+[\fB\-x\fR]
+[\fB\-v\fR]
+[\fB\-m\fR \fItextfile\fR | \fItext\fR]
 .PP
+.B elog
+.B \-h
+.I host
+[\fB\-p\fR \fIport\fR]
+[\fB\-d\fR \fIsubdir\fR]
+[\fB\-s\fR]
+.B \-l
+.I logbook
+[\fB\-u\fR \fIusername password\fR]
+.B \-w
+.IR id | last
+.SH DESCRIPTION
 The Electronic Logbook
 .B ELOG
-can be used to store and retrieve messages through a Web interface. Depending
-on the configuration, the
-.B ELOG
-system can host one or more logbooks which are stored in separate sections on
-the server.
+stores logbook entries and gives access to them through a web interface.
 .B elog
-is the standalone client program which can be used from the command line to
-interact with the
-.B ELOG
-daemon (elogd). The
-.B elog
-message can either be submitted on the command line or piped through `stdin' or
-in a file with the `\-m' flag.  For the former case, message with blanks must
-be enclosed in quotes.  Multiple attributes can be specified as well as several
-attachments. The password must match the write password defined on the server.
-If user level access is defined on the server (via the `Password file' option),
-a valid user name / password pair must be specified with the `\-u' option.
-.PP
-The
-.B elog
-program makes it possible to submit logbook entries automatically by the system
-or from scripts. In some shift logbooks this feature is used to enter alarm
-messages automatically into the logbook.
-.SH OPTIONS
-\fBelog\fP accepts the following options:
-.TP
-.BI -a " attribute=value"
-set attribute to value
-.TP
-.BI -e " id"
-edit existing message of id
-.TP
-.BI -f " file..."
-attach files while submitting
-.TP
-.BI -h " host"
-host where
-.B elogd
-is running
-.TP
-.BI -l " logbook"
-name of logbook or experiment
-.TP
-.BI -m " textfile"
-submit message from textfile
-.TP
-.BI -p " port"
-port where
-.B elogd
-is running
-.TP
-.BI -r " id"
-reply to existing message of id
-.TP
-.BI -s " dir"
-directory where logbooks reside
-.TP
-.BI -u " username password"
-username and password
-.TP
-.BR \-v
-verbose output
-.TP
-.BI -w " password"
-write password defined on server
-.TP
-.BR \-x
-suppress email notification
-.SH SEE ALSO
+is the command line client, which submits, replies to, edits and
+downloads entries of a logbook served by
 .BR elogd (8).
+It makes it possible to submit entries automatically from scripts, for
+example alarm messages into a shift logbook.
 .PP
-The full documentation for
-.B ELOG
-is maintained as an html manual. You can reach it from the package document
-directory.
+The text of an entry can be given on the command line, read from a file
+with \fB\-m\fR, or piped in, like
+.PP
+.RS
+cat text | elog \-h localhost \-p 8080 \-l Demo \-a Author=Me
+.RE
+.PP
+Arguments with blanks must be enclosed in quotes. Several attributes and
+attachments can be given. Values of attributes defined with
+\fBMOptions\fR are separated with "|", like
+\fB\-a "\fIattribute\fB=\fIvalue1\fB | \fIvalue2\fB"\fR.
+If the logbook uses a password file, a valid user name and password must
+be given with \fB\-u\fR.
+.SH OPTIONS
+.TP
+.BI \-h " host"
+Host name or IP address of the server where elogd is running.
+.TP
+.BI \-p " port"
+TCP port of elogd. The default is 80, also with \fB\-s\fR.
+.TP
+.BI \-d " subdir"
+Subdirectory under which elogd is reachable, if it runs behind a web
+server (for example a proxy at \fIhttps://host/elog/\fR).
+.TP
+.B \-s
+Use SSL (HTTPS) to communicate with elogd. The certificate of the server
+is checked against the certification authorities of the system and the
+host name given with \fB\-h\fR. If the check fails, \fBelog\fR prints the
+warning "Possibly invalid certificate" with the reason and continues.
+Additional CA certificates can be given in the environment variable
+\fBSSL_CERT_FILE\fR.
+.TP
+.BI \-l " logbook"
+Name of the logbook.
+.TP
+.BI \-u " username password"
+User name and password, if the logbook uses a password file.
+.TP
+.BI \-a " attribute" = value
+Set an attribute of the entry. Can be given up to 100 times.
+.TP
+.BI \-f " file"
+Attach a file. Can be given up to 50 times.
+.TP
+.BI \-r " id"
+Submit the entry as a reply to the entry \fIid\fR.
+.TP
+.B \-q
+With \fB\-r\fR, quote the text of the original entry in the reply.
+.TP
+.BI \-e " id"
+Edit the existing entry \fIid\fR. Only the attributes given with
+\fB\-a\fR are changed, and the text is only replaced if a new text is
+given.
+.TP
+.BR \-w " \fIid\fR|\fBlast\fR"
+Download the entry \fIid\fR, or the last entry of the logbook, and print
+it together with its attributes.
+.TP
+.BI \-n " encoding"
+Encoding of the text: 0 for ELCode, 1 for plain text (the default), 2 for
+HTML and 3 for Markdown.
+.TP
+.B \-x
+Do not send email notifications for this entry.
+.TP
+.B \-v
+Verbose output, shows the requests sent to elogd and its responses.
+.TP
+.BI \-m " textfile"
+Read the text of the entry from \fItextfile\fR.
+.SH EXIT STATUS
+.B elog
+returns 0 on success, and 1 if the command line is wrong, a file cannot
+be read, elogd cannot be reached, or elogd reports an error, for example
+a missing required attribute. The reason is printed as an error message.
+.SH EXAMPLES
+Submit an entry with two attributes and an attachment:
+.PP
+.RS
+.nf
+elog \-h localhost \-p 8080 \-l Demo \-a Author=Me \-a Type=Routine \e
+     \-f plot.png "Calibration done"
+.fi
+.RE
+.PP
+Download the last entry over HTTPS:
+.PP
+.RS
+elog \-h elog.example.org \-p 443 \-s \-l Demo \-u me secret \-w last
+.RE
+.SH SEE ALSO
+.BR elogd (8)
+.PP
+The full documentation is available on the
+.UR https://elog.psi.ch/elog/
+ELOG web site
+.UE .
 .SH AUTHOR
-Written by Stefan Ritt <stefan.ritt@psi.ch>.
+Written by Stefan Ritt.
 .PP
-This manual page was written by Recai Oktas <roktas@omu.edu.tr>, for the Debian
-GNU/Linux system (but may be used by others).
+The first version of this manual page was written by Recai Oktas for the
+Debian GNU/Linux system.

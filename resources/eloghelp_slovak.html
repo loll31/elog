@@ -1,46 +1,224 @@
-<!--
-$Revision: 1524 $
--->
-
-<html><head>
-<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-<title>Nápoveda k ELOG Electronic Logbook</title>
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pomocn&#237;k ELOG</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Pomocn&#237;k pre elektronick&#253; denn&#237;k</span></h1>
+    <a class="back" href="./">&larr; Sp&#228;&#357; do denn&#237;ka</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-Nápověda k ELOG Electronic Logbook<br></font></td></tr>
+<p class="intro">
+ELOG uklad&#225; z&#225;znamy denn&#237;ka a ich pr&#237;lohy a spr&#237;stup&#328;uje ich cez webov&#253; prehliada&#269;. Jeden server m&#244;&#382;e hosti&#357; viacero denn&#237;kov, ktor&#233; mo&#382;no usporiada&#357; do skup&#237;n a zobrazi&#357; ako karty v hornej &#269;asti str&#225;nky.
+</p>
 
+<section>
+  <h2>&#268;&#237;tanie z&#225;znamov</h2>
+  <dl>
+    <dt>Zoznam</dt>
+    <dd>&#218;vodn&#225; str&#225;nka denn&#237;ka zobrazuje jeho najnov&#353;ie z&#225;znamy. Kliknut&#237;m na z&#225;znam zobraz&#237;te jeho cel&#253; obsah a pr&#237;lohy.</dd>
+    <dt>Pln&#233;, S&#250;hrn, Vl&#225;knit&#253;</dt>
+    <dd>Zobraz&#237; zoznam s cel&#253;m textom ka&#382;d&#233;ho z&#225;znamu, s jedn&#253;m riadkom na z&#225;znam alebo s odpove&#271;ami odsaden&#253;mi pod z&#225;znamom, na ktor&#253; odpovedaj&#250;.</dd>
+    <dt>Prehliadanie</dt>
+    <dd>Pri jednotlivom z&#225;zname prejdete tla&#269;idlami so &#353;&#237;pkami na prv&#253;, predch&#225;dzaj&#250;ci, nasleduj&#250;ci a posledn&#253; z&#225;znam.</dd>
+    <dt>R&#253;chly filter</dt>
+    <dd>Ak m&#225; denn&#237;k r&#253;chle filtre, polia nad zoznamom ho okam&#382;ite obmedzia, napr&#237;klad na z&#225;znamy z posledn&#233;ho t&#253;&#382;d&#328;a alebo ur&#269;it&#233;ho typu.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Elektornický denník (<i>ELog</i>) je možné použiť na ukladanie a načítanie záznamov prostredníctvom webového rozhrania. V závislosti na konfigurácii môže ELOG systém hostovať jeden alebo viacero <i> denníkov </ i>, ktoré sú uložené v samostatných sekciách na serveri. <p> </ td> </ tr> 
+<section>
+  <h2>P&#237;sanie z&#225;znamov</h2>
+  <dl>
+    <dt>Nov&#253;</dt>
+    <dd>Vytvor&#237; nov&#253; z&#225;znam. Polia ozna&#269;en&#233; <b>*</b> s&#250; povinn&#233;.</dd>
+    <dt>Odpoveda&#357;</dt>
+    <dd>Vytvor&#237; odpove&#271; na zobrazen&#253; z&#225;znam, podobne ako odpove&#271; na e-mail. Odpovede s&#250; prepojen&#233; s p&#244;vodn&#253;m z&#225;znamom.</dd>
+    <dt>&#218;prava</dt>
+    <dd>Zmen&#237; existuj&#250;ci z&#225;znam, ak to denn&#237;k povo&#318;uje.</dd>
+    <dt>Duplik&#225;t</dt>
+    <dd>Zalo&#382;&#237; nov&#253; z&#225;znam s atrib&#250;tmi a textom zobrazen&#233;ho z&#225;znamu.</dd>
+    <dt>Pr&#237;lohy</dt>
+    <dd>S&#250;bory prid&#225;te tla&#269;idlom na nahr&#225;vanie s&#250;borov alebo pretiahnut&#237;m do formul&#225;ra na &#250;pravy. Obr&#225;zky sa zobrazuj&#250; s n&#225;h&#318;adom.</dd>
+    <dt>Form&#225;ty textu</dt>
+    <dd>Pod&#318;a nastavenia denn&#237;ka mo&#382;no text p&#237;sa&#357; ako oby&#269;ajn&#253; text, vo form&#225;te <a href="?cmd=HelpMarkdown">Markdown</a> alebo <a href="?cmd=HelpELCode">ELCode</a>, pr&#237;padne v editore HTML. Tla&#269;idl&#225; nad textov&#253;m po&#318;om pom&#225;haj&#250; s form&#225;tovan&#237;m a <b>N&#225;h&#318;ad</b> zobraz&#237; v&#253;sledok pred odoslan&#237;m.</dd>
+  </dl>
+</section>
 
-<Tr> <td bgcolor = # 486090> <font color = # FFFFFF> <b> Rýchly prehľad </ b> </ font> </ td> </ tr> 
+<section>
+  <h2>H&#318;adanie z&#225;znamov</h2>
+  <dl>
+    <dt>Hlada&#357;</dt>
+    <dd>Otvor&#237; str&#225;nku na vyh&#318;ad&#225;vanie. Ka&#382;d&#233; vyplnen&#233; pole je podmienkou a z&#225;znam mus&#237; splni&#357; v&#353;etky. Ak s&#250; v&#353;etky polia pr&#225;zdne, zobrazia sa v&#353;etky z&#225;znamy. Textov&#233; polia s&#250; <a href="https://en.wikipedia.org/wiki/Regular_expression">regul&#225;rne v&#253;razy</a>, tak&#382;e <code>zv&#228;zok|magnet</code> n&#225;jde ktor&#233;ko&#318;vek z oboch slov.</dd>
+    <dt>Ozna&#269;te</dt>
+    <dd>Zobraz&#237; v zozname za&#269;iarkavacie pol&#237;&#269;ka, pomocou ktor&#253;ch m&#244;&#382;ete upravi&#357;, zmaza&#357;, kop&#237;rova&#357; alebo presun&#250;&#357; viacero z&#225;znamov naraz, ak to denn&#237;k povo&#318;uje.</dd>
+    <dt>RSS kan&#225;l</dt>
+    <dd>Nov&#233; z&#225;znamy denn&#237;ka s&#250; k dispoz&#237;cii ako spravodajsk&#253; kan&#225;l na adrese denn&#237;ka doplnenej o <code>elog.rdf</code>.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Standartne stránka zobrazuje posledné záznamy obsiahnuté v denníku. Kliknutím na záznam sa zobrazí jeho kompletný obsah. Použitím tlačítok prehrávača ( vpravo nahor ) zobrazíte prvú, predchádzajúcu, nasledujúcu a poslednú správu.<p>
+<section>
+  <h2>Konfigur&#225;cia</h2>
+  <p>Ka&#382;d&#253; denn&#237;k sa konfiguruje v s&#250;bore <code>elogd.cfg</code> na serveri. Vo&#318;bu m&#244;&#382;ete vyh&#318;ada&#357; priamo v dokument&#225;cii (v angli&#269;tine):</p>
 
-Odkaz  <b>New ( Nový )</b> vytvorí nový záznam. <p>Pomocou odkazu <b>Edit ( Úprava )</b> editujete existujúci záznam, pokiaľ je táto funkcia povolená v konfiguračnom súbore.<p> 
-Pomocou odkazu <b>Reply ( Odpovedať )</b> vytvoríte odpoveď  k existujúcemu záznamu, podobne ako pri emaily.<p>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="N&#225;zov vo&#318;by, napr. Attributes, Quick filter, Theme" aria-label="N&#225;zov vo&#318;by">
+    <button type="submit">Vyh&#318;ada&#357;</button>
+  </form>
+  <p class="hint">Otvor&#237; dokument&#225;ciu a vyh&#318;ad&#225; v nej vo&#318;bu. <a href="https://elog.psi.ch/elog/config-az.html">Register volieb A&ndash;Z</a> obsahuje v&#353;etky vo&#318;by.</p>
 
-Odkaz <b>Find ( Hľadať )</b> otvára dotazovaciu stránku, pomocou kterej si môžte zobraziť filtrované záznamy. Každé vyplnené pole funguje ako ďaľší filter spojený s dalšími, pomocou logického súčinu. 
-Ak nie je vybraný žiaden filter zobrazia sa všetky záznamy z denníku.<p>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Syntax elogd.cfg</b><small>Z&#225;pis a ako n&#225;js&#357; vo&#318;bu</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Glob&#225;lne vo&#318;by</b><small>Port, URL, SSL, jazyk, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Skupiny denn&#237;kov</b><small>Skupiny, najvy&#353;&#353;ie skupiny a karty</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>V&#353;eobecn&#233; vo&#318;by denn&#237;ka</b><small>Ponuky, str&#225;nky, pomocn&#237;k, text</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Atrib&#250;ty</b><small>Polia, mo&#382;nosti, povinn&#233; hodnoty</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Podmienen&#233; atrib&#250;ty</b><small>Polia z&#225;visl&#233; od in&#253;ch pol&#237;</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Substit&#250;cia a form&#225;tovanie</b><small>Predvo&#318;by, $-premenn&#233;, form&#225;ty d&#225;tumu</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Zoznamy, h&#318;adanie a prehliadanie</b><small>Zobrazenie zoznamu, r&#253;chly filter, h&#318;adanie</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Z&#225;znamy a pr&#237;lohy</b><small>&#218;pravy, k&#243;dovania, n&#225;h&#318;ady</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Riadenie pr&#237;stupu</b><small>Hesl&#225;, pou&#382;&#237;vatelia, pr&#237;stup pre host&#237;</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>Upozornenia e-mailom</b><small>SMTP, pr&#237;jemcovia, obsah e-mailov</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Mot&#237;vy</b><small>Farby, CSS, ikony</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Zrkadlenie</b><small>Synchroniz&#225;cia denn&#237;kov medzi servermi</small></a>
+  </div>
+</section>
 
-</td></tr>
+<section>
+  <h2>&#270;al&#353;ie inform&#225;cie</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Pou&#382;&#237;vate&#318;sk&#225; pr&#237;ru&#269;ka</b><small>Pou&#382;&#237;vanie ELOG a klienta pr&#237;kazov&#233;ho riadka elog</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Pr&#237;ru&#269;ka spr&#225;vcu</b><small>In&#353;tal&#225;cia a prev&#225;dzka servera</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>&#268;asto kladen&#233; ot&#225;zky</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>F&#243;rum</b><small>Ot&#225;zky a diskusie</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Ďalšie informácie</b></font></td></tr>
+</main>
 
-<tr><td bgcolor=#FFFFFF><br>Pre ďalšie informácie, hlavne ohlľadom konfiguracie sa pozrite na <A HREF="http://elog.psi.ch/elog">ELOG domovskú stránku</A>.<P>
+<footer>
+  <div class="inner">
+    <span>Autor ELOG: <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, &#352;vaj&#269;iarsko</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-</td></tr></table></td></tr></table>
-
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001
-</address>
-
-</body></html>
+</body>
+</html>

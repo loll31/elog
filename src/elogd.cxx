@@ -39,6 +39,7 @@
 #include "history.h"
 #include "git-revision.h"
 #include "elog-image.h"
+#include "markdown.h"
 
 const char *_git_revision = GIT_REVISION;
 
@@ -92,6 +93,7 @@ int _sock;
 BOOL use_keepalive, enable_execute = FALSE;
 BOOL ckedit_exist, image_magick_exist;
 int _verbose_level, _current_message_id;
+BOOL _render_preview;   /* rendering the live preview of the edit form ("Render") */
 int _logging_level, _ssl_flag;
 
 LOGBOOK *lb_list = NULL;
@@ -393,7 +395,7 @@ long my_timezone() {
 
 void get_rfc2822_date(char *date, int size, time_t ltime) {
    time_t now;
-   char buf[256];
+   char buf[32];
    int offset;
    struct tm *ts;
 
@@ -1719,6 +1721,7 @@ int setegroup(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -1743,6 +1746,7 @@ int seteuser(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -1766,6 +1770,7 @@ int setgroup(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -1789,6 +1794,7 @@ int setuser(const char *str) {
 
    return -1;
 #else
+   (void) str;
    return 0;
 #endif
 }
@@ -2078,8 +2084,9 @@ void compose_email_header(LOGBOOK *lbs, const char *subject, char *from, char *t
 
    memset(subject_enc, 0, sizeof(subject_enc));
 
+   /* look for non-ASCII characters, char is unsigned on ARM Linux */
    for (i = 0; i < (int) strlen(subject); i++)
-      if (subject[i] < 0)
+      if ((unsigned char) subject[i] > 127)
          break;
 
    if (i < (int) strlen(subject)) {
@@ -5949,8 +5956,43 @@ void strip_html(char *s) {
 
 /*------------------------------------------------------------------*/
 
+/* bits of "Allowed encoding" */
+#define ENC_PLAIN    1
+#define ENC_ELCODE   2
+#define ENC_HTML     4
+#define ENC_MARKDOWN 8
+#define ENC_ALL      15
+
+/* return bit of "Allowed encoding" for an encoding name, 0 if invalid */
+int encoding_bit(const char *encoding) {
+   if (strieq(encoding, "plain"))
+      return ENC_PLAIN;
+   if (strieq(encoding, "ELCode"))
+      return ENC_ELCODE;
+   if (strieq(encoding, "HTML"))
+      return ENC_HTML;
+   if (strieq(encoding, "Markdown"))
+      return ENC_MARKDOWN;
+   return 0;
+}
+
+/* return encodings allowed for new entries as a bit field. ELCode is only kept to display
+   and edit old entries, so it is only offered if enabled explicitly in the configuration */
+int get_allowed_encoding(LOGBOOK *lbs) {
+   char str[80];
+
+   if (getcfg(lbs->name, "Allowed encoding", str, sizeof(str)))
+      return atoi(str);
+   if (getcfg(lbs->name, "Default encoding", str, sizeof(str)) && atoi(str) == 0)
+      return ENC_ALL;
+   return ENC_PLAIN | ENC_HTML | ENC_MARKDOWN;
+}
+
+/* bit of "Allowed encoding" for each "Default encoding" value */
+static const int enc_bit[] = {ENC_ELCODE, ENC_PLAIN, ENC_HTML, ENC_MARKDOWN};
+
 int line_break(char *str, char *encoding) {
-   if (strieq(encoding, "plain") || strieq(encoding, "ELCode")) {
+   if (strieq(encoding, "plain") || strieq(encoding, "ELCode") || strieq(encoding, "Markdown")) {
       return str[0] == '\n';
    }
    // HTML encoding
@@ -7008,6 +7050,112 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
 
 /*------------------------------------------------------------------*/
 
+typedef struct {
+   LOGBOOK *lbs;
+   BOOL email_notify;
+} MD_ELOG_CTX;
+
+/* resolve URLs in Markdown entries: "elog:" links and inline attachments */
+static void md_elog_url(void *vctx, const char *url, int is_image, char *href, int href_size, char *src,
+                        int src_size) {
+   MD_ELOG_CTX *ctx = (MD_ELOG_CTX *) vctx;
+   char target[1024], base_url[256], domain[256], param[80], tmp[256];
+   const char *rest;
+   int m, att_index = -1, other_logbook = FALSE;
+
+   if (!strnieq(url, "elog:", 5)) {
+      if (is_image) {
+         strlcpy(src, url, src_size);
+         href[0] = 0;
+      } else
+         strlcpy(href, url, href_size);
+      return;
+   }
+
+   rest = url + 5;
+   strlcpy(tmp, rest, sizeof(tmp));
+   if (strchr(tmp, '/'))
+      *strchr(tmp, '/') = 0;
+   for (m = 0; m < (int) strlen(tmp); m++)
+      if (!isdigit(tmp[m]))
+         break;
+
+   if (rest[0] == '/') {
+      /* attachment of current entry, like "elog:/1" */
+      att_index = atoi(rest + 1) - 1;
+      snprintf(param, sizeof(param), "attachment%d", att_index);
+      if (_current_message_id == 0 || (_render_preview && att_index >= 0 && isparam(param))) {
+         /* new entry in preview, or live preview with the attachments of the
+            edit form, which may not be saved yet: use attachment file name */
+         target[0] = 0;
+         if (att_index >= 0 && isparam(param))
+            strlcpy(target, getparam(param), sizeof(target));
+      } else
+         snprintf(target, sizeof(target), "%d%s", _current_message_id, rest);
+   } else if (m < (int) strlen(tmp) && tmp[m] != '#') {
+      /* reference to other logbook, like "elog:Other/12" */
+      snprintf(target, sizeof(target), "../%s", rest);
+      other_logbook = TRUE;
+   } else {
+      /* entry or attachment of other entry, like "elog:12" or "elog:12/1" */
+      strlcpy(target, rest, sizeof(target));
+      if (atoi(tmp) == _current_message_id && strchr(rest, '/'))
+         att_index = atoi(strchr(rest, '/') + 1) - 1;
+   }
+
+   if (ctx->email_notify) {
+      if (is_image && att_index >= 0) {
+         /* inline images are sent as attachments of the email */
+         retrieve_domain(domain, sizeof(domain));
+         snprintf(src, src_size, "cid:att%d@%s", att_index, domain);
+         href[0] = 0;
+         return;
+      }
+      if (other_logbook) {
+         compose_base_url(NULL, base_url, sizeof(base_url), TRUE);
+         snprintf(href, href_size, "%s%s", base_url, rest);
+      } else {
+         compose_base_url(ctx->lbs, base_url, sizeof(base_url), TRUE);
+         snprintf(href, href_size, "%s%s", base_url, target);
+      }
+      if (is_image)
+         strlcpy(src, href, src_size);
+   } else {
+      strlcpy(href, target, href_size);
+      if (is_image)
+         snprintf(src, src_size, "%s?thumb=1", target);
+   }
+}
+
+/* render text of an entry with "Markdown" encoding */
+void rsputs_markdown(LOGBOOK *lbs, BOOL email_notify, const char *str) {
+   MD_ELOG_CTX ctx;
+   MD_OPTIONS opt;
+   char *html, str2[80];
+
+   ctx.lbs = lbs;
+   ctx.email_notify = email_notify;
+
+   memset(&opt, 0, sizeof(opt));
+   opt.url_func = md_elog_url;
+   opt.ctx = &ctx;
+   opt.autolink = TRUE;
+   opt.highlight = TRUE;
+   /* by default, every line break in the text is a line break in the output */
+   opt.hard_breaks = TRUE;
+   if (lbs && getcfg(lbs->name, "Markdown line breaks", str2, sizeof(str2)))
+      opt.hard_breaks = atoi(str2) != 0;
+
+   html = md_to_html(str, &opt);
+   rsputs("<div class=\"markdown-body\">\n");
+   if (html)
+      rsputs(html);
+   rsputs("</div>\n");
+   free(html);
+}
+
+/*------------------------------------------------------------------*/
+
 void rsprintf(const char *format, ...) {
    va_list argptr;
    int n;
@@ -7286,6 +7434,30 @@ void compose_base_url(LOGBOOK *lbs, char *base_url, int size, BOOL email_notify)
 
 /*------------------------------------------------------------------*/
 
+/* TRUE while the target of a redirect comes from the configuration, which
+   may point to another server. Reset for every request. */
+BOOL _external_redirect_ok;
+
+/* TRUE if a redirect target leaves this server: it has a scheme like
+   "https:" or "javascript:", or starts with "//" or a backslash variant
+   of it, which browsers treat as another host */
+static BOOL is_external_location(const char *s) {
+   const char *p;
+
+   while (*s == ' ' || *s == '\t')
+      s++;
+   if ((s[0] == '/' || s[0] == '\\') && (s[1] == '/' || s[1] == '\\'))
+      return TRUE;
+   p = s;
+   if (isalpha((unsigned char) *p)) {
+      while (isalnum((unsigned char) *p) || *p == '+' || *p == '-' || *p == '.')
+         p++;
+      if (*p == ':')
+         return TRUE;
+   }
+   return FALSE;
+}
+
 void set_location(LOGBOOK *lbs, const char *rp) {
    char str[NAME_LENGTH], group[NAME_LENGTH], list[NAME_LENGTH], *p, rel_path[NAME_LENGTH];
    int i;
@@ -7296,6 +7468,12 @@ void set_location(LOGBOOK *lbs, const char *rp) {
       *strchr(rel_path, '\r') = 0;
    if (strchr(rel_path, '\n'))
       *strchr(rel_path, '\n') = 0;
+
+   /* targets from the request ("redir", "cmdline", "lastcmd" ...) must stay on
+      this server, otherwise a link could lead users to a foreign site after
+      login; go to the logbook instead */
+   if (!_external_redirect_ok && is_external_location(rel_path))
+      rel_path[0] = 0;
 
    if (getcfg(lbs ? lbs->name : NULL, "Relative redirect", str, sizeof(str)) && atoi(str) == 1) {
 
@@ -7935,7 +8113,7 @@ void show_html_header(LOGBOOK *lbs, BOOL expires, const char *title, BOOL close_
          xfree(buf);
       }
    } else {
-      rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css\">\n");
+      rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css?v=%s\">\n", script_version());
    }
 
    if (lbs != NULL && getcfg(lbs->name, "CSS", str, sizeof(str)))
@@ -8002,7 +8180,7 @@ void show_standard_header(LOGBOOK *lbs, BOOL expires, const char *title, const c
       rsprintf("logbook = \"%s\";\n", lbs->name_enc);
       rsprintf("//-->\n");
       rsprintf("</script>\n");
-      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js\"></script>\n\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js?v=%s\"></script>\n\n", script_version());
       rsprintf("</head>\n");
    } else
       show_html_header(lbs, expires, title, TRUE, rss_feed, cookie, FALSE, refresh, 200);
@@ -8644,7 +8822,7 @@ void show_error(const char *error) {
    rsprintf("<html><head>\n");
    rsprintf("<META NAME=\"ROBOTS\" CONTENT=\"NOINDEX, NOFOLLOW\">\n");
    rsprintf("<title>%s</title>\n", loc("ELOG error"));
-   rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css\">\n");
+   rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"elog.css?v=%s\">\n", script_version());
    rsprintf("</head>\n");
 
    rsprintf("<body><center>\n");
@@ -9032,7 +9210,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Date format %.*s", NAME_LENGTH - 1, attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                      strcpy(format, DEFAULT_DATE_FORMAT);
@@ -9045,7 +9223,7 @@ int build_subst_list(LOGBOOK *lbs, char list[][NAME_LENGTH], char value[][NAME_L
                ts = localtime(&t);
                assert(ts);
 
-               snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
+               snprintf(str, sizeof(str), "Time format %.*s", NAME_LENGTH - 1, attr_list[i]);
                if (!getcfg(lbs->name, str, format, sizeof(format)))
                   if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                      strcpy(format, DEFAULT_TIME_FORMAT);
@@ -9502,6 +9680,48 @@ BOOL is_cond_attr(int index) {
 
 /*------------------------------------------------------------------*/
 
+/* write a JavaScript string literal */
+void rsputs_js_string(const char *str) {
+   char c[2];
+   int i;
+
+   rsputs("\"");
+   c[1] = 0;
+   for (i = 0; str[i]; i++) {
+      if (str[i] == '"' || str[i] == '\\')
+         rsputs("\\");
+      if (str[i] == '<')
+         rsputs("\\x3C");      /* no "</script>" */
+      else if (str[i] == '\n')
+         rsputs("\\n");
+      else {
+         c[0] = str[i];
+         rsputs(c);
+      }
+   }
+   rsputs("\"");
+}
+
+/* abbreviated weekday names Sunday to Saturday, in the locale of the server */
+void weekday_names_js(void) {
+   struct tm tms;
+   char str[80];
+   int i;
+
+   memset(&tms, 0, sizeof(tms));
+   for (i = 0; i < 7; i++) {
+      tms.tm_wday = i;
+      strftime(str, sizeof(str), "%a", &tms);
+      rsputs_js_string(str);
+      if (i < 6)
+         rsprintf(", ");
+   }
+}
+
+BOOL _datepicker_written;      /* datepicker.js already included in this page */
+
+const char *svg_img(const char *name, const char *title);
+
 void show_date_selector(int day, int month, int year, const char *index) {
    int i;
 
@@ -9534,22 +9754,35 @@ void show_date_selector(int day, int month, int year, const char *index) {
    else
       rsprintf("<input type=\"text\" size=5 maxlength=5 name=\"y%s\">", index);
 
-   rsprintf("\n<script language=\"javascript\" type=\"text/javascript\">\n");
-   rsprintf("<!--\n");
-   rsprintf("function opencal(i)\n");
-   rsprintf("{\n");
-   rsprintf("  window.open(\"cal.html?i=\"+i, \"\",\n");
-   rsprintf("  \"top=280,left=350,width=300,height=195,dependent=yes,menubar=no,status=no,");
-   rsprintf("scrollbars=no,location=no,resizable=yes\");\n");
-   rsprintf("}\n\n");
+   /* calendar button, opened by datepicker.js */
+   rsprintf("<button type=\"button\" class=\"dpbtn dp-button\" data-index=\"%s\" aria-haspopup=\"dialog\" "
+            "aria-expanded=\"false\" title=\"%s\">%s</button>\n", index, loc("Pick a date"),
+            svg_img("calendar", NULL));
 
-   rsprintf("  document.write(\"&nbsp;&nbsp;\");\n");
-   rsprintf("  document.write(\"<a href=\\\"javascript:opencal('%s')\\\">\");\n", index);
-   rsprintf("  document.writeln(\"<img src=\\\"cal.png\\\" align=\\\"middle\\\" border=\\\"0\\\"");
-   rsprintf("alt=\\\"%s\\\"></a>\");\n", loc("Pick a date"));
-
-   rsprintf("//-->\n");
-   rsprintf("</script>&nbsp;&nbsp;\n");
+   /* texts and script, once per page */
+   if (!_datepicker_written) {
+      _datepicker_written = TRUE;
+      rsprintf("<script type=\"text/javascript\">\nwindow.elogDateText = {months: [");
+      for (i = 0; i < 12; i++) {
+         rsputs_js_string(month_name(i));
+         rsprintf(i < 11 ? ", " : "], days: [");
+      }
+      weekday_names_js();
+      rsprintf("], today: ");
+      rsputs_js_string(loc("Today"));
+      rsprintf(", clear: ");
+      rsputs_js_string(loc("Clear"));
+      rsprintf(", prevMonth: ");
+      rsputs_js_string(loc("Previous month"));
+      rsprintf(", nextMonth: ");
+      rsputs_js_string(loc("Next month"));
+      rsprintf(", prevYear: ");
+      rsputs_js_string(loc("Previous Year"));
+      rsprintf(", nextYear: ");
+      rsputs_js_string(loc("Next Year"));
+      rsprintf("};\n</script>\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../datepicker.js?v=%s\"></script>\n", script_version());
+   }
 }
 
 /*------------------------------------------------------------------*/
@@ -9604,13 +9837,10 @@ void show_time_selector(int hour, int min, int sec, const char *index) {
    rsprintf("  document.form1.c%s.value = d.getSeconds();\n", index);
    rsprintf("}\n\n");
 
-   rsprintf("  document.write(\"&nbsp;&nbsp;\");\n");
-   rsprintf("  document.write(\"<a href=\\\"javascript:settime_%s()\\\">\");\n", index);
-   rsprintf("  document.writeln(\"<img src=\\\"clock.png\\\" align=\\\"middle\\\" border=\\\"0\\\" ");
-   rsprintf("alt=\\\"%s\\\"></a>\");\n", loc("Insert current time"));
-
    rsprintf("//-->\n");
    rsprintf("</script>\n");
+   rsprintf("<button type=\"button\" class=\"dpbtn dp-button\" onclick=\"settime_%s()\" title=\"%s\">%s</button>\n",
+            index, loc("Insert current time"), svg_img("clock", NULL));
 
 }
 
@@ -9728,14 +9958,199 @@ void attrib_from_param(int n_attr, char attrib[MAX_N_ATTR][NAME_LENGTH]) {
 
 /*------------------------------------------------------------------*/
 
+/* SVG icons from themes/<theme>/icons/svg/<name>.svg, put inline into the page
+   so that their colour can be set with CSS (stroke="currentColor") */
+
+#define N_SVG_CACHE 128
+
+static struct {
+   char name[40];
+   char theme[80];
+   char *body;
+} svg_cache[N_SVG_CACHE];
+static int n_svg_cache = 0;
+
+static char *svg_read_body(const char *theme, const char *name) {
+   char file_name[MAX_PATH_LENGTH], *buf, *p, *e;
+   FILE *f;
+   int size;
+
+   if (snprintf(file_name, sizeof(file_name), "%sthemes%c%s%cicons%csvg%c%s.svg", resource_dir, DIR_SEPARATOR,
+                theme, DIR_SEPARATOR, DIR_SEPARATOR, DIR_SEPARATOR, name) >= (int) sizeof(file_name))
+      return NULL;
+   f = fopen(file_name, "rb");
+   if (f == NULL)
+      return NULL;
+   fseek(f, 0, SEEK_END);
+   size = TELL(fileno(f));
+   fseek(f, 0, SEEK_SET);
+   buf = (char *) xmalloc(size + 1);
+   size = (int) fread(buf, 1, size, f);
+   buf[size] = 0;
+   fclose(f);
+
+   /* keep only what is between <svg ...> and </svg> */
+   p = strstr(buf, "<svg");
+   e = strstr(buf, "</svg>");
+   if (p == NULL || e == NULL || (p = strchr(p, '>')) == NULL || p > e) {
+      xfree(buf);
+      return NULL;
+   }
+   *e = 0;
+   memmove(buf, p + 1, strlen(p + 1) + 1);
+
+   /* the colour of filled dots follows the stroke colour */
+   while ((p = strstr(buf, "\"#606060\"")) != NULL) {
+      memmove(p + 13, p + 9, strlen(p + 9) + 1);
+      memcpy(p, "\"currentColor\"", 14);
+   }
+   return buf;
+}
+
+const char *svg_icon_body(const char *name) {
+   int i;
+   char *body;
+
+   for (i = 0; i < n_svg_cache; i++)
+      if (strcmp(svg_cache[i].name, name) == 0 && strcmp(svg_cache[i].theme, theme_name) == 0)
+         return svg_cache[i].body;
+
+   body = svg_read_body(theme_name, name);
+   if (body == NULL && !strieq(theme_name, "default"))
+      body = svg_read_body("default", name);
+   if (body == NULL)
+      return "";                /* not cached, so that an icon added later is found */
+
+   if (n_svg_cache < N_SVG_CACHE) {
+      strlcpy(svg_cache[n_svg_cache].name, name, sizeof(svg_cache[0].name));
+      strlcpy(svg_cache[n_svg_cache].theme, theme_name, sizeof(svg_cache[0].theme));
+      svg_cache[n_svg_cache].body = body;
+      n_svg_cache++;
+   }
+   return body;
+}
+
+/* write an icon as inline SVG into buf, empty string if the icon does not exist */
+void svg_icon_str(char *buf, int bufsize, const char *name, int size, const char *title) {
+   const char *body = svg_icon_body(name);
+   char t[512];
+   int i, j;
+
+   if (!body[0]) {
+      buf[0] = 0;
+      return;
+   }
+
+   /* escape the title */
+   t[0] = 0;
+   for (i = j = 0; title && title[i] && j < (int) sizeof(t) - 7; i++) {
+      const char *e = title[i] == '<' ? "&lt;" : title[i] == '>' ? "&gt;" : title[i] == '&' ? "&amp;" :
+                      title[i] == '"' ? "&quot;" : NULL;
+      if (e) {
+         strcpy(t + j, e);
+         j += (int) strlen(e);
+      } else
+         t[j++] = title[i];
+      t[j] = 0;
+   }
+
+   snprintf(buf, bufsize, "<svg class=\"eicon\" width=\"%d\" height=\"%d\" viewBox=\"0 0 24 24\" fill=\"none\" "
+            "stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"%s>"
+            "%s%s%s%s</svg>", size, size, t[0] ? " role=\"img\"" : " aria-hidden=\"true\"",
+            t[0] ? "<title>" : "", t, t[0] ? "</title>" : "", body);
+}
+
+void rsicon_svg(const char *name, int size, const char *title) {
+   char str[4096];
+
+   svg_icon_str(str, sizeof(str), name, size, title);
+   rsputs(str);
+}
+
+/* icon for a menu command, by its English name */
+const char *menu_icon_name(const char *cmd) {
+   static const char *map[][2] = {
+      {"List", "list"}, {"New", "file-plus"}, {"Edit", "edit"}, {"Delete", "trash-2"},
+      {"Reply", "corner-up-left"}, {"Duplicate", "copy"}, {"Find", "search"}, {"Search", "search"},
+      {"Select", "check-square"}, {"Import", "upload"}, {"Config", "settings"}, {"Last x", "clock"},
+      {"Last day", "clock"}, {"Help", "help-circle"}, {"Download", "download"}, {"Copy to", "folder-plus"},
+      {"Move to", "folder"}, {"Login", "log-in"}, {"Logout", "log-out"}, {"Admin", "tool"},
+      {"Synchronize", "refresh-cw"}, {"Upload", "upload"}, {"Back", "arrow-left"},
+      {"Change password", "key"}, {"Full", "align-justify"}, {"Summary", "align-left"},
+      {"Threaded", "git-branch"}, {"Collapse", "chevrons-up"}, {"Expand", "chevrons-down"},
+      {"Hide attachments", "eye-off"}, {"Show attachments", "paperclip"}, {"Submit", "send"},
+      {"Save", "save"}, {"Preview", "eye"}, {"Cancel", "x"}, {"Logbooks", "home"},
+      {NULL, NULL}
+   };
+   int i;
+
+   for (i = 0; map[i][0]; i++)
+      if (strieq(cmd, map[i][0]))
+         return map[i][1];
+   if (strnieq(cmd, "Last ", 5))
+      return "clock";
+   return NULL;
+}
+
+/* icon as string, for use in rsprintf() arguments (eight calls can be used in one statement) */
+const char *svg_img(const char *name, const char *title) {
+   static char buf[8][4096];
+   static int i = 0;
+
+   i = (i + 1) % 8;
+   svg_icon_str(buf[i], sizeof(buf[i]), name, 16, title);
+   return buf[i];
+}
+
+BOOL menu_icons(LOGBOOK *lbs) {
+   char str[80];
+
+   if (getcfg(lbs ? lbs->name : "global", "Menu icons", str, sizeof(str)))
+      return atoi(str) != 0;
+   return TRUE;
+}
+
+/* one command of a menu row: icon plus text, or text only for an inactive or current item (href == NULL) */
+void rsmenu_item(LOGBOOK *lbs, const char *href, const char *cmd, const char *label, BOOL current) {
+   const char *icon = menu_icon_name(cmd);
+
+   if (href)
+      rsprintf("<a class=\"menucmd%s\" href=\"%s\">", current ? " current" : "", href);
+   else
+      rsprintf("<span class=\"menucmd%s\">", current ? " current" : " inactive");
+   if (icon && menu_icons(lbs))
+      rsicon_svg(icon, 16, NULL);
+   rsprintf("<span>%s</span>", label);
+   rsprintf(href ? "</a>\n" : "</span>\n");
+}
+
+/*------------------------------------------------------------------*/
+
+/* toolbar button of the ELCode editor and of image attachments */
 void ricon(const char *name, const char *comment, const char *onclick) {
-   rsprintf
-           ("<img align=\"middle\" name=\"%s\" src=\"icons/elc_%s.png\" alt=\"%s\" title=\"%s\" border=\"0\"\n",
-            name, name, comment, comment);
-   rsprintf(" onclick=\"%s\"", onclick);
-   rsprintf(" onmousedown=\"document.images.%s.src='icons/eld_%s.png'\"\n", name, name);
-   rsprintf(" onmouseup=\"document.images.%s.src='icons/elc_%s.png'\"\n", name, name);
-   rsprintf(" onmouseover=\"this.style.cursor='pointer';\" />\n");
+   static const char *map[][2] = {
+      {"bold", "bold"}, {"italic", "italic"}, {"underline", "underline"}, {"center", "align-center"},
+      {"url", "link"}, {"email", "mail"}, {"image", "image"}, {"quote", "quote"}, {"list", "list-bullet"},
+      {"table", "table"}, {"heading", "heading"}, {"line", "minus"}, {"anchor", "anchor"}, {"code", "code"},
+      {"clock", "clock"}, {"smile", "smile"}, {"smaller", "zoom-out"}, {"original", "image-original"},
+      {"larger", "zoom-in"}, {"rotleft", "rotate-ccw"}, {"rotright", "rotate-cw"}, {"delatt", "trash-2"},
+      {NULL, NULL}
+   };
+   const char *icon = name;
+   int i;
+
+   for (i = 0; map[i][0]; i++)
+      if (strcmp(name, map[i][0]) == 0)
+         icon = map[i][1];
+
+   rsprintf("<button type=\"button\" class=\"toolbtn%s\" id=\"tb_%s\" title=\"%s\" aria-label=\"%s\" onclick=\"%s\">",
+            strcmp(name, "delatt") == 0 ? " danger" : "", name, comment, comment, onclick);
+   rsicon_svg(icon, 18, NULL);
+   rsprintf("</button>\n");
+}
+
+void rtoolsep() {
+   rsprintf("<span class=\"toolsep\"></span>\n");
 }
 
 /*------------------------------------------------------------------*/
@@ -9895,12 +10310,57 @@ int check_edit_time(LOGBOOK *lbs, int message_id) {
 
 /*------------------------------------------------------------------*/
 
+/* help file <prefix><language>.html in the resources directory: the language as written in
+   "Language" (like zh_CN-UTF8), in lower case (like German -> german), or English */
+BOOL find_help_file(const char *prefix, char *file_name, int size) {
+   char lang[256];
+   int i, n;
+
+   lang[0] = 0;
+   getcfg("global", "Language", lang, sizeof(lang));
+
+   for (n = 0; n < 3; n++) {
+      if (n == 1)
+         for (i = 0; lang[i]; i++)
+            lang[i] = my_tolower(lang[i]);
+      if (n == 2 || !lang[0])
+         strcpy(lang, "english");
+      strlcpy(file_name, resource_dir, size);
+      strlcat(file_name, "resources", size);
+      strlcat(file_name, DIR_SEPARATOR_STR, size);
+      strlcat(file_name, prefix, size);
+      strlcat(file_name, lang, size);
+      strlcat(file_name, ".html", size);
+      if (exist_file(file_name))
+         return TRUE;
+   }
+   return FALSE;
+}
+
+/*------------------------------------------------------------------*/
+
+/* CKEditor 5 is available: checked again as long as it is missing, so that it is used
+   when installed while elogd is running */
+BOOL ckeditor_available(void) {
+   char str[MAX_PATH_LENGTH];
+
+   if (!ckedit_exist) {
+      strlcpy(str, resource_dir, sizeof(str));
+      strlcat(str, "scripts", sizeof(str));
+      strlcat(str, DIR_SEPARATOR_STR, sizeof(str));
+      strlcat(str, "ckeditor/ckeditor5.umd.js", sizeof(str));
+      ckedit_exist = exist_file(str);
+   }
+   return ckedit_exist;
+}
+
 void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL bupload, BOOL breedit,
                     BOOL bduplicate, BOOL bpreview) {
    int i, j, n, index, aindex, size, width, height, fh, length, input_size, input_maxlen,
            format_flags[MAX_N_ATTR], year, month, day, hour, min, sec, n_attr, n_disp_attr, n_lines,
            attr_index[MAX_N_ATTR], enc_selected, show_text, n_moptions, display_inline,
-           allowed_encoding, thumb_status, max_n_lines, fixed_text, autosave, new_entry, status;
+           allowed_encoding, thumb_status, max_n_lines, fixed_text, autosave, new_entry, status,
+           live_preview;
    char str[4000], str2[NAME_LENGTH], preset[2 * NAME_LENGTH], *p, *pend, star[80],
            comment[1000], reply_string[256], list[MAX_N_ATTR][NAME_LENGTH], file_name[256], *buffer,
            format[256], date[80], script_onload[256], script_onfocus[256], script_onunload[256],
@@ -9946,7 +10406,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
-      send_file_direct(str, true);
+      send_file_direct(file_name, true);
       xfree(text);
       return;
    }
@@ -9960,7 +10420,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
-      send_file_direct(str, true);
+      send_file_direct(file_name, true);
       xfree(text);
       return;
    }
@@ -10004,7 +10464,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
       /* get encoding */
       strlcpy(encoding, isparam("encoding") ? getparam("encoding") : "", sizeof(encoding));
-      if (!strieq(encoding, "plain") && !strieq(encoding, "ELCode") && !strieq(encoding, "HTML"))
+      if (!encoding_bit(encoding))
          strcpy(encoding, "plain");
    } else {
       if (message_id) {
@@ -10041,33 +10501,39 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       return;
    }
 
-   /* Determine encoding */
-   if (getcfg(lbs->name, "Allowed encoding", str, sizeof(str)))
-      allowed_encoding = atoi(str);
+   /* Determine encoding: 0:ELCode, 1:plain, 2:HTML, 3:Markdown */
+   allowed_encoding = get_allowed_encoding(lbs);
+
+   /* an existing entry keeps its encoding when edited, even if it is not allowed for
+      new entries (like ELCode), so that the text does not get mangled */
+   if (encoding[0] && bedit && message_id)
+      allowed_encoding |= encoding_bit(encoding);
+
+   /* default is the first allowed one of HTML, Markdown, ELCode, plain */
+   if (allowed_encoding & ENC_HTML)
+      enc_selected = 2;
+   else if (allowed_encoding & ENC_MARKDOWN)
+      enc_selected = 3;
+   else if (allowed_encoding & ENC_ELCODE)
+      enc_selected = 0;
    else
-      allowed_encoding = 7;
-
-   enc_selected = 2;            /* Default is HTML */
-
-   if (allowed_encoding == 2)   /* select ELCode if the only one allowed */
-      enc_selected = 0;
-   else if (allowed_encoding == 1)      /* select plain if the only one allowed */
       enc_selected = 1;
-   else if (allowed_encoding == 3)      /* select ELCode if only plain and ELCode allowed */
-      enc_selected = 0;
 
    /* Overwrite from config file */
-   if (getcfg(lbs->name, "Default Encoding", str, sizeof(str)))
+   if (getcfg(lbs->name, "Default Encoding", str, sizeof(str)) && atoi(str) >= 0 && atoi(str) <= 3 &&
+       (allowed_encoding & enc_bit[atoi(str)]))
       enc_selected = atoi(str);
 
-   /* Overwrite from current entry */
-   if (encoding[0]) {
+   /* Overwrite from current entry or form if allowed (a reply to an old ELCode entry uses the default) */
+   if (encoding[0] && (allowed_encoding & encoding_bit(encoding))) {
       if (encoding[0] == 'E')
          enc_selected = 0;
       else if (encoding[0] == 'p')
          enc_selected = 1;
       else if (encoding[0] == 'H')
          enc_selected = 2;
+      else if (encoding[0] == 'M')
+         enc_selected = 3;
    }
 
    show_text = !getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1;
@@ -10077,7 +10543,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    for (index = 0; index < lbs->n_attr; index++) {
 
       /* check for preset string */
-      snprintf(str, sizeof(str), "Preset %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0) {
 
          if ((!bedit && !breply && !bduplicate) ||      /* don't subst on edit or reply */
@@ -10098,7 +10564,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on first reply %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on first reply %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && breply) {
          if (orig_tag[0] == 0) {
             if (!breedit || (breedit && i == 2)) {      /* subst on reedit only if preset is under condition */
@@ -10119,7 +10585,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on reply %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on reply %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && breply) {
 
          if (!breedit || (breedit && i == 2)) { /* subst on reedit only if preset is under condition */
@@ -10139,7 +10605,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on edit %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on edit %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && bedit) {
 
          if (!breedit || (breedit && i == 2)) { /* subst on reedit only if preset is under condition */
@@ -10159,7 +10625,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          }
       }
 
-      snprintf(str, sizeof(str), "Preset on duplicate %s", attr_list[index]);
+      snprintf(str, sizeof(str), "Preset on duplicate %.*s", NAME_LENGTH - 1, attr_list[index]);
       if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && bduplicate) {
 
          if (!breedit || (breedit && i == 2)) { /* subst on reedit only if preset is under condition */
@@ -10180,7 +10646,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       }
 
       /* check for p<attribute> */
-      snprintf(str, sizeof(str), "p%s", attr_list[index]);
+      snprintf(str, sizeof(str), "p%.*s", NAME_LENGTH - 1, attr_list[index]);
       if (isparam(str))
          strlcpy(attrib[index], getparam(str), NAME_LENGTH);
    }
@@ -10198,7 +10664,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       for (index = 0; index < lbs->n_attr; index++) {
 
          /* check for preset string */
-         snprintf(str, sizeof(str), "Preset %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Preset %.*s", NAME_LENGTH - 1, attr_list[index]);
          if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0) {
 
             if ((!bedit && !breply && !bduplicate) ||   /* don't subst on edit or reply */
@@ -10219,7 +10685,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             }
          }
 
-         snprintf(str, sizeof(str), "Preset on reply %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Preset on reply %.*s", NAME_LENGTH - 1, attr_list[index]);
          if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && breply) {
 
             if (!breedit || (breedit && i == 2)) {      /* subst on reedit only if preset is under condition */
@@ -10239,7 +10705,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             }
          }
 
-         snprintf(str, sizeof(str), "Preset on duplicate %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Preset on duplicate %.*s", NAME_LENGTH - 1, attr_list[index]);
          if ((i = getcfg(lbs->name, str, preset, sizeof(preset))) > 0 && bduplicate) {
 
             if (!breedit || (breedit && i == 2)) {      /* subst on reedit only if preset is under condition */
@@ -10694,13 +11160,13 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    rsprintf("function switch_smileys()\n");
    rsprintf("{\n");
    rsprintf("   s = document.getElementById('smileyRow');\n");
-   rsprintf("   i = document.getElementById('smileyIcon');\n");
+   rsprintf("   i = document.getElementById('tb_smile');\n");
    rsprintf("   if (s.style.display == 'none') {\n");
    rsprintf("     s.style.display = 'table-row';\n");
-   rsprintf("     i.src = 'icons/eld_smile.png';\n");
+   rsprintf("     i.classList.add('active');\n");
    rsprintf("   } else {\n");
    rsprintf("     s.style.display = 'none';\n");
-   rsprintf("     i.src = 'icons/elc_smile.png';\n");
+   rsprintf("     i.classList.remove('active');\n");
    rsprintf("   }\n");
    rsprintf("}\n\n");
 
@@ -10776,6 +11242,32 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       rsprintf("var linkHeading_prompt  = \"%s\";\n", loc("Enter heading level (1, 2 or 3)"));
    }
 
+   /* strings for markdown.js */
+   if (enc_selected == 3) {
+      rsprintf("var md_strings = {");
+      rsprintf("bold: \"%s\", ", loc("Bold text CTRL+B"));
+      rsprintf("italic: \"%s\", ", loc("Italics text CTRL+I"));
+      rsprintf("strike: \"%s\", ", loc("Strikethrough text"));
+      rsprintf("heading: \"%s\", ", loc("Insert heading CTRL+H"));
+      rsprintf("h1: \"%s\", ", loc("Heading 1"));
+      rsprintf("h2: \"%s\", ", loc("Heading 2"));
+      rsprintf("h3: \"%s\", ", loc("Heading 3"));
+      rsprintf("h0: \"%s\", ", loc("Normal text"));
+      rsprintf("link: \"%s\", ", loc("Insert hyperlink CTRL+K"));
+      rsprintf("image: \"%s\", ", loc("Insert image or file CTRL+M"));
+      rsprintf("ul: \"%s\", ", loc("Insert list CTRL+L"));
+      rsprintf("ol: \"%s\", ", loc("Insert numbered list"));
+      rsprintf("task: \"%s\", ", loc("Insert task list"));
+      rsprintf("quote: \"%s\", ", loc("Insert quote"));
+      rsprintf("code: \"%s\", ", loc("Insert code CTRL+O"));
+      rsprintf("codeblock: \"%s\", ", loc("Insert code block"));
+      rsprintf("table: \"%s\", ", loc("Insert table"));
+      rsprintf("hr: \"%s\", ", loc("Insert horizontal line"));
+      rsprintf("time: \"%s\", ", loc("Insert current time/date"));
+      rsprintf("help: \"%s\"", loc("Markdown help"));
+      rsprintf("};\n");
+   }
+
    show_browser(browser);
 
    rsprintf("var logbook = \"%s\";\n", lbs->name_enc);
@@ -10799,32 +11291,40 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
    /* optionally load ELCode JavaScript code */
    if (enc_selected == 0)
-      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js\"></script>\n\n");
+      rsprintf("<script type=\"text/javascript\" src=\"../elcode.js?v=%s\"></script>\n\n", script_version());
+
+   /* optionally load Markdown toolbar JavaScript code */
+   if (enc_selected == 3)
+      rsprintf("<script type=\"text/javascript\" src=\"../markdown.js?v=%s\"></script>\n\n", script_version());
 
    show_text = !getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1;
    fixed_text = getcfg(lbs->name, "Fix text", str, sizeof(str)) && atoi(str) == 1 && bedit && message_id;
 
-   if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text) {
+   /* Markdown and ELCode editors show the preview beside the text, the
+      "Preview" button switches it on and off (scripts/preview.js) */
+   live_preview = (enc_selected == 0 || enc_selected == 3) && show_text && !fixed_text;
+   if (live_preview)
+      rsprintf("<script type=\"text/javascript\" src=\"../preview.js?v=%s\"></script>\n", script_version());
+
+   if (enc_selected == 2 && ckeditor_available() && show_text && !fixed_text) {
       rsprintf("<script type=\"text/javascript\" charset=\"utf-8\" src=\"../ckeditor/ckeditor5.umd.js?v=%s\"></script>\n", script_version());
       rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../ckeditor/ckeditor5.css?v=%s\">\n", script_version());
    }
 
-   rsprintf("<script type=\"text/javascript\" src=\"../jquery-1.11.1.min.js\"></script>\n");
    rsprintf("<script type=\"text/javascript\" src=\"../progress/progress.min.js\"></script>\n");
    rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../progress/progressjs.min.css\">\n");
 
    /* drag-and-drip script */
    rsprintf("<script type=\"text/javascript\" src=\"../dnd.js?v=%s\"></script>\n", script_version());
 
+   /* messages of the upload code in dnd.js */
+   rsprintf("<script type=\"text/javascript\">\nwindow.elogUploadText = {login: ");
+   rsputs_js_string(loc("Please login"));
+   rsprintf("};\n</script>\n");
+
    /* CKEDITOR */
    if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text)
       rsprintf("<script type=\"text/javascript\" src=\"../load-ckeditor.js?v=%s\"></script>\n", script_version());
-
-   /* external script if requested */
-   if (isparam("js")) {
-      rsprintf("<script src=\"%s\" type=\"text/javascript\">\n", getparam("js"));
-      rsprintf("</script>\n\n");
-   }
 
    script_onload[0] = 0;
    script_onfocus[0] = 0;
@@ -10841,10 +11341,12 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       } else
          strcat(script_onload, "elKeyInit();");
       strcat(script_onfocus, "elKeyInit();");
-   } else if (enc_selected == 1) {
+   } else if (enc_selected == 1 || enc_selected == 3) {
       if (!getcfg(lbs->name, "Message height", str, sizeof(str)) &&
           !getcfg(lbs->name, "Message width", str, sizeof(str)))
          strcat(script_onload, "init_resize();");
+      if (enc_selected == 3)
+         strcat(script_onload, "md_init();");
    }
    strcat(script_onload, "checkText();dndInit();");
 
@@ -10902,7 +11404,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    /* default cmd */
    rsprintf("<input type=hidden name=cmd value=\"%s\">\n", loc("Update"));
 
-   rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
+   rsprintf("<input type=\"submit\" class=\"primary\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
             loc("Submit"));
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
@@ -10910,8 +11412,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                loc("Save"));
 
    if (!getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
-               loc("Preview"));
+      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\"%s onClick=\"return mark_submitted();\">\n",
+               loc("Preview"), live_preview ? " class=\"pv-toggle\" aria-pressed=\"false\"" : "");
 
    if (message_id && (!getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1))
       rsprintf(
@@ -10919,7 +11421,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
               loc("Restore"));
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return check_delete();\">\n",
+      rsprintf("<input type=\"submit\" name=\"cmd\" class=\"danger\" value=\"%s\" onClick=\"return check_delete();\">\n",
                loc("Delete"));
    else
       rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
@@ -11463,11 +11965,6 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                   for (i = 0; i < MAX_N_LIST && attr_options[index][i][0]; i++) {
 
                      /* display check box with optional tooltip */
-                     sprintf(str, "Tooltip %s", attr_options[index][i]);
-                     tooltip[0] = 0;
-                     if (getcfg(lbs->name, str, comment, sizeof(comment)))
-                        sprintf(tooltip, " title=\"%s\"", comment);
-
                      sprintf(str, "Tooltip %s %s", attr_list[index], attr_options[index][i]);
                      tooltip[0] = 0;
                      if (getcfg(lbs->name, str, comment, sizeof(comment)))
@@ -11514,11 +12011,6 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
                   for (i = 0; i < MAX_N_LIST && attr_options[index][i][0]; i++) {
                      /* display check box with optional tooltip */
-                     sprintf(str, "Tooltip %s", attr_options[index][i]);
-                     tooltip[0] = 0;
-                     if (getcfg(lbs->name, str, comment, sizeof(comment)))
-                        sprintf(tooltip, " title=\"%s\"", comment);
-
                      sprintf(str, "Tooltip %s %s", attr_list[index], attr_options[index][i]);
                      tooltip[0] = 0;
                      if (getcfg(lbs->name, str, comment, sizeof(comment)))
@@ -11671,11 +12163,17 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
          rsputs("</pre>");
       } else if (strieq(encoding, "ELCode"))
          rsputs_elcode(lbs, FALSE, text);
+      else if (strieq(encoding, "Markdown"))
+         rsputs_markdown(lbs, FALSE, text);
       else
          rsputs(text);
 
       rsprintf("</td></tr>\n");
    }
+
+   /* Markdown toolbar, filled by markdown.js */
+   if (enc_selected == 3 && show_text && !fixed_text)
+      rsprintf("<tr><td colspan=2 class=\"toolframe\"><div id=\"md_toolbar\" class=\"md-toolbar\" role=\"toolbar\"></div></td></tr>\n");
 
    if (enc_selected == 0 && show_text && !fixed_text) {
       rsprintf("<tr><td colspan=2 class=\"toolframe\">\n");
@@ -11684,10 +12182,10 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       ricon("italic", loc("Italics text CTRL+I"), "elcode(document.form1.Text, 'I','')");
       ricon("underline", loc("Underlined text CTRL+U"), "elcode(document.form1.Text, 'U','')");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("center", loc("Centered text"), "elcode(document.form1.Text, 'CENTER','')");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("url", loc("Insert hyperlink"), "queryURL(document.form1.Text)");
       ricon("email", loc("Insert email"), "elcode(document.form1.Text, 'EMAIL','')");
 
@@ -11696,7 +12194,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       strlcat(str, "menubar=no,status=no,scrollbars=no,location=no,resizable=yes')", sizeof(str));
       ricon("image", loc("Insert image CTRL+M"), str);
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("quote", loc("Insert quote"), "elcode(document.form1.Text, 'QUOTE','')");
       ricon("list", loc("Insert list CTRL+L"), "elcode(document.form1.Text, 'LIST','')");
       ricon("table", loc("Insert table"), "elcode(document.form1.Text, 'TABLE','')");
@@ -11704,14 +12202,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       ricon("line", loc("Insert horizontal line"), "elcode(document.form1.Text, 'LINE','')");
       ricon("anchor", loc("Insert anchor point"), "elcode(document.form1.Text, 'ANCHOR','')");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("code", loc("Insert code CTRL+O"), "elcode(document.form1.Text, 'CODE','')");
 
-      rsprintf(
-              " <img align=\"middle\" id=\"smileyIcon\" src=\"icons/elc_smile.png\" alt=\"%s\" title=\"%s\" border=\"0\"",
-              loc("Show the smiley bar"), loc("Show the smiley bar"));
-      rsprintf(" onclick=\"switch_smileys()\"");
-      rsprintf(" onmouseover=\"this.style.cursor='pointer';\" />\n");
+      ricon("smile", loc("Show the smiley bar"), "switch_smileys()");
+      rtoolsep();
 
       rsprintf(" <select name=\"_font_name\" ");
       rsprintf("onchange=\"elcode(document.form1.Text,'FONT',this.options[this.selectedIndex].value);");
@@ -11755,7 +12250,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
       rsprintf("<option value=\"chocolate\" style=\"color:chocolate\">chocolate</option>\n");
       rsprintf("</select>");
 
-      rsprintf(" ");
+      rtoolsep();
       ricon("clock", loc("Insert current time/date"), "insertTime(document.form1.Text)");
 
       rsprintf("</td></tr>\n");
@@ -11882,6 +12377,8 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             rsputs("</pre>");
          } else if (strieq(encoding, "ELCode"))
             rsputs_elcode(lbs, FALSE, text);
+         else if (strieq(encoding, "Markdown"))
+            rsputs_markdown(lbs, FALSE, text);
          else
             rsputs(text);
 
@@ -11968,6 +12465,28 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                         rsprintf("[quote]");
                      rsputs3(text);
                      rsprintf("[/quote]\r\n");
+
+                  } else if (enc_selected == 3) {
+
+                     /* Markdown block quote */
+                     if (orig_author[0]) {
+                        rsputs("> *");
+                        sprintf(str, loc("%s wrote"), orig_author);
+                        rsputs3(str);
+                        rsputs(":*\n>\n");
+                     }
+                     do {
+                        pend = strchr(p, '\n');
+                        if (pend)
+                           *pend = 0;
+                        if (*p && p[strlen(p) - 1] == '\r')
+                           p[strlen(p) - 1] = 0;
+                        rsputs(*p ? "> " : ">");
+                        rsputs3(p);
+                        rsputs("\n");
+                        p = pend ? pend + 1 : NULL;
+                     } while (p && *p);
+                     rsputs("\n");
 
                   } else if (enc_selected == 2) {
 
@@ -12087,9 +12606,9 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
          /* Encoding radio buttons */
 
-         if (allowed_encoding < 1 || allowed_encoding > 7) {
+         if (allowed_encoding < 1 || allowed_encoding > ENC_ALL) {
             rsprintf
-                    ("<h1>Invalid \"Allowed encoding\" in configuration file, value must be between 1 and 7</h1>\n");
+                    ("<h1>Invalid \"Allowed encoding\" in configuration file, value must be between 1 and 15</h1>\n");
             rsprintf("</table><!-- show_standard_title -->\n");
             show_bottom_text(lbs);
             rsprintf("</form></body></html>\r\n");
@@ -12097,49 +12616,43 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
             return;
          }
 
-         if (allowed_encoding == 1)
-            rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"plain\">\n");
-         else if (allowed_encoding == 2)
-            rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"ELCode\">\n");
-         else if (allowed_encoding == 4)
-            rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"HTML\">\n");
-         else {
-            if (allowed_encoding == 4)
-               rsprintf("<input type=hidden name=\"encoding\" value=\"HTML\">\n");
-            else if (allowed_encoding == 2)
-               rsprintf("<input type=hidden name=\"encoding\" value=\"ELCode\">\n");
-            else if (allowed_encoding == 1)
-               rsprintf("<input type=hidden name=\"encoding\" value=\"plain\">\n");
-            else {
+         {
+            /* radio buttons in the order HTML, Markdown, ELCode, plain */
+            static const struct {
+               int bit, sel;
+               const char *name, *help;
+            } enc_list[] = {
+                    {ENC_HTML,     2, "HTML",     NULL},
+                    {ENC_MARKDOWN, 3, "Markdown", "HelpMarkdown"},
+                    {ENC_ELCODE,   0, "ELCode",   "HelpELCode"},
+                    {ENC_PLAIN,    1, "plain",    NULL},
+            };
+            int n_enc = 0;
+
+            for (i = 0; i < 4; i++)
+               if (allowed_encoding & enc_list[i].bit)
+                  n_enc++;
+
+            if (n_enc == 1) {
+               for (i = 0; i < 4; i++)
+                  if (allowed_encoding & enc_list[i].bit)
+                     rsprintf("<input type=\"hidden\" name=\"encoding\" value=\"%s\">\n", enc_list[i].name);
+            } else {
                rsprintf("<b>%s</b>: ", loc("Encoding"));
-
-               if (allowed_encoding & 4) {
-                  if (enc_selected == 2)
-                     rsprintf
-                             ("<input type=radio id=\"HTML\" name=\"encoding\" value=\"HTML\" checked=\"checked\">");
+               for (i = 0; i < 4; i++) {
+                  if (!(allowed_encoding & enc_list[i].bit))
+                     continue;
+                  if (enc_selected == enc_list[i].sel)
+                     rsprintf("<input type=radio id=\"%s\" name=\"encoding\" value=\"%s\" checked>",
+                              enc_list[i].name, enc_list[i].name);
                   else
-                     rsprintf
-                             ("<input type=radio id=\"HTML\" name=\"encoding\" value=\"HTML\" onclick=\"cond_submit()\">");
-                  rsprintf("<label for=\"HTML\">HTML&nbsp;&nbsp;</label>\n");
-               }
-
-               if (allowed_encoding & 2) {
-                  if (enc_selected == 0)
-                     rsprintf("<input type=radio id=\"ELCode\" name=\"encoding\" value=\"ELCode\" checked>");
+                     rsprintf("<input type=radio id=\"%s\" name=\"encoding\" value=\"%s\" onclick=\"cond_submit()\">",
+                              enc_list[i].name, enc_list[i].name);
+                  if (enc_list[i].help)
+                     rsprintf("<label for=\"%s\"><a target=\"_blank\" href=\"?cmd=%s\">%s</a>&nbsp;&nbsp;</label>\n",
+                              enc_list[i].name, enc_list[i].help, enc_list[i].name);
                   else
-                     rsprintf
-                             ("<input type=radio id=\"ELCode\" name=\"encoding\" value=\"ELCode\" onclick=\"cond_submit()\">");
-                  rsprintf
-                          ("<label for=\"ELCode\"><a target=\"_blank\" href=\"?cmd=HelpELCode\">ELCode</a>&nbsp;&nbsp;</label>\n");
-               }
-
-               if (allowed_encoding & 1) {
-                  if (enc_selected == 1)
-                     rsprintf("<input type=radio id=\"plain\" name=\"encoding\" value=\"plain\" checked>");
-                  else
-                     rsprintf
-                             ("<input type=radio id=\"plain\" name=\"encoding\" value=\"plain\" onclick=\"cond_submit()\">");
-                  rsprintf("<label for=\"plain\">plain&nbsp;&nbsp;</label>\n");
+                     rsprintf("<label for=\"%s\">%s&nbsp;&nbsp;</label>\n", enc_list[i].name, enc_list[i].name);
                }
             }
          }
@@ -12154,11 +12667,14 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    else
       getcfg(lbs->name, "Suppress default", str, sizeof(str));
 
-   if (atoi(str) == 0) {
-      rsprintf("<input type=\"checkbox\" name=\"suppress\" id=\"suppress\" value=\"1\">");
-      rsprintf("<label for=\"suppress\">%s</label>\n", loc("Suppress Email notification"));
-   } else if (atoi(str) == 1) {
-      rsprintf("<input type=\"checkbox\" checked name=\"suppress\" id=\"suppress\" value=\"1\">");
+   if (atoi(str) == 0 || atoi(str) == 1) {
+      /* when the form is shown again (preview, upload, encoding change, ...), keep the
+         state the user has chosen instead of the default */
+      if (breedit || bupload)
+         i = isparam("suppress") && atoi(getparam("suppress")) == 1;
+      else
+         i = atoi(str) == 1;
+      rsprintf("<input type=\"checkbox\"%s name=\"suppress\" id=\"suppress\" value=\"1\">", i ? " checked" : "");
       rsprintf("<label for=\"suppress\">%s</label>\n", loc("Suppress Email notification"));
    } else if (atoi(str) == 2) {
       rsprintf("<input type=\"hidden\" name=\"suppress\" id=\"suppress\" value=\"2\">");
@@ -12289,12 +12805,12 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                      ricon("original", loc("Original size"), str);
                      sprintf(str, "im('att'+'%d','%s','%s','larger');", index, thumb_name, atti);
                      ricon("larger", loc("Make larger"), str);
-                     rsprintf("&nbsp;\n");
+                     rtoolsep();
                      sprintf(str, "im('att'+'%d','%s','%s','rotleft');", index, thumb_name, atti);
                      ricon("rotleft", loc("Rotate left"), str);
                      sprintf(str, "im('att'+'%d','%s','%s','rotright');", index, thumb_name, atti);
                      ricon("rotright", loc("Rotate right"), str);
-                     rsprintf("&nbsp;\n");
+                     rtoolsep();
                      sprintf(str, "deleteAtt('%d','%s')", index,
                              loc("Are you sure to delete the attachment?"));
                      ricon("delatt", loc("Delete attachment"), str);
@@ -12476,7 +12992,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    /*---- menu buttons again ----*/
 
    rsprintf("<tr><td class=\"menuframe\"><span class=\"menu1\">\n");
-   rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
+   rsprintf("<input type=\"submit\" class=\"primary\" name=\"cmd\" value=\"%s\" onClick=\"return chkform(this);\">\n",
             loc("Submit"));
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
@@ -12484,11 +13000,11 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                loc("Save"));
 
    if (!getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
-               loc("Preview"));
+      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\"%s onClick=\"return mark_submitted();\">\n",
+               loc("Preview"), live_preview ? " class=\"pv-toggle\" aria-pressed=\"false\"" : "");
 
    if (!getcfg(lbs->name, "Save drafts", str, sizeof(str)) || atoi(str) == 1)
-      rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return check_delete();\">\n",
+      rsprintf("<input type=\"submit\" name=\"cmd\" class=\"danger\" value=\"%s\" onClick=\"return check_delete();\">\n",
                loc("Delete"));
    else
       rsprintf("<input type=\"submit\" name=\"cmd\" value=\"%s\" onClick=\"return mark_submitted();\">\n",
@@ -12531,7 +13047,7 @@ void show_find_form(LOGBOOK *lbs) {
 
    rsprintf("<tr><td class=\"menuframe\"><span class=\"menu1\">\n");
 
-   rsprintf("<input type=submit value=\"%s\">\n", loc("Search"));
+   rsprintf("<input type=submit class=\"primary\" value=\"%s\">\n", loc("Search"));
    rsprintf("<input type=reset value=\"%s\">\n", loc("Reset Form"));
    rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("Back"));
    rsprintf("<input type=hidden name=jcmd value=\"\">\n");
@@ -14450,7 +14966,7 @@ void show_config_page(LOGBOOK *lbs) {
        || atoi(str) == 1)
       rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("Change password"));
 
-   rsprintf("<input type=submit name=cmd value=\"%s\" onClick=\"return chkrem();\">\n", loc("Remove user"));
+   rsprintf("<input type=submit name=cmd value=\"%s\" class=\"danger\" onClick=\"return chkrem();\">\n", loc("Remove user"));
 
    if (is_admin_user(lbs, getparam("unm"))) {
       rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("New user"));
@@ -14705,7 +15221,7 @@ void show_forgot_pwd_page(LOGBOOK *lbs) {
       rsprintf("<input type=hidden name=cmd value=%s>\n", loc("Forgot"));
       rsprintf("<input type=text size=40 name=login_name></td></tr>\n");
 
-      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit value=\"%s\">\n", loc("Submit"));
+      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit class=\"primary\" value=\"%s\">\n", loc("Submit"));
 
       rsprintf("</td></tr></table>\n\n");
       show_bottom_text(lbs);
@@ -14953,7 +15469,7 @@ void show_elog_delete(LOGBOOK *lbs, int message_id) {
          rsprintf("<input type=hidden name=nextmsg value=%d>\n", next);
       }
 
-      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit name=confirm value=\"%s\">\n",
+      rsprintf("<tr><td align=center class=\"dlgform\"><input type=submit class=\"danger\" name=confirm value=\"%s\">\n",
                loc("Yes"));
       rsprintf("<input type=submit name=confirm value=\"%s\">\n", loc("No"));
       rsprintf("</td></tr>\n\n");
@@ -15004,7 +15520,7 @@ void show_logbook_delete(LOGBOOK *lbs) {
       rsprintf("%s</td></tr>\n", str);
 
       rsprintf("<tr><td align=center class=\"dlgform\">");
-      rsprintf("<input type=submit name=confirm value=\"%s\">\n", loc("Yes"));
+      rsprintf("<input type=submit class=\"danger\" name=confirm value=\"%s\">\n", loc("Yes"));
       rsprintf("<input type=submit name=confirm value=\"%s\">\n", loc("No"));
       rsprintf("</td></tr>\n\n");
    }
@@ -15432,6 +15948,75 @@ void show_import_page_xml(LOGBOOK *lbs) {
 
 /*------------------------------------------------------------------*/
 
+/* Parse a date or date/time in the format the logbook uses to display it, as
+   written by the CSV export. Not available under Windows (no strptime). */
+static time_t parse_formatted_date(LOGBOOK *lbs, int index, const char *value) {
+#ifdef OS_WINNT
+   (void) lbs; (void) index; (void) value;
+   return 0;
+#else
+   char str[NAME_LENGTH + 20], format[256];
+   const char *end;
+   struct tm tms;
+   BOOL datetime = (attr_flags[index] & AF_DATETIME) != 0;
+
+   snprintf(str, sizeof(str), "%s format %s", datetime ? "Time" : "Date", attr_list[index]);
+   if (!getcfg(lbs->name, str, format, sizeof(format)))
+      if (!getcfg(lbs->name, datetime ? "Time format" : "Date format", format, sizeof(format)))
+         strcpy(format, datetime ? DEFAULT_TIME_FORMAT : DEFAULT_DATE_FORMAT);
+
+   memset(&tms, 0, sizeof(tms));
+   end = strptime(value, format, &tms);
+   if (end == NULL)
+      return 0;
+   while (*end == ' ')
+      end++;
+   if (*end)
+      return 0;
+
+   if (datetime)
+      tms.tm_isdst = -1;
+   else {
+      /* noon without DST as in convert_date() */
+      struct tm date;
+      memset(&date, 0, sizeof(date));
+      date.tm_year = tms.tm_year;
+      date.tm_mon = tms.tm_mon;
+      date.tm_mday = tms.tm_mday;
+      date.tm_hour = 12;
+      tms = date;
+   }
+
+   return mktime(&tms);
+#endif
+}
+
+/* Convert an imported date or date/time attribute into Unix seconds. The
+   logbook's date and time format is tried first, then the formats of
+   convert_date() and convert_datetime(). An empty date stays empty: "", "-"
+   or "- [0]" as written by the CSV and XML export.
+   Returns FALSE if the value is not a valid date. */
+static BOOL convert_import_date(LOGBOOK *lbs, int index, char *value, int size) {
+   time_t ltime = 0;
+
+   if (strchr(value, '[') == NULL)
+      ltime = parse_formatted_date(lbs, index, value);
+   if (ltime <= 0)
+      ltime = (attr_flags[index] & AF_DATETIME) ? convert_datetime(value) : convert_date(value);
+
+   if (ltime <= 0) {
+      if (value[strspn(value, " -[0]")])
+         return FALSE;
+      value[0] = 0;
+      return TRUE;
+   }
+
+   snprintf(value, size, "%d", (int) ltime);
+   return TRUE;
+}
+
+/*------------------------------------------------------------------*/
+
 void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
    const char *p;
    char *line, *list;
@@ -15547,27 +16132,14 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
       /* interpret date entries correctly */
       if (!(first && isparam("head"))) {
          for (i = attr_offset; i < n; i++) {
-            if (attr_flags[i - attr_offset] & AF_DATE) {
+            if (attr_flags[i - attr_offset] & (AF_DATE | AF_DATETIME)) {
                /* convert to seconds in Unix format */
-               ltime = convert_date(list + i * NAME_LENGTH);
-               if (ltime == 0) {
+               if (!convert_import_date(lbs, i - attr_offset, list + i * NAME_LENGTH, NAME_LENGTH)) {
                   show_error(loc("Invalid date format"));
                   xfree(line);
                   xfree(list);
                   return;
                }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
-            }
-            if (attr_flags[i - attr_offset] & AF_DATETIME) {
-               /* convert to seconds in Unix format */
-               ltime = convert_datetime(list + i * NAME_LENGTH);
-               if (ltime == 0) {
-                  show_error(loc("Invalid date format"));
-                  xfree(line);
-                  xfree(list);
-                  return;
-               }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
             }
          }
       }
@@ -15754,7 +16326,6 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
                                                                                                      *
                                                                                                      MAX_ATTACHMENTS];
    int i, j, index, n_attr, iline, n_imported, i_line, line_len, message_id, bedit;
-   time_t ltime;
    PMXML_NODE root, entry, tree;
 
    iline = n_imported = 0;
@@ -15956,27 +16527,14 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
 
          /* interprete date entries correctly */
          for (i = 0; i < n_attr; i++) {
-            if (attr_flags[i] & AF_DATE) {
+            if (attr_flags[i] & (AF_DATE | AF_DATETIME)) {
                /* convert to seconds in Unix format */
-               ltime = convert_date(list + i * NAME_LENGTH);
-               if (ltime == 0) {
+               if (!convert_import_date(lbs, i, list + i * NAME_LENGTH, NAME_LENGTH)) {
                   show_error(loc("Invalid date format"));
                   xfree(list);
                   mxml_free_tree(tree);
                   return;
                }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
-            }
-            if (attr_flags[i] & AF_DATETIME) {
-               /* convert to seconds in Unix format */
-               ltime = convert_datetime(list + i * NAME_LENGTH);
-               if (ltime == 0) {
-                  show_error(loc("Invalid date format"));
-                  xfree(list);
-                  mxml_free_tree(tree);
-                  return;
-               }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
             }
          }
 
@@ -16389,7 +16947,9 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
 
             memcpy(p, buffer, size);
             p += size;
-            strcpy(p, boundary);
+            /* CRLF before boundary belongs to the delimiter, not to the file */
+            strcpy(p, "\r\n");
+            strcat(p, boundary);
             strcat(p, "\r\n");
 
             content_length += size + strlen(p);
@@ -16494,7 +17054,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
       str[sizeof(str)-1] = 0;
       if (strchr(str, '<'))
          *strchr(str, '<') = 0;
-      snprintf(error_str, 256, "Missing required attribute \"%s\"\n", str);
+      snprintf(error_str, 256, "Missing required attribute \"%.200s\"\n", str);
    } else
       sprintf(error_str, "Error transmitting message\n");
 
@@ -16787,7 +17347,7 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
       str[sizeof(str)-1] = 0;
       if (strchr(str, '<'))
          *strchr(str, '<') = 0;
-      snprintf(error_str, 256, "Missing required attribute \"%s\"\n", str);
+      snprintf(error_str, 256, "Missing required attribute \"%.200s\"\n", str);
    } else
       strlcpy(error_str, "Error transmitting message\n", 256);
 }
@@ -16846,7 +17406,6 @@ void receive_config(LOGBOOK *lbs, char *server, char *error_str) {
          *strchr(str, '?') = 0;
          sprintf(error_str, "Received invalid response from elogd server at http%s://%s", ssl ? "s" : "",
                  str);
-         xfree(buffer);
          return;
       }
       p++;
@@ -17032,7 +17591,6 @@ void receive_pwdfile(LOGBOOK *lbs, char *server, char *error_str) {
          xfree(buffer);
          *strchr(str, '?') = 0;
          sprintf(error_str, "Received invalid response from elogd server at http://%s", str);
-         xfree(buffer);
          return;
       }
       p++;
@@ -18173,7 +18731,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
 
       if (locked_by && locked_by[0]) {
          sprintf(str, "%s %s", loc("Entry is currently edited by"), locked_by);
-         rsprintf("<img src=\"stop.png\" alt=\"%s\" title=\"%s\">&nbsp;", str, str);
+         rsprintf("<span class=\"eicon-warn\">%s</span>&nbsp;", svg_img("alert-octagon", str));
       }
 
       /* show select box */
@@ -18216,11 +18774,9 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
       else {
          /* display standard icons */
          if (level == 0)
-            rsprintf("\n<img border=0 src=\"entry.png\" alt=\"%s\" title=\"%s\">\n&nbsp;", loc("Entry"),
-                     loc("Entry"));
+            rsprintf("\n%s\n&nbsp;", svg_img("file-text", loc("Entry")));
          else
-            rsprintf("\n<img border=0 src=\"reply.png\" alt=\"%s\" title=\"%s\">\n&nbsp;", loc("Reply"),
-                     loc("Reply"));
+            rsprintf("\n%s\n&nbsp;", svg_img("corner-down-right", loc("Reply")));
       }
       if (highlight != message_id)
          rsprintf("</a>\n");
@@ -18253,7 +18809,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (highlight != message_id)
             rsprintf("<a href=\"%s\">", ref);
          rsprintf("<b>%dx", n);
-         rsprintf("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\"></b></a>");
+         rsprintf("%s</b></a>", svg_img("paperclip", NULL));
       } else {
          for (i = 0; i < MAX_ATTACHMENTS; i++)
             if (attachment && attachment[i][0]) {
@@ -18263,9 +18819,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                url_encode(ref, sizeof(ref));    /* for file names with special characters like "+" */
 
                rsprintf("<a href=\"%s\" target=\"_blank\">", ref);
-               rsprintf
-                       ("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\" alt=\"%s\" title=\"%s\"></a>",
-                        attachment[i] + 14, attachment[i] + 14);
+               rsprintf("%s</a>", svg_img("paperclip", attachment[i] + 14));
             }
       }
 
@@ -18293,11 +18847,9 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (strieq(disp_attr[index], loc("ID"))) {
             if (strieq(mode, "Threaded")) {
                if (level == 0)
-                  rsprintf("\n<img border=0 src=\"entry.png\" alt=\"%s\" title=\"%s\">&nbsp;", loc("Entry"),
-                           loc("Entry"));
+                  rsprintf("\n%s&nbsp;", svg_img("file-text", loc("Entry")));
                else
-                  rsprintf("\n<img border=0 src=\"reply.png\" alt=\"%s\" title=\"%s\">&nbsp;", loc("Reply"),
-                           loc("Reply"));
+                  rsprintf("\n%s&nbsp;", svg_img("corner-down-right", loc("Reply")));
 
             } else {
 
@@ -18305,7 +18857,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
 
                if (locked_by && locked_by[0]) {
                   sprintf(str, "%s %s", loc("Entry is currently edited by"), locked_by);
-                  rsprintf("\n<img src=\"stop.png\" alt=\"%s\" title=\"%s\">&nbsp;", str, str);
+                  rsprintf("\n<span class=\"eicon-warn\">%s</span>&nbsp;", svg_img("alert-octagon", str));
                }
 
                if (draft && draft[0]) {
@@ -18352,16 +18904,14 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (strieq(disp_attr[index], loc("Edit"))) {
             if (!strieq(mode, "Threaded")) {
                rsprintf("\n<td class=\"%s\" %s><a href=\"%s?cmd=%s\">", rowstyle, nowrap, ref, loc("Edit"));
-               rsprintf("\n<img src=\"edit.png\" border=0 alt=\"%s\" title=\"%s\"></a></td>\n",
-                        loc("Edit entry"), loc("Edit entry"));
+               rsprintf("\n%s</a></td>\n", svg_img("edit-2", loc("Edit entry")));
             }
          }
 
          if (strieq(disp_attr[index], loc("Delete"))) {
             if (!strieq(mode, "Threaded")) {
                rsprintf("\n<td class=\"%s\" %s><a href=\"%s?cmd=%s\">", rowstyle, nowrap, ref, loc("Delete"));
-               rsprintf("\n<img src=\"delete.png\" border=0 alt=\"%s\" title=\"%s\"></a></td>\n",
-                        loc("Delete entry"), loc("Delete entry"));
+               rsprintf("\n%s</a></td>\n", svg_img("trash-2", loc("Delete entry")));
             }
          }
 
@@ -18598,7 +19148,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
             if (highlight != message_id)
                rsprintf("<a href=\"%s\">", ref);
             rsprintf("<b>%dx", n);
-            rsprintf("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\"></b></a>");
+            rsprintf("%s</b></a>", svg_img("paperclip", NULL));
          } else {
             for (i = 0; i < MAX_ATTACHMENTS; i++)
                if (attachment && attachment[i][0]) {
@@ -18608,9 +19158,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                   url_encode(ref, sizeof(ref)); /* for file names with special characters like "+" */
 
                   rsprintf("<a href=\"%s\" target=\"_blank\">", ref);
-                  rsprintf
-                          ("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\" alt=\"%s\" title=\"%s\"></a>",
-                           attachment[i] + 14, attachment[i] + 14);
+                  rsprintf("%s</a>", svg_img("paperclip", attachment[i] + 14));
                }
          }
 
@@ -18663,6 +19211,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
             rsputs("</pre>");
          } else if (strieq(encoding, "ELCode"))
             rsputs_elcode(lbs, FALSE, text);
+         else if (strieq(encoding, "Markdown"))
+            rsputs_markdown(lbs, FALSE, text);
          else if (text[0])
             rsputs(text);
          else
@@ -18720,7 +19270,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          if (highlight != message_id)
             rsprintf("<a href=\"%s\">", ref);
          rsprintf("<b>%dx", n);
-         rsprintf("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\"></b></a>");
+         rsprintf("%s</b></a>", svg_img("paperclip", NULL));
       } else {
          for (i = 0; i < MAX_ATTACHMENTS; i++)
             if (attachment && attachment[i][0]) {
@@ -18730,9 +19280,7 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                url_encode(ref, sizeof(ref));    /* for file names with special characters like "+" */
 
                rsprintf("<a href=\"%s\" target=\"_blank\">", ref);
-               rsprintf
-                       ("<img border=\"0\" align=\"absmiddle\" src=\"attachment.png\" alt=\"%s\" title=\"%s\"></a>",
-                        attachment[i] + 14, attachment[i] + 14);
+               rsprintf("%s</a>", svg_img("paperclip", attachment[i] + 14));
             }
       }
 
@@ -18754,6 +19302,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
             rsputs("</pre>");
          } else if (strieq(encoding, "ELCode"))
             rsputs_elcode(lbs, FALSE, text);
+         else if (strieq(encoding, "Markdown"))
+            rsputs_markdown(lbs, FALSE, text);
          else
             rsputs(text);
 
@@ -19224,7 +19774,8 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
          strcat(menu_str, "Create new logbook, ");
       }
 
-      strcat(menu_str, "Help, HelpELCode, ");
+      strcat(menu_str, "Help, ");
+      strcat(menu_str, "HelpELCode, HelpMarkdown, ");
 
    } else {
       /* check for admin command */
@@ -19239,7 +19790,8 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
          strcat(menu_str, ", ");
       }
 
-      strcat(menu_str, "HelpELCode, Synchronize, ");
+      strcat(menu_str, "HelpELCode, HelpMarkdown, ");
+      strcat(menu_str, "Synchronize, ");
 
       if (is_admin_user(lbs, getparam("unm"))) {
 
@@ -19280,9 +19832,11 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
       strlcat(menu_str, str, sizeof(menu_str));
    else if (getcfg(lbs->name, "Guest Menu commands", str, sizeof(str)) && !logged_in(lbs)) {
       /* guests only get read-only list commands in addition to "Guest Menu commands" */
-      strlcat(menu_str, "Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
+      strlcat(menu_str, "Find, Select, Last x, Help, ", sizeof(menu_str));
+      strlcat(menu_str, "HelpELCode, HelpMarkdown, ", sizeof(menu_str));
    } else {
-      strlcat(menu_str, "New, Find, Select, Last x, Help, HelpELCode, ", sizeof(menu_str));
+      strlcat(menu_str, "New, Find, Select, Last x, Help, ", sizeof(menu_str));
+      strlcat(menu_str, "HelpELCode, HelpMarkdown, ", sizeof(menu_str));
 
       if (getcfg(lbs->name, "Password file", str, sizeof(str)))
          strlcat(menu_str, "Admin, Config, Logout, ", sizeof(menu_str));
@@ -19295,7 +19849,7 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
 
    /* only allow Submit & Co if "New" is allowed */
    if (stristr(menu_str, "New,") || stristr(menu_str, "Edit"))
-      strlcat(other_str, "Update, Upload, Submit, Save, ", sizeof(other_str));
+      strlcat(other_str, "Update, Upload, Submit, Save, Render, ", sizeof(other_str));
 
    /* add save for new user registration */
    if (isparam("new_user_name"))
@@ -19315,6 +19869,10 @@ BOOL is_command_allowed(LOGBOOK *lbs, char *command, int message_id) {
    /* version history, access is checked in show_history() */
    if (history_enabled(lbs))
       strlcat(other_str, "History, ", sizeof(other_str));
+   /* and the live preview while editing them, which is a POST request with
+      the number of the entry in "edit_id" */
+   if (isparam("edit_id") && atoi(getparam("edit_id")) > 0 && is_draft(lbs, atoi(getparam("edit_id"))))
+      strlcat(other_str, "Render, ", sizeof(other_str));
 
    /* allow change password if "config" possible */
    if (strieq(command, loc("Change password")) && stristr(menu_str, "Config")) {
@@ -19425,10 +19983,7 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
             ref[0] = 0;
          build_ref(ref, sizeof(ref), "full", "", "", "");
 
-         if (strieq(mode, "full"))
-            rsprintf("&nbsp;%s&nbsp;|", loc("Full"));
-         else
-            rsprintf("&nbsp;<a href=\"%s\">%s</a>&nbsp;|", ref, loc("Full"));
+         rsmenu_item(lbs, strieq(mode, "full") ? NULL : ref, "Full", loc("Full"), strieq(mode, "full"));
       }
 
       if (page_n != 1)
@@ -19437,10 +19992,7 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
          ref[0] = 0;
       build_ref(ref, sizeof(ref), "summary", "", "", "");
 
-      if (strieq(mode, "summary"))
-         rsprintf("&nbsp;%s&nbsp;|", loc("Summary"));
-      else
-         rsprintf("&nbsp;<a href=\"%s\">%s</a>&nbsp;|", ref, loc("Summary"));
+      rsmenu_item(lbs, strieq(mode, "summary") ? NULL : ref, "Summary", loc("Summary"), strieq(mode, "summary"));
 
       if (page_n != 1)
          sprintf(ref, "page%d", page_n);
@@ -19448,10 +20000,8 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
          ref[0] = 0;
       build_ref(ref, sizeof(ref), "threaded", "", "", "");
 
-      if (strieq(mode, "threaded"))
-         rsprintf("&nbsp;%s&nbsp;", loc("Threaded"));
-      else
-         rsprintf("&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Threaded"));
+      rsmenu_item(lbs, strieq(mode, "threaded") ? NULL : ref, "Threaded", loc("Threaded"), strieq(mode, "threaded"));
+      rsprintf("<span class=\"menusep\"></span>\n");
 
       if (strieq(mode, "full")) {
          if (page_n != 1)
@@ -19469,10 +20019,10 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
 
          if (cur_exp) {
             build_ref(ref, sizeof(ref), "", "", "0", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Hide attachments"));
+            rsmenu_item(lbs, ref, "Hide attachments", loc("Hide attachments"), FALSE);
          } else {
             build_ref(ref, sizeof(ref), "", "", "1", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Show attachments"));
+            rsmenu_item(lbs, ref, "Show attachments", loc("Show attachments"), FALSE);
          }
       }
 
@@ -19491,9 +20041,9 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
          if (cur_exp > 0) {
             sprintf(str, "%d", cur_exp > 0 ? cur_exp - 1 : 0);
             build_ref(ref, sizeof(ref), "", str, "", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Collapse"));
+            rsmenu_item(lbs, ref, "Collapse", loc("Collapse"), FALSE);
          } else
-            rsprintf("|&nbsp;%s&nbsp;", loc("Collapse"));
+            rsmenu_item(lbs, NULL, "Collapse", loc("Collapse"), FALSE);
 
          if (cur_exp < 3) {
             if (page_n != 1)
@@ -19502,9 +20052,9 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
                ref[0] = 0;
             sprintf(str, "%d", cur_exp < 3 ? cur_exp + 1 : 3);
             build_ref(ref, sizeof(ref), "", str, "", "");
-            rsprintf("|&nbsp;<a href=\"%s\">%s</a>&nbsp;", ref, loc("Expand"));
+            rsmenu_item(lbs, ref, "Expand", loc("Expand"), FALSE);
          } else
-            rsprintf("|&nbsp;%s&nbsp;", loc("Expand"));
+            rsmenu_item(lbs, NULL, "Expand", loc("Expand"), FALSE);
       }
 
       rsprintf("</td>\n");
@@ -19547,14 +20097,14 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
    ref[0] = 0;
    if (!isparam("new_entries") || atoi(getparam("new_entries")) == 0) {
       build_ref(ref, sizeof(ref), "", "", "", "1");
-      rsprintf
-              ("<a href=\"%s\"><img align=\"middle\" border=\"0\" src=\"new_entry.png\" alt=\"%s\" title=\"%s\"></a>&nbsp;&nbsp;",
-               ref, loc("Show only new entries"), loc("Show only new entries"));
+      rsprintf("<a class=\"menucmd iconcmd\" href=\"%s\" title=\"%s\">", ref, loc("Show only new entries"));
+      rsicon_svg("star", 18, loc("Show only new entries"));
+      rsprintf("</a>\n");
    } else {
       build_ref(ref, sizeof(ref), "", "", "", "0");
-      rsprintf
-              ("<a href=\"%s\"><img align=\"middle\" border=\"0\" src=\"all_entry.png\" alt=\"%s\" title=\"%s\"></a>&nbsp;&nbsp;",
-               ref, loc("Show all entries"), loc("Show all entries"));
+      rsprintf("<a class=\"menucmd iconcmd current\" href=\"%s\" title=\"%s\">", ref, loc("Show all entries"));
+      rsicon_svg("star", 18, loc("Show all entries"));
+      rsprintf("</a>\n");
    }
 
    if (getcfg(lbs->name, "Quick filter", str, sizeof(str))) {
@@ -19728,12 +20278,12 @@ void show_page_filters(LOGBOOK *lbs, int n_msg, int page_n, BOOL mode_commands, 
 
       /* show button if JavaScript is switched off */
       rsprintf("<noscript>\n");
-      rsprintf("<input type=submit value=\"%s\">\n", loc("Search"));
+      rsprintf("<input type=submit class=\"primary\" value=\"%s\">\n", loc("Search"));
       rsprintf("</noscript>\n");
 
       /* show submit button for IE (otherwise <Return> will not work) */
       if (strstr(browser, "MSIE"))
-         rsprintf("<input type=submit value=\"%s\">\n", loc("Search"));
+         rsprintf("<input type=submit class=\"primary\" value=\"%s\">\n", loc("Search"));
    }
 
    rsprintf("&nbsp;<b>%d %s</b>&nbsp;", n_msg, loc("Entries"));
@@ -19851,7 +20401,7 @@ void show_select_navigation(LOGBOOK *lbs) {
    rsprintf("<input type=button value=\"%s\" onClick=\"ToggleAll();\">\n", loc("Toggle all"));
 
    if (!getcfg(lbs->name, "Menu commands", str, sizeof(str)) || stristr(str, "Delete")) {
-      rsprintf("<input type=submit name=cmd value=\"%s\">\n", loc("Delete"));
+      rsprintf("<input type=submit class=\"danger\" name=cmd value=\"%s\">\n", loc("Delete"));
    }
 
    if (!getcfg(lbs->name, "Menu commands", str, sizeof(str)) || stristr(str, "Edit")) {
@@ -20438,7 +20988,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
            page_mid, page_mid_head, level, refresh, disp_attr_flags[MAX_N_ATTR + 4];
    char date[80], attrib[MAX_N_ATTR][NAME_LENGTH], disp_attr[MAX_N_ATTR + 4][NAME_LENGTH], *list, *text,
            *text1, in_reply_to[80], reply_to[MAX_REPLY_TO * 10], attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH],
-           encoding[80], locked_by[256], str[NAME_LENGTH+100], ref[1700], img[80], comment[NAME_LENGTH], mode[80],
+           encoding[80], locked_by[256], str[NAME_LENGTH+100], ref[1700], img[1024], comment[NAME_LENGTH], mode[80],
            mid[80], menu_str[1000], menu_item[MAX_N_LIST][NAME_LENGTH], param[NAME_LENGTH], format[80],
            sort_attr[MAX_N_ATTR + 4][NAME_LENGTH], mode_cookie[256], charset[25], sort_item[NAME_LENGTH],
            refr[80], str2[80], draft[256], attr[NAME_LENGTH];
@@ -21006,7 +21556,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
             /* replace icon name with their comments if present */
             if (attr_flags[i] & AF_ICON) {
-               snprintf(str, sizeof(str), "Icon comment %s", attrib[i]);
+               snprintf(str, sizeof(str), "Icon comment %.*s", NAME_LENGTH - 1, attrib[i]);
                if (getcfg(lbs->name, str, comment, sizeof(comment)))
                   strlcpy(attrib[i], comment, NAME_LENGTH);
             }
@@ -21017,7 +21567,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                /* OR of any of the values */
                searched = found = FALSE;
                for (j = 0; j < MAX_N_LIST && attr_options[i][j][0]; j++) {
-                  sprintf(str, "%s_%d", attr_list[i], j);
+                  snprintf(str, sizeof(str), "%.*s_%d", NAME_LENGTH - 1, attr_list[i], j);
                   if (isparam(str)) {
                      searched = TRUE;
                      if (strstr(attrib[i], getparam(str))) {
@@ -21053,7 +21603,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                /* OR of any of the values */
                searched = found = FALSE;
                for (j = 0; j < MAX_N_LIST; j++) {
-                  sprintf(str, "%s_%d", attr_list[i], j);
+                  snprintf(str, sizeof(str), "%.*s_%d", NAME_LENGTH - 1, attr_list[i], j);
                   if (isparam(str)) {
                      searched = TRUE;
                      if (strstr(attrib[i], getparam(str))) {
@@ -21471,12 +22021,13 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             rsprintf("\">\n", str);
          }
 
-         if (!getcfg(lbs->name, "Guest Find menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
-            getcfg(lbs->name, "Find menu commands", menu_str, sizeof(menu_str));
+         /* "Find menu commands" is the old name, only used if "List menu commands" is missing */
+         if (!getcfg(lbs->name, "Guest list menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
+            getcfg(lbs->name, "list menu commands", menu_str, sizeof(menu_str));
 
          if (!menu_str[0]) {
-            if (!getcfg(lbs->name, "Guest list menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
-               getcfg(lbs->name, "list menu commands", menu_str, sizeof(menu_str));
+            if (!getcfg(lbs->name, "Guest Find menu commands", menu_str, sizeof(menu_str)) || logged_in(lbs))
+               getcfg(lbs->name, "Find menu commands", menu_str, sizeof(menu_str));
          }
 
          /* default menu commands for guests: read-only commands and login */
@@ -21512,17 +22063,20 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          for (i = 0; i < n; i++) {
             if (is_user_allowed(lbs, menu_item[i])) {
                if (strieq(menu_item[i], "Last x")) {
+                  char href[256];
                   if (past_n > 0) {
                      sprintf(str, loc("Last %d days"), past_n * 2);
-                     rsprintf("&nbsp;<a href=\"past%d?mode=%s\">%s</a>&nbsp;|\n", past_n * 2, mode, str);
+                     snprintf(href, sizeof(href), "past%d?mode=%s", past_n * 2, mode);
                   } else {
                      strlcpy(str, loc("Last day"), sizeof(str));
-                     rsprintf("&nbsp;<a href=\"past1?mode=%s\">%s</a>&nbsp;|\n", mode, str);
+                     snprintf(href, sizeof(href), "past1?mode=%s", mode);
                   }
+                  rsmenu_item(lbs, href, "Last x", str, FALSE);
 
                   if (last_n) {
                      sprintf(str, loc("Last %d entries"), last_n * 2);
-                     rsprintf("&nbsp;<a href=\"last%d?mode=%s\">%s</a>&nbsp;|\n", last_n * 2, mode, str);
+                     snprintf(href, sizeof(href), "last%d?mode=%s", last_n * 2, mode);
+                     rsmenu_item(lbs, href, "Last x", str, FALSE);
                   }
                } else if (strieq(menu_item[i], "Select")) {
                   strlcpy(str, getparam("cmdline"), sizeof(str));
@@ -21540,17 +22094,16 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                      else
                         strlcat(str, "?select=1", sizeof(str));
                   }
-                  rsprintf("&nbsp;<a href=\"");
-                  rsputs3(str);
-                  rsprintf("\">%s</a>&nbsp;|\n", loc("Select"));
+                  char href[sizeof(str) * 2];
+                  strencode2(href, str, sizeof(href));
+                  rsmenu_item(lbs, href, "Select", loc("Select"),
+                              isparam("select") && atoi(getparam("select")) == 1);
                } else {
+                  char href[sizeof(str) + 10];
                   strlcpy(str, loc(menu_item[i]), sizeof(str));
                   url_encode(str, sizeof(str));
-
-                  if (i < n - 1)
-                     rsprintf("&nbsp;<a href=\"?cmd=%s\">%s</a>&nbsp;|\n", str, loc(menu_item[i]));
-                  else
-                     rsprintf("&nbsp;<a href=\"?cmd=%s\">%s</a>&nbsp;\n", str, loc(menu_item[i]));
+                  snprintf(href, sizeof(href), "?cmd=%s", str);
+                  rsmenu_item(lbs, href, menu_item[i], loc(menu_item[i]), FALSE);
                }
             }
          }
@@ -21564,7 +22117,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
       /*---- list menu text ----*/
 
-      if ((getcfg(lbs->name, "find menu text", str, sizeof(str)) || getcfg(lbs->name, "list menu text", str,
+      if ((getcfg(lbs->name, "list menu text", str, sizeof(str)) || getcfg(lbs->name, "find menu text", str,
                                                                            sizeof(str))) && !printable) {
          FILE *f;
          char file_name[256], *buf;
@@ -21621,7 +22174,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          }
          if (attr_flags[i] & (AF_MULTI | AF_MUSERLIST | AF_MUSEREMAIL)) {
             for (j = 0; j < MAX_N_LIST; j++) {
-               snprintf(str, sizeof(str), "%s_%d", attr_list[i], j);
+               snprintf(str, sizeof(str), "%.*s_%d", NAME_LENGTH - 1, attr_list[i], j);
                if (isparam(str))
                   disp_filter = TRUE;
                if (isparam(attr_list[i]))
@@ -22021,10 +22574,9 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
             img[0] = 0;
             if (isparam("sort") && strcmp(getparam("sort"), disp_attr[i]) == 0)
-               sprintf(img, "<img align=top src=\"up.png\" alt=\"%s\" title=\"%s\">", loc("up"), loc("up"));
+               strlcpy(img, svg_img("chevron-up", loc("up")), sizeof(img));
             else if (isparam("rsort") && strcmp(getparam("rsort"), disp_attr[i]) == 0)
-               sprintf(img, "<img align=top src=\"down.png\" alt=\"%s\" title=\"%s\">", loc("down"),
-                       loc("down"));
+               strlcpy(img, svg_img("chevron-down", loc("down")), sizeof(img));
 
             strlcpy(attr, disp_attr[i], sizeof(attr));
             sprintf(str, "Tooltip %s", attr);
@@ -22046,8 +22598,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             rsprintf("<th class=\"listtitle2\">%s</th>\n", loc("Text"));
 
          if (show_att_column)
-            rsprintf("<th class=\"listtitle3\"><img src=\"attachment.png\" alt=\"%s\" title=\"%s\"</th>",
-                     loc("Attachments"), loc("Attachments"));
+            rsprintf("<th class=\"listtitle3\">%s</th>", svg_img("paperclip", loc("Attachments")));
 
          rsprintf("</tr>\n\n");
       }
@@ -22092,7 +22643,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                if (attr_flags[i] & AF_DATE) {
 
-                  snprintf(str, sizeof(str), "Date format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Date format %.*s", NAME_LENGTH - 1, attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Date format", format, sizeof(format)))
                         strcpy(format, DEFAULT_DATE_FORMAT);
@@ -22107,7 +22658,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
                } else if (attr_flags[i] & AF_DATETIME) {
 
-                  snprintf(str, sizeof(str), "Time format %s", attr_list[i]);
+                  snprintf(str, sizeof(str), "Time format %.*s", NAME_LENGTH - 1, attr_list[i]);
                   if (!getcfg(lbs->name, str, format, sizeof(format)))
                      if (!getcfg(lbs->name, "Time format", format, sizeof(format)))
                         strcpy(format, DEFAULT_TIME_FORMAT);
@@ -22266,6 +22817,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
          if (isparam("subtext")) {
             highlight_searchtext(re_buf, text, text1, TEXT_SIZE, strieq(encoding, "plain") || strieq(encoding, "ELCode")
+                                                      || strieq(encoding, "Markdown")
                                                       || !strieq(mode, "Full"));
             strlcpy(text, text1, TEXT_SIZE);
          }
@@ -22913,10 +23465,13 @@ void format_email_html(LOGBOOK *lbs, int message_id, char attrib[MAX_N_ATTR][NAM
       if (isparam("text")) {
          if (encoding[0] == 'H')
             sprintf(mail_text + strlen(mail_text), "\r\n<HR>\r\n%s", getparam("text"));
-         else if (encoding[0] == 'E') {
+         else if (encoding[0] == 'E' || encoding[0] == 'M') {
             sprintf(mail_text + strlen(mail_text), "\r\n<HR>\r\n");
             strlen_retbuf = 0;
-            rsputs_elcode(lbs, TRUE, getparam("text"));
+            if (encoding[0] == 'M')
+               rsputs_markdown(lbs, TRUE, getparam("text"));
+            else
+               rsputs_elcode(lbs, TRUE, getparam("text"));
             strlcpy(mail_text + strlen(mail_text), return_buffer, TEXT_SIZE + 1000 - strlen(mail_text));
             strlen_retbuf = 0;
          } else
@@ -23023,7 +23578,7 @@ int compose_email(LOGBOOK *lbs, char *rcpt_to, char *mail_to, int message_id,
 
    /* get initial HTML flag from message encoding */
    mail_encoding = 1;           // 1:text, 2:short HTML, 4:full HTML
-   if (encoding[0] == 'E' || encoding[0] == 'H')
+   if (encoding[0] == 'E' || encoding[0] == 'H' || encoding[0] == 'M')
       mail_encoding = 4;
 
    /* overwrite with config setting */
@@ -23126,13 +23681,13 @@ int compose_email(LOGBOOK *lbs, char *rcpt_to, char *mail_to, int message_id,
          strlcat(str, error, sizeof(str));
       }
       url_encode(str, sizeof(str));
-      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%s", str);
+      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%.*s", MAIL_PARAM_SIZE - 8, str);
    } else if (error[0]) {
       sprintf(str, loc("Error sending Email via \"%s\""), smtp_host);
       strlcat(str, ": ", sizeof(str));
       strlcat(str, error, sizeof(str));
       url_encode(str, sizeof(str));
-      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%s", str);
+      snprintf(mail_param, MAIL_PARAM_SIZE, "?error=%.*s", MAIL_PARAM_SIZE - 8, str);
    } else {
       if (!getcfg(lbs->name, "Display email recipients", str, sizeof(str)) || atoi(str) == 1) {
          if (mail_param[0] == 0)
@@ -23605,8 +24160,9 @@ void submit_elog(LOGBOOK *lbs) {
             stou(ua);
             strlcpy(str, isparam(ua) ? getparam(ua) : "", sizeof(str));
 
-            for (j = 0; i < (int) strlen(str); i++)
-               if (!isdigit(str[i]))
+            /* allow the same characters as the check in the browser */
+            for (i = 0; i < (int) strlen(str); i++)
+               if (!isdigit((unsigned char) str[i]) && str[i] != ',' && str[i] != '.' && str[i] != '-')
                   break;
 
             sprintf(str2, "- %s -", loc("keep original values"));
@@ -23679,27 +24235,26 @@ void submit_elog(LOGBOOK *lbs) {
    }
 
    /* check if allowed encoding */
-   if (getcfg(lbs->name, "Allowed encoding", str, sizeof(str)))
-      allowed_encoding = atoi(str);
-   else
-      allowed_encoding = 7;
+   allowed_encoding = get_allowed_encoding(lbs);
 
    strlcpy(encoding, isparam("encoding") ? getparam("encoding") : "plain", sizeof(encoding));
 
    /* check for valid encoding */
-   if (!strieq(encoding, "plain") && !strieq(encoding, "ELCode") && !strieq(encoding, "HTML"))
+   if (!encoding_bit(encoding))
       strcpy(encoding, "plain");
 
-   if (strieq(encoding, "plain") && (allowed_encoding & 1) == 0) {
-      show_error("Plain encoding not allowed");
-      return;
+   /* an edited entry may keep its encoding, even if not allowed for new entries (like ELCode) */
+   if ((allowed_encoding & encoding_bit(encoding)) == 0 && bedit) {
+      char orig_encoding[80];
+      orig_encoding[0] = 0;
+      if (el_retrieve(lbs, atoi(getparam("edit_id")), NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL,
+                      orig_encoding, NULL, NULL) == EL_SUCCESS && strieq(orig_encoding, encoding))
+         allowed_encoding |= encoding_bit(encoding);
    }
-   if (strieq(encoding, "ELCode") && (allowed_encoding & 2) == 0) {
-      show_error("ELCode encoding not allowed");
-      return;
-   }
-   if (strieq(encoding, "HTML") && (allowed_encoding & 4) == 0) {
-      show_error("HTML encoding not allowed");
+
+   if ((allowed_encoding & encoding_bit(encoding)) == 0) {
+      sprintf(str, "%s encoding not allowed", encoding);
+      show_error(str);
       return;
    }
 
@@ -23882,7 +24437,7 @@ void submit_elog(LOGBOOK *lbs) {
    /* subst attributes for edits */
    if (bedit) {
       for (index = 0; index < n_attr; index++) {
-         sprintf(str, "Subst on edit %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Subst on edit %.*s", NAME_LENGTH - 1, attr_list[index]);
          if (getcfg(lbs->name, str, str2, sizeof(str2))) {
 
             /* do not format date for date attributes */
@@ -23912,7 +24467,7 @@ void submit_elog(LOGBOOK *lbs) {
    /* subst attributes for replies */
    if (isparam("reply_to")) {
       for (index = 0; index < n_attr; index++) {
-         sprintf(str, "Subst on reply %s", attr_list[index]);
+         snprintf(str, sizeof(str), "Subst on reply %.*s", NAME_LENGTH - 1, attr_list[index]);
          if (getcfg(lbs->name, str, str2, sizeof(str2))) {
             /* do not format date for date attributes */
             i = build_subst_list(lbs, slist, svalue, attrib, (attr_flags[index] & (AF_DATE | AF_DATETIME))
@@ -24552,6 +25107,10 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
          sprintf(str, "[IMG]elog:%d/", src_id);
          while (stristr(text, str))
             strsubst(text, TEXT_SIZE, str, "[IMG]elog:/");
+      } else if (strieq(encoding, "Markdown")) {
+         sprintf(str, "(elog:%d/", src_id);
+         while (stristr(text, str))
+            strsubst(text, TEXT_SIZE, str, "(elog:/");
       } else if (strieq(encoding, "HTML")) {
          sprintf(str, "?lb=%s\"", lbs->name_enc);
          sprintf(str2, "?lb=%s\"", dest_logbook);
@@ -24644,6 +25203,28 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
 
 /*------------------------------------------------------------------*/
 
+/* check if attachment i is shown as an image like "![name](elog:/1)" in a Markdown text */
+static int is_inline_markdown_attachment(const char *text, int message_id, int i) {
+   char ref[2][80];
+   const char *p, *q;
+   int k, n;
+
+   sprintf(ref[0], "(elog:/%d", i + 1);
+   sprintf(ref[1], "(elog:%d/%d", message_id, i + 1);
+   for (k = 0; k < 2; k++) {
+      n = strlen(ref[k]);
+      for (p = strstr(text, ref[k]); p; p = strstr(p + 1, ref[k])) {
+         if (isdigit((unsigned char) p[n]) || p == text || p[-1] != ']')
+            continue;
+         /* look for "![" on the same line */
+         for (q = p - 1; q > text && *q != '\n'; q--)
+            if (q[0] == '!' && q[1] == '[')
+               return 1;
+      }
+   }
+   return 0;
+}
+
 int is_inline_attachment(const char *encoding, int message_id, const char *text, int i, char *att) {
    char str[1024], att_enc[256], domain[256], *pt, *p;
 
@@ -24656,6 +25237,8 @@ int is_inline_attachment(const char *encoding, int message_id, const char *text,
       sprintf(str, "[img]elog:%d/%d[/img]", message_id, i + 1);
       if (stristr(text, str))
          return 1;
+   } else if (strieq(encoding, "Markdown")) {
+      return is_inline_markdown_attachment(text, message_id, i);
    } else if (strieq(encoding, "HTML")) {
       strlcpy(att_enc, att, sizeof(att_enc));
       att_enc[13] = '/';
@@ -24725,7 +25308,8 @@ BOOL shell_quote(char *dst, int size, const char *src) {
 }
 
 int create_thumbnail(LOGBOOK *lbs, char *file_name) {
-   char str[1024], cmd[3000], fcmd[3500], ts[256], thumb_size[1024], thumb_options[256], q_file[1100],
+   /* cmd holds _convert_cmd, thumb_options, q_file, thumb_size and q_thumb, fcmd also "SHELL \"...\"" */
+   char str[1024], cmd[4000], fcmd[4100], ts[256], thumb_size[1024], thumb_options[256], q_file[1100],
            q_thumb[1100], q_size[600];
    int i, builtin;
 
@@ -25031,7 +25615,6 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
    BOOL first, show_text, display_inline, subtable, email, att_links;
    struct tm *pts;
    struct tm ts;
-   struct stat st;
    time_t ltime, entry_ltime;
 
    message_id = atoi(dec_path);
@@ -25049,7 +25632,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
          strlcpy(file_name, logbook_dir, sizeof(file_name));
          strlcat(file_name, str, sizeof(file_name));
       }
-      send_file_direct(str, true);
+      send_file_direct(file_name, true);
       return;
    }
 
@@ -25231,7 +25814,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
          rsprintf("<body>\n");
       } else {
          sprintf(ref, "%d", message_id);
-         strlcpy(script, "OnLoad=\"document.onkeypress=browse;\"", sizeof(script));
+         strlcpy(script, "OnLoad=\"document.onkeydown=browse;\"", sizeof(script));
          if (str[0])
             show_standard_header(lbs, TRUE, str, ref, FALSE, NULL, script, 0);
          else
@@ -25260,26 +25843,21 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
       if (!getcfg(lbs->name, "Enable browsing", str, sizeof(str)) || atoi(str) == 1) {
          rsprintf("<td class=\"menu1a\">\n");
 
-         /* check if first.png exists, just put link there if not */
-         strlcpy(file_name, resource_dir, sizeof(file_name));
-         if (file_name[0] && file_name[strlen(file_name) - 1] != DIR_SEPARATOR)
-            strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-         strlcat(file_name, "themes", sizeof(file_name));
-         strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-         if (theme_name[0]) {
-            strlcat(file_name, theme_name, sizeof(file_name));
-            strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-         }
-         strlcat(file_name, "first.png", sizeof(file_name));
-         if (stat(file_name, &st) >= 0) {
-            rsprintf("<input type=image name=cmd_first alt=\"%s\"  title=\"%s\" src=\"first.png\">\n",
-                     loc("First entry, Ctrl-Home"), loc("First entry, Ctrl-Home"));
-            rsprintf("<input type=image name=cmd_previous alt=\"%s\"  title=\"%s\" src=\"previous.png\">\n",
-                     loc("Previous entry, Ctrl-PgUp"), loc("Previous entry, Ctrl-PgUp"));
-            rsprintf("<input type=image name=cmd_next alt=\"%s\" title=\"%s\" src=\"next.png\">\n",
-                     loc("Next entry, Ctrl-PgDn"), loc("Next entry, Ctrl-PgDn"));
-            rsprintf("<input type=image name=cmd_last alt=\"%s\" title=\"%s\" src=\"last.png\">\n",
-                     loc("Last entry, Ctrl-End"), loc("Last entry, Ctrl-End"));
+         /* use icons if they exist, else just put links there */
+         if (svg_icon_body("chevrons-left")[0]) {
+            /* loc() with literal strings, so that locext finds them */
+            const char *nav[4][3] = {
+               {"cmd_first", "chevrons-left", loc("First entry, Ctrl-Home")},
+               {"cmd_previous", "chevron-left", loc("Previous entry, Ctrl-PgUp")},
+               {"cmd_next", "chevron-right", loc("Next entry, Ctrl-PgDn")},
+               {"cmd_last", "chevrons-right", loc("Last entry, Ctrl-End")}
+            };
+            for (i = 0; i < 4; i++) {
+               rsprintf("<button type=\"submit\" class=\"navbtn\" name=\"%s\" value=\"1\" title=\"%s\" aria-label=\"%s\">",
+                        nav[i][0], nav[i][2], nav[i][2]);
+               rsicon_svg(nav[i][1], 18, NULL);
+               rsprintf("</button>\n");
+            }
          } else {
             rsprintf("<a href=\"%d?cmd=%s\">|&lt;</a>&nbsp;\n", message_id, loc("First"));
             rsprintf("<a href=\"%d?cmd=%s\">&lt;</a>&nbsp;\n", message_id, loc("Previous"));
@@ -25303,7 +25881,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             continue;
 
          if (strieq(cmd, "Copy to") || strieq(cmd, "Move to")) {
-            rsprintf("&nbsp;<input type=submit name=cmd value=\"%s\">\n", loc(cmd));
+            rsprintf("<span class=\"menugroup\"><input type=submit name=cmd value=\"%s\">\n", loc(cmd));
             if (strieq(cmd, "Copy to"))
                rsprintf("<select name=destc>\n");
             else
@@ -25328,26 +25906,21 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
                   rsprintf("<option value=\"%s\">%s\n", str, str);
                }
             }
-            rsprintf("</select>\n");
+            rsprintf("</select></span>\n");
 
-            if (i < n - 1)
-               rsprintf("&nbsp|\n");
          } else {
+            char href[sizeof(str) + 40];
             strlcpy(str, loc(menu_item[i]), sizeof(str));
             url_encode(str, sizeof(str));
 
             if (strieq(menu_item[i], "list")) {
                if (getcfg(lbs->name, "Back to main", str, sizeof(str)) && atoi(str) == 1)
-                  rsprintf("&nbsp;<a href=\"../\">%s</a>&nbsp;\n", loc(menu_item[i]));
+                  strlcpy(href, "../", sizeof(href));
                else
-                  rsprintf("&nbsp;<a href=\".?id=%d\">%s</a>&nbsp;\n", message_id, loc(menu_item[i]));
+                  snprintf(href, sizeof(href), ".?id=%d", message_id);
             } else
-               rsprintf("&nbsp;<a href=\"%d?cmd=%s\">%s</a>&nbsp;\n", message_id, str, loc(menu_item[i]));
-
-            if (i < n - 1)
-               rsprintf("|\n");
-            else
-               rsprintf("\n");
+               snprintf(href, sizeof(href), "%d?cmd=%s", message_id, str);
+            rsmenu_item(lbs, href, menu_item[i], loc(menu_item[i]), FALSE);
          }
       }
 
@@ -25472,8 +26045,8 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
       if (locked_by[0]) {
          sprintf(str, "%s %s", loc("Entry is currently edited by"), locked_by);
          rsprintf
-                 ("<tr><td nowrap colspan=2 class=\"errormsg\"><img src=\"stop.png\" alt=\"%s\"  title=\"%s\">\n",
-                  loc("stop"), loc("stop"));
+                 ("<tr><td nowrap colspan=2 class=\"errormsg\"><span class=\"eicon-warn\">%s</span>\n",
+                  svg_img("alert-octagon", loc("stop")));
          rsprintf("%s.<br>%s.<br>%s.</td></tr>\n", str,
                   loc("You can \"steal\" the lock by editing this entry"),
                   loc("You might however then overwrite each other's modifications"));
@@ -25818,6 +26391,8 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
             rsputs(text);
          } else if (strieq(encoding, "ELCode")) {
             rsputs_elcode(lbs, email, text);
+         } else if (strieq(encoding, "Markdown")) {
+            rsputs_markdown(lbs, email, text);
          } else {
             rsputs("<pre class=\"messagepre\">");
             rsputs2(lbs, email, text);
@@ -26966,19 +27541,17 @@ void show_login_page(LOGBOOK *lbs, const char *redir, int fail) {
       strencode2(str, getparam("unm"), sizeof(str));
 
    rsprintf("<tr><td class=\"login_form\">\n");
-   rsprintf("<span class=\"overlay_wrapper\">\n");
-   rsprintf("<label for=\"uname\" id=\"uname\" class=\"overlabel\">%s</label>\n", loc("Username"));
-   rsprintf(
-           "<input type=\"text\" class=\"login_input\" name=\"uname\" value=\"%s\" title=\"%s\" onInput=\"document.getElementById('uname').style.display='none';\">\n",
-           isparam("unm") ? str : "", loc("Username"));
-   rsprintf("</span></td></tr>\n");
+   /* placeholders disappear as soon as a field has a value, also when a password manager fills it in */
+   rsprintf("<input type=\"text\" class=\"login_input\" name=\"uname\" id=\"uname\" value=\"%s\" "
+            "placeholder=\"%s\" aria-label=\"%s\" autocomplete=\"username\" autocapitalize=\"off\" spellcheck=\"false\">\n",
+            isparam("unm") ? str : "", loc("Username"), loc("Username"));
+   rsprintf("</td></tr>\n");
 
    rsprintf("<tr><td class=\"login_form\">\n");
-   rsprintf("<span class=\"overlay_wrapper\">\n");
-   rsprintf("<label for=\"upassword\" id=\"upassword\" class=\"overlabel\">%s</label>\n", loc("Password"));
-   rsprintf(
-           "<input type=\"password\" class=\"login_input\" name=\"upassword\" onInput=\"document.getElementById('upassword').style.display='none';\">\n");
-   rsprintf("</span></td></tr>\n");
+   rsprintf("<input type=\"password\" class=\"login_input\" name=\"upassword\" id=\"upassword\" "
+            "placeholder=\"%s\" aria-label=\"%s\" autocomplete=\"current-password\">\n",
+            loc("Password"), loc("Password"));
+   rsprintf("</td></tr>\n");
 
    if (!getcfg(lbs->name, "Login expiration", str, sizeof(str)) || atof(str) > 0) {
       rsprintf("<tr><td align=center class=\"login_form\">");
@@ -27031,7 +27604,7 @@ void show_login_page(LOGBOOK *lbs, const char *redir, int fail) {
       rsprintf("</td></tr>\n");
 
    rsprintf(
-           "<tr><td align=center class=\"login_form_bottom\"><input type=\"submit\" class=\"login_submit\" value=\"%s\"></td></tr>",
+           "<tr><td align=center class=\"login_form_bottom\"><input type=\"submit\" class=\"login_submit primary\" value=\"%s\"></td></tr>",
            loc("Submit"));
 
    rsprintf("</table>\n");
@@ -27258,9 +27831,7 @@ void show_logbook_node(LBLIST plb, LBLIST pparent, int level, int btop) {
 
          if ((getcfg(lb_list[index].name, "Password file", str, sizeof(str)) &&
               !getcfg(lb_list[index].name, "Guest menu commands", str, sizeof(str))))
-            rsprintf("&nbsp;&nbsp;<img src=\"lock.png\" alt=\"%s\" title=\"%s\">",
-                     loc("This logbook requires authentication"),
-                     loc("This logbook requires authentication"));
+            rsprintf("&nbsp;&nbsp;%s", svg_img("lock", loc("This logbook requires authentication")));
          rsprintf("<br>\n");
 
          if (!getcfg(plb->name, "Hide Comments", str, sizeof(str)) || atoi(str) == 0) {
@@ -27381,6 +27952,7 @@ void show_selection_page(void) {
    if (getcfg("global", "Guest Selection Page", str, sizeof(str)) && !(isparam("unm"))) {
       /* check for URL */
       if (strstr(str, "http://") || strstr(str, "https://")) {
+         _external_redirect_ok = TRUE;
          redirect(NULL, str);
          return;
       }
@@ -27401,8 +27973,15 @@ void show_selection_page(void) {
       if (getcfg("global", "show top groups", str, sizeof(str)) && atoi(str) == 1) {
          show_top_selection_page();
          return;
-      } else
-         return;                /* abort connection */
+      }
+
+      /* top groups are hidden: answer like an unknown page, so that a proxy in front of
+         elogd does not wait for an answer and then report a server error */
+      show_html_header(NULL, FALSE, "404 Not Found", TRUE, FALSE, NULL, FALSE, 0, 404);
+      rsprintf("<body><h1>&nbsp;&nbsp;404 Not Found</h1>\r\n");
+      rsprintf("&nbsp;&nbsp;&nbsp;&nbsp;The requested page was not found on this server<p>\r\n");
+      rsprintf("</body></html>\r\n");
+      return;
    }
 
    /* if selection page protected, check password */
@@ -27544,143 +28123,175 @@ int do_self_register(LOGBOOK *lbs, char *command)
 
 /*------------------------------------------------------------------*/
 
-void show_day(const char *css_class, const char *day) {
-   if (day[0]) {
-      rsprintf("<td class=\"%s\" ", css_class);
-      rsprintf("onClick='submit_day(\"%s\")' ", day);
-      rsprintf("onMouseOver=\"this.className='calsel';\" ");
-      rsprintf("onMouseOut=\"this.className='%s';\" ", css_class);
-      rsprintf(">%s</td>\n", day);
-   } else {
-      /* empty cell */
-      rsprintf("<td class=\"%s\">&nbsp;</td>\n", css_class);
-   }
+/*------------------------------------------------------------------*/
+
+/*------------------------------------------------------------------*/
+
+/* helpers for the Markdown help page */
+static void md_help_section(const char *title, const char *intro) {
+   rsprintf("<tr><td class=\"md-help-section\">%s</td></tr>\n", title);
+   rsprintf("<tr><td class=\"md-help-text\">\n");
+   if (intro && *intro)
+      rsprintf("<p>%s</p>\n", intro);
 }
 
-void show_calendar(LOGBOOK *lbs) {
-   int i, j, cur_mon, cur_year, today_day, today_mon, today_year;
-   time_t now, stime;
-   struct tm *ts;
-   char str[256], index[10];
+static void md_help_table_start() {
+   rsprintf("<table class=\"md-help\">\n");
+   rsprintf("<tr><th class=\"md-help-src\">%s</th><th class=\"md-help-key\">%s</th><th class=\"md-help-res\">%s</th></tr>\n",
+            loc("You type"), loc("Keyboard shortcut"), loc("You get"));
+}
 
-   time(&now);
-   ts = localtime(&now);
-   assert(ts);
-   today_mon = ts->tm_mon + 1;
-   today_day = ts->tm_mday;
-   today_year = ts->tm_year + 1900;
+static void md_help_row(LOGBOOK *lbs, const char *src, const char *key) {
+   rsprintf("<tr><td class=\"md-help-src\"><pre>");
+   rsputs3(src);
+   rsprintf("</pre></td><td class=\"md-help-key\">%s</td><td class=\"md-help-res\">", key ? key : "");
+   _current_message_id = 0;
+   rsputs_markdown(lbs, FALSE, src);
+   rsprintf("</td></tr>\n");
+}
 
-   if (isparam("m") && isparam("y")) {
-      cur_mon = atoi(getparam("m"));
-      cur_year = atoi(getparam("y"));
-      ts->tm_mday = 1;
-      ts->tm_mon = cur_mon - 1;
-      ts->tm_year = cur_year - 1900;
-      mktime(ts);
-   } else {
-      cur_mon = ts->tm_mon + 1;
-      cur_year = ts->tm_year + 1900;
-   }
-   if (isparam("i"))
-      strencode2(index, getparam("i"), sizeof(index));
+static void md_help_section_end() {
+   rsprintf("</td></tr>\n");
+}
+
+/* show a help page with Markdown examples, rendered by the built-in converter */
+void show_markdown_help(LOGBOOK *lbs) {
+   char str[256];
+   int hard_breaks;
+
+   hard_breaks = TRUE;
+   if (lbs && getcfg(lbs->name, "Markdown line breaks", str, sizeof(str)))
+      hard_breaks = atoi(str) != 0;
+
+   show_html_header(lbs, FALSE, loc("Markdown help"), TRUE, FALSE, NULL, FALSE, 0, 200);
+   rsprintf("<body class=\"md-help-body\">\n");
+   rsprintf("<table class=\"md-help-page\" cellpadding=\"0\" cellspacing=\"0\">\n");
+   rsprintf("<tr><td class=\"md-help-title\">%s</td></tr>\n", loc("Markdown help"));
+
+   rsprintf("<tr><td class=\"md-help-text\">\n");
+   rsprintf("<p>%s</p>\n",
+            loc("Markdown is a simple way to format an ELOG entry with plain text. Special characters like *, # or > mark bold text, headings, quotes and so on. The text stays readable even without formatting. The toolbar above the text field inserts these characters for you."));
+   rsprintf("<p>%s</p>\n",
+            loc("The tables below show what you type and how the entry looks. HTML tags are not interpreted, they are shown as text."));
+   md_help_section_end();
+
+   /* text formatting */
+   md_help_section(loc("Text formatting"), NULL);
+   md_help_table_start();
+   md_help_row(lbs, "**Hello**", "Ctrl+B");
+   md_help_row(lbs, "*Hello*", "Ctrl+I");
+   md_help_row(lbs, "***Hello***", NULL);
+   md_help_row(lbs, "~~Hello~~", NULL);
+   md_help_row(lbs, "`Hello`", "Ctrl+O");
+   md_help_row(lbs, "**bold with *italic* inside**", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* headings */
+   md_help_section(loc("Headings"),
+                   loc("A line starting with one to six # characters becomes a heading. Pressing the shortcut repeatedly cycles through the levels."));
+   md_help_table_start();
+   md_help_row(lbs, "# Heading 1\n## Heading 2\n### Heading 3", "Ctrl+H");
+   rsprintf("</table>\n");
+   md_help_section_end();
+
+   /* paragraphs */
+   md_help_section(loc("Paragraphs and line breaks"),
+                   hard_breaks ?
+                   loc("Every line break is kept, like in plain text. An empty line starts a new paragraph.") :
+                   loc("Lines that follow each other are joined into one paragraph. An empty line starts a new paragraph. To force a line break, end a line with two spaces or a backslash."));
+   md_help_table_start();
+   if (hard_breaks)
+      md_help_row(lbs, "First line\nsecond line\n\nNew paragraph", NULL);
    else
-      strcpy(index, "1");
+      md_help_row(lbs, "These lines are\njoined together.\nThis one ends with a \\\nline break.\n\nNew paragraph", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   show_html_header(lbs, FALSE, loc("Calendar"), TRUE, FALSE, NULL, FALSE, 0, 200);
-   rsprintf("<body class=\"calwindow\"><form name=\"form1\" method=\"GET\" action=\"cal.html\">\n");
-   rsprintf("<input type=hidden name=\"i\" value=\"%s\">\n", index);
-   rsprintf("<input type=hidden name=\"y\" value=\"%d\">\n", cur_year);
+   /* lists */
+   md_help_section(loc("Lists"),
+                   loc("Lines starting with -, * or + become a bulleted list, lines starting with a number and a period become a numbered list. Indent a line to create a sub-list. When you press Enter in a list, the next item is started automatically. Pressing Enter on an empty item ends the list."));
+   md_help_table_start();
+   md_help_row(lbs, "- Apples\n- Oranges\n  - Navel\n  - Blood", "Ctrl+L");
+   md_help_row(lbs, "1. First\n2. Second\n3. Third", NULL);
+   md_help_row(lbs, "- [x] Done\n- [ ] To do", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   rsprintf("<script type=\"text/javascript\">\n\n");
-   rsprintf("function submit_day(day)\n");
-   rsprintf("{\n");
-   rsprintf("  opener.document.form1.d%s.value = day;\n", index, cur_year);
-   rsprintf("  opener.document.form1.m%s.value = \"%d\";\n", index, cur_mon);
-   rsprintf("  opener.document.form1.y%s.value = \"%d\";\n", index, cur_year);
-   rsprintf("  window.close();\n");
-   rsprintf("}\n");
-   rsprintf("</script>\n\n");
+   /* quotes */
+   md_help_section(loc("Quoting"),
+                   loc("Lines starting with > are shown as a quote. When you reply to a Markdown entry, the original text is quoted this way."));
+   md_help_table_start();
+   md_help_row(lbs, "> Quoted text\n> > Nested quote", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   rsprintf("<table border=1 width=300><tr>");
-   rsprintf("<td colspan=7 class=\"caltitle\">\n");
+   /* code */
+   md_help_section(loc("Fixed width text"),
+                   loc("Text between two lines of three backticks is shown in a fixed width font, exactly as typed. This is useful for program code or tabular output. Lines indented by four spaces have the same effect."));
+   md_help_table_start();
+   md_help_row(lbs, "```\nint main() {\n   return 0;\n}\n```", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   rsprintf("<select name=\"m\" onChange=\"document.form1.submit()\">\n");
-   for (i = 0; i < 12; i++)
-      if (i + 1 == cur_mon)
-         rsprintf("<option selected value=\"%d\">%s\n", i + 1, month_name(i));
-      else
-         rsprintf("<option value=\"%d\">%s\n", i + 1, month_name(i));
-   rsprintf("</select>\n");
+   /* links */
+   md_help_section(loc("Creating links"),
+                   loc("Web addresses and email addresses are turned into links automatically. To show a different text, put it in square brackets followed by the address in parentheses. Links to other ELOG entries use elog: followed by the entry ID."));
+   md_help_table_start();
+   md_help_row(lbs, "[ELOG home page](https://elog.psi.ch/elog/)", "Ctrl+K");
+   md_help_row(lbs, "https://elog.psi.ch/elog/", NULL);
+   md_help_row(lbs, "<john.doe@example.org>", NULL);
+   md_help_row(lbs, "elog:1\n[See entry 1](elog:1)", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   /* link to previous year */
-   rsprintf("&nbsp;&nbsp;");
-   rsprintf("<a href=\"?i=%s&amp;m=%d&amp;y=%d\">", index, cur_mon, cur_year - 1);
-   rsprintf("<img border=0 align=\"absmiddle\" src=\"cal_prev.png\" alt=\"%s\" title=\"%s\"></a>",
-            loc("Previous Year"), loc("Previous Year"));
+   /* images */
+   md_help_section(loc("Embedding images"),
+                   loc("An image is written like a link with an exclamation mark in front. The text in square brackets is shown if the image cannot be loaded."));
+   md_help_table_start();
+   md_help_row(lbs, "![ELOG logo](elog.png)", "Ctrl+M");
+   rsprintf("</table>\n");
+   rsprintf("<p>%s</p>\n",
+            loc("To include an image from your computer, click the image button, press the shortcut, drag the file into the text field or paste a screenshot. The file is attached to the entry and a reference like ![name](elog:/1) is inserted, where elog:/1 stands for the first attachment, elog:/2 for the second and so on. Attachments referenced in this way are not shown again at the end of the entry."));
+   md_help_section_end();
 
-   /* current year */
-   rsprintf("&nbsp;%d&nbsp;", cur_year);
+   /* tables */
+   md_help_section(loc("Tables"),
+                   loc("Columns are separated by |. The second line separates the header from the rows, a colon on the left, on both sides or on the right aligns the column."));
+   md_help_table_start();
+   md_help_row(lbs, "| Left | Center | Right |\n|:-----|:------:|------:|\n| a    | b      | c     |\n| 1    | 2      | 3     |", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   /* link to next year */
-   rsprintf("<a href=\"?i=%s&amp;m=%d&amp;y=%d\">", index, cur_mon, cur_year + 1);
-   rsprintf("<img border=0 align=\"absmiddle\" src=\"cal_next.png\" alt=\"%s\" title=\"%s\"></a>",
-            loc("Next Year"), loc("Next Year"));
+   /* horizontal line */
+   md_help_section(loc("Horizontal line"), NULL);
+   md_help_table_start();
+   md_help_row(lbs, "Above\n\n---\n\nBelow", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   /* go to first day of month */
-   ts->tm_mday = 1;
-   stime = mktime(ts);
-   if (stime < 0) {
-      rsprintf("<tr><td>Invalid date</td></tr>");
-      rsprintf("</table>\n</form></body></html>\n");
-      return;
-   }
+   /* escaping */
+   md_help_section(loc("Escape character"),
+                   loc("To show a special character as it is, put a backslash in front of it."));
+   md_help_table_start();
+   md_help_row(lbs, "\\*not italic\\*\n\\# not a heading", NULL);
+   rsprintf("</table>\n");
+   md_help_section_end();
 
-   /* go to last sunday */
-   stime = stime - 3600 * 24 * ts->tm_wday;
+   /* other shortcuts */
+   md_help_section(loc("Other keyboard shortcuts"), NULL);
+   rsprintf("<ul>\n");
+   rsprintf("<li><b>Ctrl+Enter</b>: %s</li>\n", loc("Submit"));
+   rsprintf("<li><b>Enter</b>: %s</li>\n", loc("continues a list or quote"));
+   rsprintf("</ul>\n");
+   rsprintf("<p>%s</p>\n", loc("On macOS, Cmd can be used instead of Ctrl for B, I, K, M and Enter."));
+   rsprintf("<p>%s <a href=\"https://commonmark.org/help/\" target=\"_blank\">commonmark.org/help</a>.</p>\n",
+            loc("More information can be found at"));
+   md_help_section_end();
 
-   rsprintf("<tr>\n");
-   for (i = 0; i < 7; i++) {
-      ts = localtime(&stime);
-      assert(ts);
-      strftime(str, sizeof(str), "%a", ts);
-      rsprintf("<td class=\"calhead\">%s</td>\n", str);
-      stime += 3600 * 24;
-   }
-   rsprintf("</tr>\n");
-   stime -= 3600 * 24 * 7;
-   ts = localtime(&stime);
-   assert(ts);
-
-   for (i = 0; i < 6; i++) {
-      rsprintf("<tr>\n");
-
-      for (j = 0; j < 7; j++) {
-         if (ts->tm_mon + 1 == cur_mon)
-            sprintf(str, "%d", ts->tm_mday);
-         else
-            strcpy(str, "");
-
-         if (ts->tm_mday == today_day && ts->tm_mon + 1 == today_mon && ts->tm_year + 1900 == today_year)
-            show_day("calcurday", str);
-         else {
-            if (j == 0)
-               show_day("calsun", str);
-            else if (j == 6)
-               show_day("calsat", str);
-            else
-               show_day("calday", str);
-         }
-         stime += 3600 * 24;
-         ts = localtime(&stime);
-         assert(ts);
-      }
-
-      rsprintf("</tr>\n");
-      if (ts->tm_mon + 1 != cur_mon)
-         break;
-   }
-
-   rsprintf("</table>\n</form></body></html>\n");
+   rsprintf("</table>\n");
+   rsprintf("<div class=\"md-help-footer\"><a href=\"https://elog.psi.ch/elog/\">ELOG Home Page</a></div>\n");
+   rsprintf("</body></html>\r\n");
 }
 
 /*------------------------------------------------------------------*/
@@ -27735,7 +28346,7 @@ void show_uploader_finished(LOGBOOK *lbs) {
 
    show_html_header(lbs, FALSE, loc("Image uploaded successfully"), FALSE, FALSE, NULL, FALSE, 0, 200);
 
-   rsprintf("<script type=\"text/javascript\" src=\"../elcode.js\"></script>\n\n");
+   rsprintf("<script type=\"text/javascript\" src=\"../elcode.js?v=%s\"></script>\n\n", script_version());
 
    rsprintf("</head>\n");
    rsprintf("<body OnLoad=\"update();\">\n");
@@ -27775,7 +28386,10 @@ void show_uploader_finished(LOGBOOK *lbs) {
       rsprintf("       opener.parent.document.form1.submit();\n");
       rsprintf("    } else {\n");
       rsprintf("       i = opener.document.form1.next_attachment.value;\n");
-      rsprintf("       elcode2(opener.document, opener.document.form1.Text, 'IMG', 'elog:/'+i);\n");
+      rsprintf("       if (typeof opener.md_insert_image == 'function')\n");
+      rsprintf("          opener.md_insert_image('elog:/'+i, '%s');\n", "");
+      rsprintf("       else\n");
+      rsprintf("          elcode2(opener.document, opener.document.form1.Text, 'IMG', 'elog:/'+i);\n");
       rsprintf("       opener.document.form1.inlineatt.value = '%s';\n", att);
       rsprintf("       opener.document.form1.jcmd.value = 'Upload';\n");
       rsprintf("       opener.cond_submit();\n");
@@ -28099,6 +28713,7 @@ void interprete(char *lbook, const char *path)
       if (!logbook[0] && getcfg("global", "Selection page", str, sizeof(str))) {
          /* check for URL */
          if (strstr(str, "http://") || strstr(str, "https://")) {
+            _external_redirect_ok = TRUE;
             redirect(NULL, str);
             return;
          }
@@ -28260,7 +28875,7 @@ void interprete(char *lbook, const char *path)
 
    /* deliver icons without password */
    if (chkext(path, ".gif") || chkext(path, ".jpg") || chkext(path, ".png") || chkext(path, ".ico")
-       || chkext(path, ".htm") || chkext(path, ".css")) {
+       || chkext(path, ".htm") || chkext(path, ".css") || chkext(path, ".svg")) {
       /* check if file in resource directory */
       strlcpy(str, resource_dir, sizeof(str));
       strlcat(str, path, sizeof(str));
@@ -28499,11 +29114,6 @@ void interprete(char *lbook, const char *path)
       return;
    }
 
-   /* check for calender */
-   if (strieq(dec_path, "cal.html")) {
-      show_calendar(lbs);
-      return;
-   }
 
    /* check for rss-feed */
    if (strieq(dec_path, "elog.rdf")) {
@@ -28536,7 +29146,7 @@ void interprete(char *lbook, const char *path)
                                                                        && pfile[13] == '/')
        || chkext(pfile, ".gif") || chkext(pfile, ".ico") || chkext(pfile, ".jpg")
        || chkext(pfile, ".jpeg") || chkext(pfile, ".png") || chkext(pfile, ".css") || chkext(pfile, ".js")
-       || chkext(pfile, ".html")) {
+       || chkext(pfile, ".html") || chkext(pfile, ".svg")) {
       if ((strlen(pfile) > 13 && pfile[6] == '_' && pfile[13] == '_') || (strlen(pfile) > 13 && pfile[6]
                                                                                                 == '_' &&
                                                                           pfile[13] == '/')) {
@@ -28609,13 +29219,13 @@ void interprete(char *lbook, const char *path)
    }
 
    /* correct for image buttons */
-   if (isparam("cmd_first.x"))
+   if (isparam("cmd_first.x") || isparam("cmd_first"))
       strcpy(command, loc("First"));
-   if (isparam("cmd_previous.x"))
+   if (isparam("cmd_previous.x") || isparam("cmd_previous"))
       strcpy(command, loc("Previous"));
-   if (isparam("cmd_next.x"))
+   if (isparam("cmd_next.x") || isparam("cmd_next"))
       strcpy(command, loc("Next"));
-   if (isparam("cmd_last.x"))
+   if (isparam("cmd_last.x") || isparam("cmd_last"))
       strcpy(command, loc("Last"));
    /* check if command allowed for current user */
    if (command[0] && !is_user_allowed(lbs, command)) {
@@ -28673,47 +29283,26 @@ void interprete(char *lbook, const char *path)
       }
 
       /* send local help file */
-      strlcpy(file_name, resource_dir, sizeof(file_name));
-      strlcat(file_name, "resources", sizeof(file_name));
-      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-      strlcat(file_name, "eloghelp_", sizeof(file_name));
-      if (getcfg("global", "Language", str, sizeof(str))) {
-         for (i = 0; i < (int) strlen(str); i++)
-            str[i] = my_tolower(str[i]);
-         strlcat(file_name, str, sizeof(file_name));
-      } else
-         strlcat(file_name, "english", sizeof(file_name));
-      strlcat(file_name, ".html", sizeof(file_name));
-      f = fopen(file_name, "r");
-      if (f == NULL)
-         redirect(lbs, "https://elog.psi.ch/elog/eloghelp_english.html");
-      else {
-         fclose(f);
+      if (find_help_file("eloghelp_", file_name, sizeof(file_name)))
          send_file_direct(file_name, true);
-      }
+      else
+         redirect(lbs, "https://elog.psi.ch/elog/userguide.html");
       return;
    }
 
-   if (strieq(command, loc("HelpELCode"))) {
+   /* links use the English command name, so accept it in every language */
+   if (strieq(command, loc("HelpMarkdown")) || strieq(command, "HelpMarkdown")) {
+      show_markdown_help(lbs);
+      return;
+   }
+
+   /* links use the English command name, so accept it in every language */
+   if (strieq(command, loc("HelpELCode")) || strieq(command, "HelpELCode")) {
       /* send local help file */
-      strlcpy(file_name, resource_dir, sizeof(file_name));
-      strlcat(file_name, "resources", sizeof(file_name));
-      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-      strlcat(file_name, "elcode_", sizeof(file_name));
-      if (getcfg("global", "Language", str, sizeof(str))) {
-         for (i = 0; i < (int) strlen(str); i++)
-            str[i] = my_tolower(str[i]);
-         strlcat(file_name, str, sizeof(file_name));
-      } else
-         strlcat(file_name, "english", sizeof(file_name));
-      strlcat(file_name, ".html", sizeof(file_name));
-      f = fopen(file_name, "r");
-      if (f == NULL)
-         redirect(lbs, "https://elog.psi.ch/elog/elcode_english.html");
-      else {
-         fclose(f);
+      if (find_help_file("elcode_", file_name, sizeof(file_name)))
          send_file_direct(file_name, true);
-      }
+      else
+         redirect(lbs, "https://elog.psi.ch/elog/userguide.html");
       return;
    }
 
@@ -28804,6 +29393,28 @@ void interprete(char *lbook, const char *path)
    if (strieq(command, loc("Preview"))) {
       show_edit_form(lbs, isparam("edit_id") ? atoi(getparam("edit_id")) : 0,
                      FALSE, TRUE, FALSE, TRUE, FALSE, TRUE);
+      return;
+   }
+
+   /* render only the text of the edit form for the live preview of the
+      Markdown and ELCode editors (scripts/preview.js) */
+   if (strieq(command, "Render")) {
+      const char *text = isparam("Text") ? getparam("Text") : "";
+      const char *enc = isparam("encoding") ? getparam("encoding") : "";
+
+      _current_message_id = isparam("edit_id") ? atoi(getparam("edit_id")) : 0;
+      _render_preview = TRUE;
+      show_http_header(lbs, FALSE, NULL, 200);
+      if (strieq(enc, "ELCode"))
+         rsputs_elcode(lbs, FALSE, text);
+      else if (strieq(enc, "Markdown"))
+         rsputs_markdown(lbs, FALSE, text);
+      else {
+         rsputs("<pre class=\"messagepre\">");
+         rsputs2(lbs, FALSE, text);
+         rsputs("</pre>");
+      }
+      _render_preview = FALSE;
       return;
    }
 
@@ -28915,7 +29526,7 @@ void interprete(char *lbook, const char *path)
             send_file_direct(file_name, false);
       } else {
          show_http_header(NULL, FALSE, NULL, 200);
-         rsputs(loc("Cloning not allowed. Set \"Allow clone = 1\" to enable cloning."));
+         rsputs(loc("Cloning not allowed. Set \"Allow clone\" to 1 to enable cloning."));
          rsputs("\r\n");
          return;
       }
@@ -29084,8 +29695,10 @@ void interprete(char *lbook, const char *path)
          sprintf(str, "../");
          setparam("redir", str);
       } else {
-         if (getcfg(lbs->name, "Logout to URL", str, sizeof(str)))
+         if (getcfg(lbs->name, "Logout to URL", str, sizeof(str))) {
+            _external_redirect_ok = TRUE;
             setparam("redir", str);
+         }
       }
       set_sid_cookie(lbs, "", "");
       sid_remove(getparam("sid"));
@@ -29122,6 +29735,7 @@ void interprete(char *lbook, const char *path)
 
    /* check for start page */
    if (!_cmdline[0] && getcfg(lbs->name, "Start page", str, sizeof(str)) && str[0]) {
+      _external_redirect_ok = TRUE;
       redirect(lbs, str);
       return;
    }
@@ -29397,7 +30011,7 @@ void decode_post(char *logbook, LOGBOOK *lbs, char *string, const char *boundary
                } while (TRUE);
 
                /* check attachment size */
-               if (file_name[0] && (p - string) == 0) {
+               if (file_name[0] && (p - string) <= 0) {
 
                   /* check for URL */
                   if (stristr(file_name, "http://") || stristr(file_name, "https://")) {
@@ -29791,6 +30405,9 @@ int process_http_request(const char *crequest, int i_conn, int received) {
 
    memset(return_buffer, 0, return_buffer_size);
    strlen_retbuf = 0;
+   _datepicker_written = FALSE;
+   _external_redirect_ok = FALSE;
+   _render_preview = FALSE;
    if (strncmp(request, "GET", 3) != 0 && strncmp(request, "POST", 4) != 0) {
       xfree(str);
       xfree(request);
@@ -30109,7 +30726,7 @@ int process_http_request(const char *crequest, int i_conn, int received) {
          download_config();
       else {
          show_http_header(NULL, FALSE, NULL, 200);
-         rsputs(loc("Cloning not allowed. Set \"Allow clone = 1\" to enable cloning."));
+         rsputs(loc("Cloning not allowed. Set \"Allow clone\" to 1 to enable cloning."));
          rsputs("\r\n");
          xfree(str);
          xfree(request);
@@ -30315,40 +30932,42 @@ void send_return(int s, const char *net_buffer)
 
 /*------------------------------------------------------------------*/
 
-BOOL cron_match(char *str, int value, BOOL ignore_star) {
+BOOL cron_match(char *str, int value, BOOL weekday) {
    int low, high;
 
-   if (atoi(str) == value)
+   if (str[0] == '*')
       return TRUE;
 
-   if (!ignore_star && str[0] == '*')
+   if (!isdigit((unsigned char) str[0]))
+      return FALSE;
+
+   low = atoi(str);
+   high = strchr(str, '-') ? atoi(strchr(str, '-') + 1) : low;
+
+   /* 0 and 7 both stand for Sunday */
+   if (weekday && value == 0 && (low == 7 || high == 7))
       return TRUE;
 
-   /* check range */
-   if (strchr(str, '-')) {
-      low = atoi(str);
-      high = atoi(strchr(str, '-') + 1);
-      return value >= low && value <= high;
-   }
-
-   return FALSE;
+   return value >= low && value <= high;
 }
 
 void check_cron()
-/* check 'mirror cron' etnry in configuration file
+/* check 'mirror cron' entry in configuration file
 
  minute         (0-59)
  hour           (0-23)
  day of month   (1-31)
  month of year  (1-12)
- day of week    (0-6, 0 is Sunday)
+ day of week    (0-7, 0 and 7 are Sunday)
 
  Each of these patterns might be an asterisk (meaning all legal values)
- or a list of elements separated by commas.
+ or a list of elements separated by commas, each a number or a range
+ like 1-5. As in cron, if both day of month and day of week are
+ restricted, a match of either one is enough.
  */
 {
    int i, j, n;
-   BOOL min_flag, hour_flag, day_flag, mon_flag, wday_flag;
+   BOOL min_flag, hour_flag, day_flag, mon_flag, wday_flag, day_ok;
    time_t now;
    char *p, str[256], cron[5][256];
    struct tm *ts;
@@ -30394,7 +31013,7 @@ void check_cron()
                day_flag = TRUE;
 
             /* month of year */
-            if (i == 3 && cron_match(list[j], ts->tm_mon, FALSE))
+            if (i == 3 && cron_match(list[j], ts->tm_mon + 1, FALSE))
                mon_flag = TRUE;
 
             /* weekday */
@@ -30403,7 +31022,16 @@ void check_cron()
          }
       }
 
-      if (min_flag && hour_flag && ((day_flag && mon_flag) || wday_flag)) {
+      /* day of month and day of week: if only one is restricted, only that one
+         counts, if both are restricted, either one is enough */
+      if (cron[2][0] == '*')
+         day_ok = wday_flag;
+      else if (cron[4][0] == '*')
+         day_ok = day_flag;
+      else
+         day_ok = day_flag || wday_flag;
+
+      if (min_flag && hour_flag && mon_flag && day_ok) {
 
          rem_host[0] = 0;
          write_logfile(NULL, "Cron job started");
@@ -31762,6 +32390,9 @@ void WINAPI ServiceControlHandler(DWORD controlCode)
 
 void WINAPI ServiceMain(DWORD argc, LPSTR * argv)
 {
+   (void) argc;
+   (void) argv;
+
    // initialise service status
    serviceStatus.dwServiceType = SERVICE_WIN32;
    serviceStatus.dwCurrentState = SERVICE_STOPPED;
@@ -31805,8 +32436,9 @@ void WINAPI ServiceMain(DWORD argc, LPSTR * argv)
 
 int run_service(void)
 {
+   static char service_name[] = ELOGDSERVICENAME; /* lpServiceName is not const */
    SERVICE_TABLE_ENTRY serviceTable[] = {
-      {ELOGDSERVICENAME, ServiceMain},
+      {service_name, ServiceMain},
       {0, 0}
    };
 
@@ -31956,7 +32588,7 @@ int main(int argc, char *argv[]) {
 #endif
             printf("       -h this help\n");
             printf("       -k do not use keep-alive\n");
-            printf("       -l <logbook> specify logbook for -r, -w and -m commands\n");
+            printf("       -l <logbook> specify logbook for -m and -M commands\n");
             printf("       -n hostname/IP interface to listen on\n");
             printf("       -p <port> TCP/IP port\n");
             printf("       -s <dir> specify resource directory (themes, icons, ...)\n");
@@ -31964,7 +32596,7 @@ int main(int argc, char *argv[]) {
             printf("       -v <n> verbose output (1:URL, 2:INFO, 3:DEBUG)\n");
             printf("       -x enable execution of shell commands\n\n");
 #ifdef OS_WINNT
-                                                                                                                                    printf("Windows service funtions:\n");
+            printf("Windows service functions:\n");
             printf("       -install     install elogd as service and start it\n");
             printf("       -remove      stop and remove elogd service\n");
 #endif
@@ -32116,7 +32748,7 @@ int main(int argc, char *argv[]) {
 
       if (logbook[0]) {
          for (i = 0; lb_list[i].name[0]; i++)
-            if (stricmp(lb_list[i].name, logbook) != 0)
+            if (stricmp(lb_list[i].name, logbook) == 0)
                break;
          if (!lb_list[i].name[0]) {
             eprintf("Logbook \"%s\" not defined in configuration file\n", logbook);

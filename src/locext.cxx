@@ -61,7 +61,10 @@ void read_buf(char *filename, char **buf)
    assert(*buf);
 
    i = read(fh, *buf, size);
-   assert(i == size);
+   if (i != size) {
+      printf("Cannot read file \"%s\"\n", filename);
+      exit(1);
+   }
    (*buf)[size] = 0;
    close(fh);
 }
@@ -71,9 +74,19 @@ void read_buf(char *filename, char **buf)
 int scan_file(char *infile, char *outfile)
 {
    int i, fho, size, first;
-   char *buf, *bufout, *p, *p2, str[1000], line[1000];
+   size_t len;
+   /* line holds str plus " = " and the line ending */
+   char *buf, *bufout, *p, *p2, *p3, str[1000], line[sizeof(str) + 16], eol[3];
+   char **found = NULL;
+   int n_found = 0;
 
    read_buf(infile, &buf);
+
+   /* append new lines with the line ending the language file already uses */
+   read_buf(outfile, &bufout);
+   p = strchr(bufout, '\n');
+   strcpy(eol, (p && p > bufout && *(p - 1) == '\r') ? "\r\n" : "\n");
+   free(bufout);
 
    p = buf;
    first = 1;
@@ -110,7 +123,12 @@ int scan_file(char *infile, char *outfile)
       /* convert \" to " */
       for (p2 = str; *p2; p2++)
          if (*p2 == '\\')
-            strcpy(p2, p2 + 1);
+            memmove(p2, p2 + 1, strlen(p2 + 1) + 1);
+
+      /* remember string for the removal of obsolete strings below */
+      found = (char **) realloc(found, sizeof(char *) * (n_found + 1));
+      assert(found);
+      found[n_found++] = strdup(str);
 
       /* check if string exists in output file */
       sprintf(line, "\n%s =", str);
@@ -126,14 +144,14 @@ int scan_file(char *infile, char *outfile)
          }
 
          if (first && !strstr(bufout, "please translate following")) {
-            sprintf(line,
-                    "\r\n#\r\n#---- please translate following items and then remove this comment ----#\r\n#\r\n");
+            sprintf(line, "%s#%s#---- please translate following items and then remove this comment ----#%s#%s",
+                    eol, eol, eol, eol);
             write(fho, line, strlen(line));
 
             first = 0;
          }
 
-         sprintf(line, "%s = \r\n", str);
+         sprintf(line, "%s = %s", str, eol);
          write(fho, line, strlen(line));
          close(fho);
 
@@ -149,46 +167,39 @@ int scan_file(char *infile, char *outfile)
    read_buf(outfile, &bufout);
    p = bufout;
    do {
-      strncpy(line, p, sizeof(line));
+      /* copy the line for the comparison, but always skip the whole line */
+      len = strcspn(p, "\r\n");
+      memcpy(line, p, len < sizeof(line) ? len : sizeof(line) - 1);
+      line[len < sizeof(line) ? len : sizeof(line) - 1] = 0;
       p2 = p;
-
-      if (strchr(line, '\n'))
-         *strchr(line, '\n') = 0;
-      if (strchr(line, '\r'))
-         *strchr(line, '\r') = 0;
-      p += strlen(line);
+      p += len;
       while (*p == '\r' || *p == '\n')
          p++;
 
-      if (line[0] == '#' || line[0] == ';')
+      if (line[0] == '#' || line[0] == ';' || strlen(line) <= 1)
          continue;
 
-      if (strchr(line, '='))
-         *strchr(line, '=') = 0;
-
-      if (strlen(line) <= 1)
-         continue;
-
-      while (line[strlen(line) - 1] == ' ')
-         line[strlen(line) - 1] = 0;
-
-      /* change " to \" */
-      for (i = 0; i < (int) strlen(line); i++)
-         if (line[i] == '"') {
-            strcpy(str, line + i);
-            line[i++] = '\\';
-            strcpy(line + i, str);
+      /* keep the line if it is "<string> = ..." for a string found in the source.
+         Compare with the strings as extracted above, so strings containing quotes
+         or '=' are recognized as well */
+      for (i = 0; i < n_found; i++) {
+         size = (int) strlen(found[i]);
+         if (strncmp(line, found[i], size) == 0) {
+            p3 = line + size;
+            while (*p3 == ' ')
+               p3++;
+            if (*p3 == '=')
+               break;
          }
-
-      sprintf(str, "loc(\"%s\")", line);
-      if (strstr(buf, str))
+      }
+      if (i < n_found)
          continue;
 
       printf("Removed string: ");
       puts(line);
 
       /* if not found, remove line */
-      strcpy(p2, p);
+      memmove(p2, p, strlen(p) + 1);
       p = p2;
 
    } while (*p);
@@ -204,6 +215,9 @@ int scan_file(char *infile, char *outfile)
 
    free(bufout);
    free(buf);
+   for (i = 0; i < n_found; i++)
+      free(found[i]);
+   free(found);
    return 0;
 }
 

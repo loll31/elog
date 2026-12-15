@@ -213,7 +213,7 @@ int auth_change_password_krb5(LOGBOOK * lbs, const char *user, const char *old_p
 int ldap_init(LOGBOOK *lbs, char *error_str, int error_size)
 {
    char str[512], ldap_server[256];
-   int ii, version;
+   int version;
    
    str[0] = 0;
 
@@ -264,8 +264,8 @@ int ldap_init(LOGBOOK *lbs, char *error_str, int error_size)
 
 int auth_verify_password_ldap(LOGBOOK *lbs, const char *user, const char *password, char *error_str,
                               int error_size)
-{  LDAPMessage *result, *err;
-   int bind=0, ii;
+{
+   int bind=0;
    char str[512];
    
    ldap_ld = NULL;
@@ -320,7 +320,8 @@ int ldap_adduser_file(LOGBOOK *lbs, const char *user, const char *password, char
    BerElement *ber;
    int bind=0, rc=0, i;
    
-   char lbs_str[256], user_str[256], user_enc[256], fullname[256], usergn[128], usersn[128], useremail[256];
+   char user_str[256], user_enc[256], fullname[256], usergn[128], usersn[128], useremail[256];
+   char lbs_str[sizeof(user_enc) + 32]; /* "/list/user[name=<user_enc>]" */
    PMXML_NODE node, npwd;
    
    struct timeval timeOut = {3,0}; // 3 second connection/search timeout
@@ -455,6 +456,8 @@ int ldap_clear ()
 int elog_conv(int num_msg, const struct pam_message **mess, struct pam_response **resp, void *my_data)
 {
    char *resptok;
+
+   (void) mess;
 
    /* no PAM message received, this is an error */
    if(num_msg <= 0 || num_msg >= PAM_MAX_NUM_MSG) {

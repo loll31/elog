@@ -1,52 +1,224 @@
-<!--
-$Revision$
--->
-
-<html><head>
-<title>Aiuto per il Registro Elettronico ELOG</title>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guida di ELOG</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Guida al logbook elettronico</span></h1>
+    <a class="back" href="./">&larr; Torna al logbook</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-Aiuto per il Registro Elettronico ELOG<br></font></td></tr>
+<p class="intro">
+ELOG memorizza le voci dei logbook e i relativi allegati e li rende accessibili tramite il browser web. Un server pu&#242; ospitare pi&#249; logbook, che possono essere organizzati in gruppi e mostrati come schede nella parte superiore della pagina.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>Il Registro Elettronico (<i>ELog</i>) può essere usato per consultare dei messaggi
-attraverso un'interfaccia Web. A seconda della configurazione, il server ELOG può ospitare uno o più
-<i>registri</i> che sono immagazzinati in diverse sezioni.<p><br></td></tr>
+<section>
+  <h2>Leggere le voci</h2>
+  <dl>
+    <dt>Elenca</dt>
+    <dd>La pagina iniziale di un logbook elenca le voci pi&#249; recenti. Fare clic su una voce per visualizzarne il contenuto completo e gli allegati.</dd>
+    <dt>Completo, Sommario, Ad albero</dt>
+    <dd>Mostra l'elenco con il testo completo di ogni voce, con una riga per voce oppure con le risposte rientrate sotto la voce a cui rispondono.</dd>
+    <dt>Navigazione</dt>
+    <dd>In una singola voce, i pulsanti a freccia portano alla prima, alla precedente, alla successiva e all'ultima voce.</dd>
+    <dt>Filtro rapido</dt>
+    <dd>Se il logbook dispone di filtri rapidi, i campi sopra l'elenco lo restringono immediatamente, ad esempio alle voci dell'ultima settimana o di un determinato tipo.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFFF><b>Un rapido sguardo</b></font></td></tr>
+<section>
+  <h2>Scrivere le voci</h2>
+  <dl>
+    <dt>Nuovo</dt>
+    <dd>Crea una nuova voce. I campi contrassegnati con <b>*</b> sono obbligatori.</dd>
+    <dt>Rispondi</dt>
+    <dd>Crea una risposta alla voce visualizzata, come la risposta a un'e-mail. Le risposte sono collegate alla voce originale.</dd>
+    <dt>Modifica</dt>
+    <dd>Modifica una voce esistente, se il logbook lo consente.</dd>
+    <dt>Duplica</dt>
+    <dd>Avvia una nuova voce con gli attributi e il testo della voce visualizzata.</dd>
+    <dt>Allegati</dt>
+    <dd>Aggiungere file con il pulsante &#171;Carica&#187; o trascinandoli sul modulo di modifica. Le immagini vengono mostrate con una miniatura.</dd>
+    <dt>Formati del testo</dt>
+    <dd>A seconda del logbook, il testo pu&#242; essere scritto come testo semplice, in <a href="?cmd=HelpMarkdown">Markdown</a>, in <a href="?cmd=HelpELCode">ELCode</a> o con l'editor HTML. I pulsanti sopra il campo di testo aiutano nella formattazione e <b>Anteprima</b> mostra il risultato prima dell'invio.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br><p>Per impostazione predefinita viene visualizzato l'ultimo elemento
-di un registro. Usando i pulsanti di scorrimento si possono visualizzare il primo, il
-precedente, il prossimo e l'ultimo messaggio.</p>
+<section>
+  <h2>Cercare le voci</h2>
+  <dl>
+    <dt>Cerca</dt>
+    <dd>Apre una pagina di ricerca. Ogni campo compilato &#232; una condizione e una voce deve soddisfarle tutte. Se tutti i campi sono vuoti, vengono mostrate tutte le voci. I campi di testo sono <a href="https://en.wikipedia.org/wiki/Regular_expression">espressioni regolari</a>, quindi <code>fascio|magnete</code> trova l'una o l'altra parola.</dd>
+    <dt>Seleziona</dt>
+    <dd>Mostra caselle di controllo nell'elenco per modificare, eliminare, copiare o spostare pi&#249; voci contemporaneamente, se il logbook lo consente.</dd>
+    <dt>Feed RSS</dt>
+    <dd>Le nuove voci di un logbook sono disponibili come feed di notizie all'indirizzo del logbook seguito da <code>elog.rdf</code>.</dd>
+  </dl>
+</section>
 
-<p>Il pulsante <b>Nuovo</b> consente di creare un nuovo elemento. Con il pulsante <b>Modifica</b>
-si può modificare un messaggio esistente, se ciò è permesso dalla configurazione attiva.
-Il pulsante <b>Rispondi</b> consente di creare una risposta ad un messaggio esistente, come
-normalmente si fa per una e-mail.</p>
+<section>
+  <h2>Configurazione</h2>
+  <p>Ogni logbook viene configurato nel file <code>elogd.cfg</code> sul server. Cercare un'opzione direttamente nella documentazione (in inglese):</p>
 
-<p>Il pulsante <b>Cerca</b> apre una pagina di interrogazione, nella quale inserire i criteri di ricerca.
-Ogni campo non vuoto si comporta come un filtro, e tutti quelli non vuoti vengono considerati insieme.
-Se non si seleziona nessun filtro vengono visualizzati tutti i messaggi del registro.</p><br>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Nome dell'opzione, ad es. Attributes, Quick filter, Theme" aria-label="Nome dell'opzione">
+    <button type="submit">Cerca</button>
+  </form>
+  <p class="hint">Apre la documentazione e cerca l'opzione. L'<a href="https://elog.psi.ch/elog/config-az.html">indice delle opzioni A&ndash;Z</a> elenca tutte le opzioni.</p>
 
-</td></tr>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Sintassi di elogd.cfg</b><small>Notazione e dove trovare un'opzione</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Opzioni globali</b><small>Porta, URL, SSL, lingua, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Gruppi di logbook</b><small>Gruppi, gruppi principali e schede</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Opzioni generali dei logbook</b><small>Menu, pagine, guida, testi</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Attributi</b><small>Campi, opzioni, valori obbligatori</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Attributi condizionali</b><small>Campi che dipendono da altri campi</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Sostituzione e formattazione</b><small>Valori predefiniti, variabili $, formati di data</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Elenchi, ricerca e navigazione</b><small>Visualizzazione degli elenchi, filtro rapido, ricerca</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Voci e allegati</b><small>Modifica, codifiche, miniature</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Controllo degli accessi</b><small>Password, utenti, accesso ospite</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>Notifica via e-mail</b><small>SMTP, destinatari, contenuto delle e-mail</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Temi</b><small>Colori, CSS, icone</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Mirroring</b><small>Sincronizzare i logbook tra server</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Più informazioni</b></font></td></tr>
+<section>
+  <h2>Ulteriori informazioni</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Guida per l'utente</b><small>Uso di ELOG e del client a riga di comando elog</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Guida per l'amministratore</b><small>Installazione e gestione del server</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Domande frequenti</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Domande e discussioni</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#FFFFFF><p><br>Per informazioni addizionali, specialmente per la configurazione di ELOG,
-fate riferimento alla <A HREF="http://elog.psi.ch/elog">Home Page di ELOG</A>.</P><br>
+</main>
 
-</td></tr></table></td></tr></table>
+<footer>
+  <div class="inner">
+    <span>ELOG di <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Svizzera</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 Agosto 2001
-</address>
-
-</body></html>
+</body>
+</html>

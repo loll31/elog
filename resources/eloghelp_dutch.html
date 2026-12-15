@@ -1,54 +1,224 @@
-<!--
-$Revision$
--->
-
-<html><head>
-<title>ELOG Electronisch Logboek Help</title>
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELOG-help</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Help voor het elektronische logboek</span></h1>
+    <a class="back" href="./">&larr; Terug naar het logboek</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-ELOG Electronisch Logboek Help<br></font></td></tr>
+<p class="intro">
+ELOG slaat logboekberichten en hun bijlagen op en maakt ze toegankelijk via de webbrowser. Een server kan meerdere logboeken bevatten, die in groepen kunnen worden ingedeeld en als tabbladen bovenaan de pagina worden weergegeven.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>Het Electronisch Logboek (<i>ELog</i>) kan worden gebruikt om berichten op te slaan en op te halen via een Web interface.
-Afhankelijk van de configuratie, kan het ELog systeem een of meer <i>logboeken</i> verzorgen die in aparte secties op de server staan.<p></td></tr>
+<section>
+  <h2>Berichten lezen</h2>
+  <dl>
+    <dt>Lijst</dt>
+    <dd>De startpagina van een logboek toont de nieuwste berichten. Klik op een bericht om de volledige inhoud en de bijlagen te bekijken.</dd>
+    <dt>Volledig, Samenvatting, Berichtdraad</dt>
+    <dd>Toont de lijst met de volledige tekst van elk bericht, met &#233;&#233;n regel per bericht, of met antwoorden ingesprongen onder het bericht waarop ze reageren.</dd>
+    <dt>Bladeren</dt>
+    <dd>Bij een afzonderlijk bericht gaan de pijlknoppen naar het eerste, vorige, volgende en laatste bericht.</dd>
+    <dt>Snelfilter</dt>
+    <dd>Als het logboek snelfilters heeft, beperken de velden boven de lijst deze direct, bijvoorbeeld tot de berichten van de afgelopen week of van &#233;&#233;n type.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFFF><b>Kort overzicht</b></font></td></tr>
+<section>
+  <h2>Berichten schrijven</h2>
+  <dl>
+    <dt>Nieuw</dt>
+    <dd>Maakt een nieuw bericht aan. Velden die met <b>*</b> zijn gemarkeerd, zijn verplicht.</dd>
+    <dt>Antwoord</dt>
+    <dd>Maakt een antwoord op het getoonde bericht, zoals een antwoord op een e-mail. Antwoorden worden aan het oorspronkelijke bericht gekoppeld.</dd>
+    <dt>Wijzig</dt>
+    <dd>Wijzigt een bestaand bericht, als het logboek dat toestaat.</dd>
+    <dt>Kopieer</dt>
+    <dd>Begint een nieuw bericht met de attributen en de tekst van het getoonde bericht.</dd>
+    <dt>Bijlagen</dt>
+    <dd>Voeg bestanden toe met de uploadknop of door ze naar het bewerkingsformulier te slepen. Afbeeldingen worden met een miniatuur weergegeven.</dd>
+    <dt>Tekstopmaak</dt>
+    <dd>Afhankelijk van het logboek kan de tekst als platte tekst, in <a href="?cmd=HelpMarkdown">Markdown</a>, in <a href="?cmd=HelpELCode">ELCode</a> of met de HTML-editor worden geschreven. De knoppen boven het tekstveld helpen bij de opmaak, en <b>Voorbeeld</b> toont het resultaat voordat u het bericht verzendt.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Standaard wordt het laatste bericht getoond.
-Met de knoppen kan je naar de eerste, vorige, volgende en het laatste bericht bladeren.<p>
+<section>
+  <h2>Berichten zoeken</h2>
+  <dl>
+    <dt>Zoek</dt>
+    <dd>Opent een zoekpagina. Elk ingevuld veld is een voorwaarde, en een bericht moet aan alle voorwaarden voldoen. Als alle velden leeg zijn, worden alle berichten getoond. Tekstvelden zijn <a href="https://en.wikipedia.org/wiki/Regular_expression">reguliere expressies</a>, zodat <code>bundel|magneet</code> elk van beide woorden vindt.</dd>
+    <dt>Kies</dt>
+    <dd>Toont selectievakjes in de lijst om meerdere berichten tegelijk te wijzigen, te wissen, te kopi&#235;ren of te verplaatsen, als het logboek dat toestaat.</dd>
+    <dt>RSS-feed</dt>
+    <dd>De nieuwe berichten van een logboek zijn als nieuwsfeed beschikbaar onder <code>elog.rdf</code> in het adres van het logboek.</dd>
+  </dl>
+</section>
 
-Als een van de aanvinkvakjes naast een van de attribuutvelden is aangevinkt,
-zullen alleen berichten van dat attribuut getoond worden als de blader knoppen worden gebruikt.
-Ze kunnen worden gebruikt om bijvoorbeeld snel te filteren op auteur of categorie.<p>
+<section>
+  <h2>Configuratie</h2>
+  <p>Elk logboek wordt geconfigureerd in het bestand <code>elogd.cfg</code> op de server. Zoek een optie direct op in de documentatie (in het Engels):</p>
 
-De <b>Nieuw</b> knop maakt een nieuw bericht.
-Met de <b>Wijzig</b> knop kan een bericht gewijzigd worden, als dit is toegestaan in het configuratie bestand.
-De <b>Antwoord</b> knop maakt een antwoord aan voor een bericht, net als met bijvoorbeeld e-mail.<p>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Optienaam, bijv. Attributes, Quick filter, Theme" aria-label="Optienaam">
+    <button type="submit">Opzoeken</button>
+  </form>
+  <p class="hint">Opent de documentatie en zoekt naar de optie. De <a href="https://elog.psi.ch/elog/config-az.html">optie-index A&ndash;Z</a> bevat alle opties.</p>
 
-De <b>Zoek</b> knop opent de zoekpagina, waar berichten van een logboek kunnen worden getoond op basis van filters.
-Elk niet-lege veld functioneert als een aanvullende filter, welke worden toegevoegd aan de andere regels.
-Als er geen filter is geselecteerd, zullen alle boodschappen worden getoond.
-De <b>Laatste dag</b> en de <b>Laatste 10</b> knoppen laten de berichten van de laatste 24 uur of de laatste 10 berichten zien.<p>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Syntaxis van elogd.cfg</b><small>Notatie en waar u een optie vindt</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Globale opties</b><small>Poort, URL, SSL, taal, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Logboekgroepen</b><small>Groepen, topgroepen en tabbladen</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>Algemene logboekopties</b><small>Menu's, pagina's, help, tekst</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Attributen</b><small>Velden, opties, verplichte waarden</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Voorwaardelijke attributen</b><small>Velden die van andere velden afhangen</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Substitutie en opmaak</b><small>Voorinstellingen, $-variabelen, datumnotaties</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Lijsten, zoeken en bladeren</b><small>Lijstweergave, snelfilter, zoeken</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Berichten en bijlagen</b><small>Bewerken, coderingen, miniaturen</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Toegangsbeheer</b><small>Wachtwoorden, gebruikers, gasttoegang</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>E-mailmeldingen</b><small>SMTP, ontvangers, inhoud van e-mails</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Thema's</b><small>Kleuren, CSS, pictogrammen</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Spiegelen</b><small>Logboeken tussen servers synchroniseren</small></a>
+  </div>
+</section>
 
-</td></tr>
+<section>
+  <h2>Meer informatie</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>Gebruikershandleiding</b><small>ELOG en de opdrachtregelclient elog gebruiken</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Beheerdershandleiding</b><small>De server installeren en beheren</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Veelgestelde vragen</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Vragen en discussies</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>Meer informatie</b></font></td></tr>
+</main>
 
-<tr><td bgcolor=#FFFFFF><br>Raadpleeg voor meer informatie, in het bijzonder voor de configuratie van Elog,
-de <A HREF="http://elog.psi.ch/elog">ELOG thuispagina</A>.<P>
+<footer>
+  <div class="inner">
+    <span>ELOG door <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>, <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Zwitserland</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-</td></tr></table></td></tr></table>
-
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001
-</address>
-
-</body></html>
+</body>
+</html>

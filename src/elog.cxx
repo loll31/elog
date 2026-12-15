@@ -295,13 +295,13 @@ int elog_connect(char *host, int port)
 /*------------------------------------------------------------------*/
 
 #ifdef HAVE_SSL
-int ssl_connect(int sock, SSL ** ssl_con)
+int ssl_connect(int sock, const char *host, SSL ** ssl_con)
 {
    SSL_METHOD *meth;
    SSL_CTX *ctx;
    X509 *cert = NULL;
-   int i;
-   
+   long result;
+
    SSL_library_init();
    SSL_load_error_strings();
 
@@ -311,20 +311,41 @@ int ssl_connect(int sock, SSL ** ssl_con)
    meth = (SSL_METHOD *) TLSv1_2_method();
 #endif
    ctx = SSL_CTX_new(meth);
-   
+   if (ctx == NULL)
+      return -1;
+
+   /* trust the certificate authorities of the system */
+   SSL_CTX_set_default_verify_paths(ctx);
+
    *ssl_con = SSL_new(ctx);
+   SSL_CTX_free(ctx);           /* still referenced by ssl_con */
+   if (*ssl_con == NULL)
+      return -1;
+
+#if OPENSSL_VERSION_NUMBER > 0x1010000fL
+   /* check that the certificate belongs to the host, send the host name (SNI) */
+   if (strspn(host, "0123456789.") == strlen(host) || strchr(host, ':'))   /* IPv4 or IPv6 address */
+      X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(*ssl_con), host);
+   else {
+      SSL_set_tlsext_host_name(*ssl_con, host);
+      SSL_set1_host(*ssl_con, host);
+   }
+#endif
+
    SSL_set_fd(*ssl_con, sock);
    if (SSL_connect(*ssl_con) <= 0)
       return -1;
-   
+
    cert = SSL_get_peer_certificate(*ssl_con);
    if (cert == NULL)
       return -1;
-   
-   i = SSL_get_verify_result(*ssl_con);
-   if (i != X509_V_OK)
-      printf("Possibly invalid certificate, continue on your own risk!\n");
-   
+   X509_free(cert);
+
+   result = SSL_get_verify_result(*ssl_con);
+   if (result != X509_V_OK)
+      printf("Possibly invalid certificate (%s), continue on your own risk!\n",
+             X509_verify_cert_error_string(result));
+
    return 0;
 }
 #endif
@@ -374,7 +395,7 @@ INT retrieve_elog(char *host, int port, char *subdir, int ssl, char *experiment,
 
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, host, &ssl_con) < 0) {
          printf("elogd server does not run SSL protocol\n");
          return -1;
       }
@@ -392,6 +413,11 @@ INT retrieve_elog(char *host, int port, char *subdir, int ssl, char *experiment,
       sprintf(request + strlen(request), "%s/%d?cmd=download", str, message_id);
    strcat(request, " HTTP/1.0\r\n");
 
+   if (port != 80)
+      sprintf(str, "%s:%d", host, port);
+   else
+      sprintf(str, "%s", host);
+   sprintf(request + strlen(request), "Host: %s\r\n", str);
    sprintf(request + strlen(request), "User-Agent: ELOG\r\n");
 
    first = 1;
@@ -583,7 +609,7 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
     int    edit             Edit existing message
     int    download         Download existing message
     int    suppress         Suppress Email notification
-    int    encoding         0:ELCode,1:plain,2:HTML
+    int    encoding         0:ELCode,1:plain,2:HTML,3:Markdown
     char   *attrib_name     Attribute names
     char   *attrib          Attribute values
     char   *text            Message text
@@ -756,7 +782,7 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
 
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, host, &ssl_con) < 0) {
          printf("elogd server does not run SSL protocol\n");
          return -1;
       }
@@ -817,6 +843,9 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
    else if (encoding == 2)
       sprintf(content + strlen(content),
               "%s\r\nContent-Disposition: form-data; name=\"encoding\"\r\n\r\nHTML\r\n", boundary);
+   else if (encoding == 3)
+      sprintf(content + strlen(content),
+              "%s\r\nContent-Disposition: form-data; name=\"encoding\"\r\n\r\nMarkdown\r\n", boundary);
 
    for (i = 0; i < n_attr; i++) {
       strcpy(str, attrib_name[i]);
@@ -845,7 +874,9 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
          p += strlen(p);
          memcpy(p, buffer[i], buffer_size[i]);
          p += buffer_size[i];
-         strcpy(p, boundary);
+         /* CRLF before boundary belongs to the delimiter, not to the file */
+         strcpy(p, "\r\n");
+         strcat(p, boundary);
          strcat(p, "\r\n");
 
          content_length += buffer_size[i] + strlen(p);
@@ -950,7 +981,8 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
       puts(response);
    }
 
-   /* check response status */
+   /* check response status, status becomes 0 if elogd reports an error */
+   status = 0;
    if (strstr(response, "302 Found")) {
       if (strstr(response, "Location:")) {
          if (strstr(response, "has moved"))
@@ -970,9 +1002,12 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
                printf("Message successfully transmitted, ID=%s\n", strrchr(str, '/') + 1);
             else
                printf("Message successfully transmitted, ID=%s\n", str);
+            status = 1;
          }
-      } else
+      } else {
          printf("Message successfully transmitted\n");
+         status = 1;
+      }
    } else if (strstr(response, "Logbook Selection"))
       printf("Error: No logbook specified\n");
    else if (strstr(response, "enter password"))
@@ -983,6 +1018,11 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
          if (strchr(str, '<'))
             *strchr(str, '<') = 0;
          printf("Error: Non existing attribute option \"%s\"\n", str);
+      } else if (strstr(response, "must be numeric")) {
+         strncpy(str, strstr(response, "Error: Attribute") + 20, sizeof(str)-1);
+         if (strchr(str, '<'))
+            *strchr(str, '<') = 0;
+         printf("Error: Attribute \"%s\" must be numeric\n", str);
       } else {
          strncpy(str, strstr(response, "Error: Attribute") + 20, sizeof(str)-1);
          if (strchr(str, '<'))
@@ -995,7 +1035,7 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
    else
       printf("Error transmitting message\n");
 
-   return 1;
+   return status;
 }
 
 /*------------------------------------------------------------------*/
@@ -1007,12 +1047,13 @@ int main(int argc, char *argv[])
    char *buffer[MAX_ATTACHMENTS], attachment[MAX_ATTACHMENTS][256];
    INT att_size[MAX_ATTACHMENTS];
    INT i, n, fh, n_att, n_attr, port, reply, quote_on_reply, edit, download, encoding, suppress, size, ssl,
-       text_flag;
+       text_flag, status;
    char attr_name[MAX_N_ATTR][NAME_LENGTH], attrib[MAX_N_ATTR][NAME_LENGTH];
 
    text[0] = textfile[0] = uname[0] = upwd[0] = suppress = quote_on_reply = 0;
    host_name[0] = logbook[0] = subdir[0] = 0;
-   n_att = n_attr = reply = edit = download = encoding = 0;
+   n_att = n_attr = reply = edit = download = 0;
+   encoding = 1;                /* plain, ELCode is not allowed by default any more */
    port = 80;
    ssl = 0;
    text_flag = 0;
@@ -1093,7 +1134,7 @@ int main(int argc, char *argv[])
                printf("     [-e <id>]                Edit existing message\n");
                printf("     [-w <id>|last]           Download existing message (last message)\n");
                printf("     [-x]                     Suppress email notification\n");
-               printf("     [-n 0|1|2]               Encoding: 0:ELcode,1:plain,2:HTML\n");
+               printf("     [-n 0|1|2|3]             Encoding: 0:ELCode,1:plain (default),2:HTML,3:Markdown\n");
                printf("     -m <textfile>] | <text>\n");
                printf("\nArguments with blanks must be enclosed in quotes\n");
                printf("The elog message can either be submitted on the command line, piped in like\n");
@@ -1207,6 +1248,10 @@ int main(int argc, char *argv[])
          printf("Cannot determine size of attachment file \"%s\".\n", attachment[i]);
          return 1;
       }
+      if (att_size[i] == 0) {
+         printf("Attachment file \"%s\" is empty.\n", attachment[i]);
+         return 1;
+      }
 
       buffer[i] = (char *)malloc(att_size[i] + 1);
 
@@ -1221,13 +1266,14 @@ int main(int argc, char *argv[])
    }
 
    /* now submit message */
-   submit_elog(host_name, port, ssl, subdir, logbook,
-               uname, upwd, reply, quote_on_reply, edit, download, suppress, encoding, attr_name, attrib, n_attr, text,
-               attachment, buffer, att_size);
+   status = submit_elog(host_name, port, ssl, subdir, logbook,
+                        uname, upwd, reply, quote_on_reply, edit, download, suppress, encoding, attr_name, attrib,
+                        n_attr, text, attachment, buffer, att_size);
 
    for (i = 0; i < MAX_ATTACHMENTS; i++)
       if (buffer[i])
          free(buffer[i]);
 
-   return 0;
+   /* exit status 1 if the connection failed or elogd reported an error */
+   return status == 1 ? 0 : 1;
 }

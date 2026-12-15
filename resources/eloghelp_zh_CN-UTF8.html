@@ -1,53 +1,224 @@
-<!--
-$Revision: 778 $
--->
-
-<html><head>
-<meta http-equiv="Content-Type" content="text/html; charset=GB2312" />
-<title>ELOG -- 电子记录本的帮助</title>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELOG &#24110;&#21161;</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>&#30005;&#23376;&#26085;&#24535;&#24110;&#21161;</span></h1>
+    <a class="back" href="./">&larr; &#36820;&#22238;&#26085;&#24535;</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-ELOG -- 电子记录本的帮助<br></font></td></tr>
+<p class="intro">
+ELOG &#29992;&#20110;&#23384;&#20648;&#26085;&#24535;&#26465;&#30446;&#21450;&#20854;&#38468;&#20214;&#65292;&#24182;&#21487;&#36890;&#36807;&#32593;&#39029;&#27983;&#35272;&#22120;&#35775;&#38382;&#12290;&#19968;&#21488;&#26381;&#21153;&#22120;&#21487;&#20197;&#25176;&#31649;&#22810;&#20010;&#26085;&#24535;&#65292;&#36825;&#20123;&#26085;&#24535;&#21487;&#20197;&#20998;&#32452;&#31649;&#29702;&#65292;&#24182;&#20197;&#26631;&#31614;&#39029;&#30340;&#24418;&#24335;&#26174;&#31034;&#22312;&#39029;&#38754;&#39030;&#37096;&#12290;
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>
-电子记录本 (The Electronic Logbook, <i>ELog</i>) 可用于通过 Web 页面进行信息的存储和查找。根据配置文件， Elog 系统可以提供一个或多个 <i>记录本 (logbooks) </i>，它们分别保存在服务器的独立位置上。
-<p></td></tr>
+<section>
+  <h2>&#38405;&#35835;&#26465;&#30446;</h2>
+  <dl>
+    <dt>&#21015;&#34920;</dt>
+    <dd>&#26085;&#24535;&#30340;&#36215;&#22987;&#39029;&#21015;&#20986;&#26368;&#26032;&#30340;&#26465;&#30446;&#12290;&#28857;&#20987;&#26576;&#20010;&#26465;&#30446;&#21487;&#26597;&#30475;&#20854;&#23436;&#25972;&#20869;&#23481;&#21644;&#38468;&#20214;&#12290;</dd>
+    <dt>&#20840;&#25991;, &#25688;&#35201;, &#20027;&#39064;</dt>
+    <dd>&#20197;&#19981;&#21516;&#26041;&#24335;&#26174;&#31034;&#21015;&#34920;&#65306;&#26174;&#31034;&#27599;&#20010;&#26465;&#30446;&#30340;&#23436;&#25972;&#25991;&#26412;&#12289;&#27599;&#20010;&#26465;&#30446;&#21482;&#21344;&#19968;&#34892;&#65292;&#25110;&#23558;&#22238;&#22797;&#32553;&#36827;&#26174;&#31034;&#22312;&#25152;&#22238;&#22797;&#30340;&#26465;&#30446;&#19979;&#26041;&#12290;</dd>
+    <dt>&#27983;&#35272;</dt>
+    <dd>&#26597;&#30475;&#21333;&#20010;&#26465;&#30446;&#26102;&#65292;&#21487;&#20351;&#29992;&#31661;&#22836;&#25353;&#38062;&#36339;&#36716;&#21040;&#31532;&#19968;&#26465;&#12289;&#19978;&#19968;&#26465;&#12289;&#19979;&#19968;&#26465;&#21644;&#26368;&#21518;&#19968;&#26465;&#26465;&#30446;&#12290;</dd>
+    <dt>&#24555;&#36895;&#31579;&#36873;</dt>
+    <dd>&#22914;&#26524;&#26085;&#24535;&#35774;&#32622;&#20102;&#24555;&#36895;&#31579;&#36873;&#65292;&#21015;&#34920;&#19978;&#26041;&#30340;&#23383;&#27573;&#21487;&#31435;&#21363;&#31579;&#36873;&#21015;&#34920;&#65292;&#20363;&#22914;&#21482;&#26174;&#31034;&#26368;&#36817;&#19968;&#21608;&#25110;&#26576;&#19968;&#31867;&#22411;&#30340;&#26465;&#30446;&#12290;</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFFF><b>内容摘要</b></font></td></tr>
+<section>
+  <h2>&#25776;&#20889;&#26465;&#30446;</h2>
+  <dl>
+    <dt>&#26032;&#24314;</dt>
+    <dd>&#21019;&#24314;&#26032;&#26465;&#30446;&#12290;&#26631;&#26377; <b>*</b> &#30340;&#23383;&#27573;&#20026;&#24517;&#22635;&#39033;&#12290;</dd>
+    <dt>&#22238;&#22797;</dt>
+    <dd>&#20026;&#24403;&#21069;&#26174;&#31034;&#30340;&#26465;&#30446;&#21019;&#24314;&#22238;&#22797;&#65292;&#31867;&#20284;&#20110;&#22238;&#22797;&#30005;&#23376;&#37038;&#20214;&#12290;&#22238;&#22797;&#20250;&#38142;&#25509;&#21040;&#21407;&#22987;&#26465;&#30446;&#12290;</dd>
+    <dt>&#32534;&#36753;</dt>
+    <dd>&#20462;&#25913;&#24050;&#26377;&#26465;&#30446;&#65288;&#22914;&#26524;&#26085;&#24535;&#20801;&#35768;&#65289;&#12290;</dd>
+    <dt>&#37325;&#22797;</dt>
+    <dd>&#20197;&#24403;&#21069;&#26174;&#31034;&#26465;&#30446;&#30340;&#23646;&#24615;&#21644;&#25991;&#26412;&#20026;&#22522;&#30784;&#21019;&#24314;&#26032;&#26465;&#30446;&#12290;</dd>
+    <dt>&#38468;&#20214;</dt>
+    <dd>&#20351;&#29992;&#8220;&#19978;&#36733;&#8221;&#25353;&#38062;&#65292;&#25110;&#23558;&#25991;&#20214;&#25302;&#21040;&#32534;&#36753;&#34920;&#21333;&#19978;&#21363;&#21487;&#28155;&#21152;&#25991;&#20214;&#12290;&#22270;&#29255;&#20250;&#26174;&#31034;&#32553;&#30053;&#22270;&#12290;</dd>
+    <dt>&#25991;&#26412;&#26684;&#24335;</dt>
+    <dd>&#26681;&#25454;&#26085;&#24535;&#30340;&#35774;&#32622;&#65292;&#25991;&#26412;&#21487;&#20197;&#20351;&#29992;&#32431;&#25991;&#26412;&#12289;<a href="?cmd=HelpMarkdown">Markdown</a>&#12289;<a href="?cmd=HelpELCode">ELCode</a> &#25110; HTML &#32534;&#36753;&#22120;&#32534;&#20889;&#12290;&#25991;&#26412;&#26694;&#19978;&#26041;&#30340;&#25353;&#38062;&#21487;&#24110;&#21161;&#35774;&#32622;&#26684;&#24335;&#65292;<b>&#39044;&#35272;</b> &#21487;&#22312;&#25552;&#20132;&#21069;&#26597;&#30475;&#25928;&#26524;&#12290;</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>
-默认情况下，显示的是记录本的最新记录。点击某条记录即可显示该记录的全部内容。
-可以通过点击浏览按钮分别查看第一条、前一条、后一条和最后一条记录。<p>
+<section>
+  <h2>&#26597;&#25214;&#26465;&#30446;</h2>
+  <dl>
+    <dt>&#26597;&#25214;</dt>
+    <dd>&#25171;&#24320;&#25628;&#32034;&#39029;&#38754;&#12290;&#27599;&#20010;&#24050;&#22635;&#20889;&#30340;&#23383;&#27573;&#37117;&#26159;&#19968;&#20010;&#26465;&#20214;&#65292;&#26465;&#30446;&#24517;&#39035;&#28385;&#36275;&#25152;&#26377;&#26465;&#20214;&#12290;&#25152;&#26377;&#23383;&#27573;&#37117;&#20026;&#31354;&#26102;&#65292;&#26174;&#31034;&#20840;&#37096;&#26465;&#30446;&#12290;&#25991;&#26412;&#23383;&#27573;&#25903;&#25345;<a href="https://en.wikipedia.org/wiki/Regular_expression">&#27491;&#21017;&#34920;&#36798;&#24335;</a>&#65292;&#22240;&#27492; <code>&#26463;&#27969;|&#30913;&#38081;</code> &#21487;&#26597;&#25214;&#21253;&#21547;&#20854;&#20013;&#20219;&#19968;&#35789;&#35821;&#30340;&#26465;&#30446;&#12290;</dd>
+    <dt>&#36873;&#25321;</dt>
+    <dd>&#22312;&#21015;&#34920;&#20013;&#26174;&#31034;&#22797;&#36873;&#26694;&#65292;&#20197;&#20415;&#19968;&#27425;&#32534;&#36753;&#12289;&#21024;&#38500;&#12289;&#25335;&#36125;&#25110;&#31227;&#21160;&#22810;&#20010;&#26465;&#30446;&#65288;&#22914;&#26524;&#26085;&#24535;&#20801;&#35768;&#65289;&#12290;</dd>
+    <dt>RSS &#35746;&#38405;</dt>
+    <dd>&#26085;&#24535;&#30340;&#26032;&#26465;&#30446;&#20197;&#26032;&#38395;&#35746;&#38405;&#28304;&#30340;&#24418;&#24335;&#25552;&#20379;&#65292;&#22320;&#22336;&#20026;&#26085;&#24535;&#22320;&#22336;&#19979;&#30340; <code>elog.rdf</code>&#12290;</dd>
+  </dl>
+</section>
 
-<b>新建</b> 按钮用于创建新的记录。如果在配置文件中设置允许修改，则<b>编辑</b>
-按钮可用于编辑一条已经存在的记录。<b>回复</b> 按钮用于对一条已存在的记录创建一个回复，和回复电子邮件类似。<p>
+<section>
+  <h2>&#37197;&#32622;</h2>
+  <p>&#27599;&#20010;&#26085;&#24535;&#37117;&#22312;&#26381;&#21153;&#22120;&#19978;&#30340; <code>elogd.cfg</code> &#25991;&#20214;&#20013;&#36827;&#34892;&#37197;&#32622;&#12290;&#21487;&#20197;&#30452;&#25509;&#22312;&#25991;&#26723;&#65288;&#33521;&#25991;&#65289;&#20013;&#26597;&#25214;&#36873;&#39033;&#65306;</p>
 
-<b>查找</b> 按钮用于打开查询页面，此页面根据过滤条件显示记录本中的记录。每一个非空的输入都是一个额外的过滤条件，它和其它的条件是“和”(AND) 的关系。如果没有选择过滤条件，则显示记录本中的所有记录。</p>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="&#36873;&#39033;&#21517;&#31216;&#65292;&#20363;&#22914; Attributes&#12289;Quick filter&#12289;Theme" aria-label="&#36873;&#39033;&#21517;&#31216;">
+    <button type="submit">&#26597;&#25214;</button>
+  </form>
+  <p class="hint">&#25171;&#24320;&#25991;&#26723;&#24182;&#25628;&#32034;&#35813;&#36873;&#39033;&#12290;<a href="https://elog.psi.ch/elog/config-az.html">&#36873;&#39033;&#32034;&#24341; A&ndash;Z</a>&#21015;&#20986;&#20102;&#25152;&#26377;&#36873;&#39033;&#12290;</p>
 
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>elogd.cfg &#35821;&#27861;</b><small>&#34920;&#31034;&#27861;&#20197;&#21450;&#22914;&#20309;&#25214;&#21040;&#36873;&#39033;</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>&#20840;&#23616;&#36873;&#39033;</b><small>&#31471;&#21475;&#12289;URL&#12289;SSL&#12289;&#35821;&#35328;&#31561;</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>&#26085;&#24535;&#32452;</b><small>&#32452;&#12289;&#39030;&#32423;&#32452;&#21644;&#26631;&#31614;&#39029;</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>&#36890;&#29992;&#26085;&#24535;&#36873;&#39033;</b><small>&#33756;&#21333;&#12289;&#39029;&#38754;&#12289;&#24110;&#21161;&#12289;&#25991;&#26412;</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>&#23646;&#24615;</b><small>&#23383;&#27573;&#12289;&#36873;&#39033;&#12289;&#24517;&#22635;&#20540;</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>&#26465;&#20214;&#23646;&#24615;</b><small>&#20381;&#36182;&#20110;&#20854;&#20182;&#23383;&#27573;&#30340;&#23383;&#27573;</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>&#26367;&#25442;&#19982;&#26684;&#24335;&#21270;</b><small>&#39044;&#35774;&#20540;&#12289;$ &#21464;&#37327;&#12289;&#26085;&#26399;&#26684;&#24335;</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>&#21015;&#34920;&#12289;&#25628;&#32034;&#19982;&#27983;&#35272;</b><small>&#21015;&#34920;&#26174;&#31034;&#12289;&#24555;&#36895;&#31579;&#36873;&#12289;&#26597;&#25214;</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>&#26465;&#30446;&#19982;&#38468;&#20214;</b><small>&#32534;&#36753;&#12289;&#23383;&#31526;&#32534;&#30721;&#12289;&#32553;&#30053;&#22270;</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>&#35775;&#38382;&#25511;&#21046;</b><small>&#23494;&#30721;&#12289;&#29992;&#25143;&#12289;&#35775;&#23458;&#35775;&#38382;</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>&#30005;&#23376;&#37038;&#20214;&#36890;&#30693;</b><small>SMTP&#12289;&#25910;&#20214;&#20154;&#12289;&#37038;&#20214;&#20869;&#23481;</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>&#20027;&#39064;</b><small>&#39068;&#33394;&#12289;CSS&#12289;&#22270;&#26631;</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>&#38236;&#20687;</b><small>&#22312;&#26381;&#21153;&#22120;&#20043;&#38388;&#21516;&#27493;&#26085;&#24535;</small></a>
+  </div>
+</section>
 
-</td></tr>
+<section>
+  <h2>&#26356;&#22810;&#20449;&#24687;</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>&#29992;&#25143;&#25351;&#21335;</b><small>&#20351;&#29992; ELOG &#21450; elog &#21629;&#20196;&#34892;&#23458;&#25143;&#31471;</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>&#31649;&#29702;&#21592;&#25351;&#21335;</b><small>&#23433;&#35013;&#21644;&#36816;&#34892;&#26381;&#21153;&#22120;</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>&#24120;&#35265;&#38382;&#39064;</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>&#35770;&#22363;</b><small>&#38382;&#39064;&#19982;&#35752;&#35770;</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>更多信息</b></font></td></tr>
+</main>
 
-<tr><td bgcolor=#FFFFFF><br>
-更详细内容，尤其是关于 Elog 的配置方法，请参见 
-<A HREF="http://elog.psi.ch/elog">ELOG 主页</A>.<P>
+<footer>
+  <div class="inner">
+    <span>ELOG &#20316;&#32773;&#65306;<a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>&#65292;<a href="https://www.psi.ch">Paul Scherrer Institute</a>&#65292;&#29790;&#22763;</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-</td></tr></table></td></tr></table>
-
-<hr>
-<address>
-作者：<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001； 
-中文翻译：<a href="http://www.livejournal.com/users/exaos/"> 李霞</a>，
-2005年10月9日
-</address>
-
-</body></html>
+</body>
+</html>

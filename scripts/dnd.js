@@ -97,96 +97,120 @@ function $id(id) {
    return document.getElementById(id);
 }
 
-var uploading_dropped_files = false;
+// Upload files as elog attachments. The server answers with the full edit
+// page, from which the new attachments are taken. They are added to the
+// attachment section of the current page, then callback(list) is called
+// with a list of {src, thumb, name} of the new attachments. If the upload
+// failed, error_callback(message) is called, or the message is shown if
+// there is no error_callback.
+function elogUploadFiles(files, callback, error_callback) {
+   if (!files || files.length == 0)
+      return;
 
-// upload file(s) after thei have been dropped
-function upload(files) {
-   var formData = (!!window.FormData) ? new FormData() : null;
-   
+   var first_attachment = parent.next_attachment;
+
+   var formData = new FormData();
+
    // add all the other attachments that were previously added
-   $( "input[name^='attachment']" ).each(function(idx, el) {
-                                         formData.append($(el).attr('name'), $(el).attr('value'));
-                                         });
-   
-   formData.append('drop-count', files.length);        // number of files dropped that should be sent
-   for (var i = 0; i < files.length; i++) {
-      if (!!window.FormData) {
-         formData.append('next_attachment', parent.next_attachment);
-         formData.append('encoding', "HTML");
-         formData.append('attfile', files[i]);
-         
-         parent.next_attachment += 1;
-      }
-   }
-   
-   formData.append('cmd', "Upload");          // Command for server to recognize this as an file upload
-   
-   formData.append('Author', $("input[name^='Author']").attr('value')); // Other attributes missing should be fine, but author is needed 
+   document.querySelectorAll("input[name^='attachment']").forEach(function (el) {
+      formData.append(el.name, el.value);
+   });
 
-   if (!!window.FormData) {
-      var URL = 'upload.html?next_attachment=' + parent.next_attachment;
-      
-      // set the flag so the chkupload validator doesn't trigger
-      uploading_dropped_files = true;
-      
-      var submiter = $("input[value='Upload']");
-      var fileinput = $("input[type='File']");
-      
-      // If we are uploading drag&drop files then ignore the validator
-      submiter.on("click", function(e) {
-                  if(uploading_dropped_files == false) {
-                  return chkupload();
-                  }
-                  return true;
-                  });
-      
-      // We have finished uploading drag&drop files
-      uploading_dropped_files = false;
-      
-      $.ajax({
-             xhr: function()
-             {
-             var xhr = new window.XMLHttpRequest();
-             
-             // Start the progress bar
-             progressJs().start();
-             
-             //Upload progress
-             xhr.upload.addEventListener("progress", function(evt){
-                                         if (evt.lengthComputable) {
-                                         var percentComplete = evt.loaded / evt.total;
-                                         //Update the progress bar
-                                         progressJs().set(percentComplete);
-                                         }
-                                         }, false);
-             
-             return xhr;
-             },
-             contentType: false,
-             processData: false,
-             type: 'POST',
-             url: URL,
-             data: formData,
-             success: function(data) {
-             // End the progress bar
-             progressJs().end();
-             
-             var attch = $(".attachment", $(data));
-             var attch_upload = $("#attachment_upload", $(data));
-             
-             // add the new attachments to the current page
-             $("#attachment_upload").before(attch.slice(-files.length));
-             
-             // replace the attachment upload section
-             $("#attachment_upload").replaceWith(attch_upload);
-             },
-             fail: function() {
-             // End the progress bar
-             progressJs().end();
-             console.log("Error uploading files...");
-             }
-             });
+   formData.append('drop-count', files.length);
+   for (var i = 0; i < files.length; i++) {
+      formData.append('next_attachment', parent.next_attachment);
+      formData.append('encoding', "HTML");
+      formData.append('attfile', files[i]);
+      parent.next_attachment += 1;
    }
+
+   // command for the server to recognize this as a file upload
+   formData.append('cmd', "Upload");
+
+   // other attributes may be missing, but the author is needed
+   var author = document.querySelector("input[name^='Author']");
+   if (author)
+      formData.append('Author', author.value);
+
+   var failed = function (message) {
+      progressJs().end();
+      // the attachments were not added, so their numbers are free again
+      parent.next_attachment = first_attachment;
+      if (!message)
+         message = "Error uploading files" + (xhr.status ? " (HTTP " + xhr.status + ")" : "");
+      console.log(message);
+      if (error_callback)
+         error_callback(message);
+      else
+         alert(message);
+   };
+
+   var xhr = new XMLHttpRequest();
+   progressJs().start();
+   xhr.upload.addEventListener("progress", function (evt) {
+      if (evt.lengthComputable)
+         progressJs().set(100 * evt.loaded / evt.total);
+   });
+   xhr.onerror = function () {
+      failed("");
+   };
+   xhr.onload = function () {
+      if (xhr.status != 200) {
+         failed("");
+         return;
+      }
+
+      var doc = new DOMParser().parseFromString(xhr.responseText, "text/html");
+
+      // without an upload section, the answer is the login page (guests may
+      // not upload) or an error page
+      if (!doc.getElementById("attachment_upload")) {
+         var err = doc.querySelector(".errormsg");
+         if (doc.querySelector("input[name='uname']"))
+            failed(window.elogUploadText && elogUploadText.login ? elogUploadText.login : "Please login");
+         else
+            failed(err ? err.textContent.trim() : "");
+         return;
+      }
+
+      // the last attachment sections of the returned page are the new ones
+      var all = doc.querySelectorAll(".attachment");
+      var attch = Array.prototype.slice.call(all, Math.max(0, all.length - files.length));
+
+      var list = [];
+      attch.forEach(function (a) {
+         a.querySelectorAll("input").forEach(function (input) {
+            var src = input.defaultValue;
+            if (!src || src === "Delete")
+               return;
+            // the server prepends 14 characters (date/time) to the file name
+            list.push({src: src, thumb: input.alt || src, name: src.slice(14)});
+         });
+      });
+
+      // add the new attachments to the current page and replace the
+      // upload section by the new one, which has the next attachment number
+      var upload = document.getElementById("attachment_upload");
+      var new_upload = doc.getElementById("attachment_upload");
+      if (upload) {
+         attch.forEach(function (a) {
+            upload.parentNode.insertBefore(document.importNode(a, true), upload);
+         });
+         if (new_upload)
+            upload.parentNode.replaceChild(document.importNode(new_upload, true), upload);
+      }
+
+      progressJs().end();
+      if (callback)
+         callback(list);
+   };
+   xhr.open("POST", 'upload.html?next_attachment=' + parent.next_attachment);
+   xhr.send(formData);
+}
+
+// upload file(s) after they have been dropped
+function upload(files) {
+   elogUploadFiles(files);
 }
 
 function dragover(e)

@@ -226,41 +226,23 @@ function elKeyPress(evt)
 
 function browse(evt)
 {
+   // Ctrl+Home/End/PageUp/PageDown: first, last, previous, next entry
    evt = (evt) ? evt : window.event;
-   var unicode = evt.charCode ? evt.charCode : evt.keyCode;
-   var actualkey = String.fromCharCode(unicode);
 
-   if (evt.ctrlKey && !evt.altKey) {
+   if (!evt.ctrlKey || evt.altKey || evt.shiftKey || evt.metaKey)
+      return true;
 
-      if (browser == 'MSIE') {
-         if (unicode == 10)
-            unicode = 13;
-         else   
-            unicode += 96;
-         actualkey = String.fromCharCode(unicode);
-      }
+   // keep the keys for moving the cursor in text fields
+   var t = evt.target;
+   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))
+      return true;
 
-      if (actualkey == "$") {
-         // home
-         window.location.href = "?cmd_first.x=1";
-         return false;
-      }
-      if (actualkey == "#") {
-         // end
-         window.location.href = "?cmd_last.x=1";
-         return false;
-      }
-      if (actualkey == "!") {
-         // page up
-         window.location.href = "?cmd_previous.x=1";
-         return false;
-      }
-      if (actualkey == "\"") {
-         // page down
-         window.location.href = "?cmd_next.x=1";
-         return false;
-      }
-   }
-   
-   return true;
+   var cmd = {Home: "cmd_first", End: "cmd_last", PageUp: "cmd_previous", PageDown: "cmd_next"}[evt.key];
+   if (!cmd)
+      return true;
+
+   if (evt.preventDefault)
+      evt.preventDefault();
+   window.location.href = "?" + cmd + ".x=1";
+   return false;
 }

@@ -54,12 +54,10 @@ AUTH_LIBS=(-lldap -llber -lkrb5 -lpam)
 
 # --- Compile elogd (only when a source file changed) ---------------------------
 
-# git-revision.h is generated next to the objects so the source tree stays clean.
-if [[ -d "${ELOG_SRC}/.git" ]]; then
-    (cd "${ELOG_SRC}" && ./makegit) > "${WORK_DIR}/git-revision.h.tmp"
-else
-    echo '#define GIT_REVISION "unknown"' > "${WORK_DIR}/git-revision.h.tmp"
-fi
+# git-revision.h is generated next to the objects so the source tree stays clean, with the
+# same content as cmake/git-revision.cmake writes (CMake is not needed to build the app).
+revision="$(git -C "${ELOG_SRC}" log -n 1 --pretty=format:'%ad - %h' --date=short 2>/dev/null || true)"
+echo "#define GIT_REVISION \"${revision}\"" > "${WORK_DIR}/git-revision.h.tmp"
 if ! cmp -s "${WORK_DIR}/git-revision.h.tmp" "${WORK_DIR}/git-revision.h"; then
     mv "${WORK_DIR}/git-revision.h.tmp" "${WORK_DIR}/git-revision.h"
 else
@@ -69,6 +67,8 @@ fi
 SOURCES=(
     "${ELOG_SRC}/src/elogd.cxx"
     "${ELOG_SRC}/src/elog-image.cxx"
+    "${ELOG_SRC}/src/markdown.cxx"
+    "${ELOG_SRC}/src/strlcpy.cxx"
     "${ELOG_SRC}/src/auth.cxx"
     "${ELOG_SRC}/src/history.cxx"
     "${ELOG_SRC}/src/crypt.cxx"
@@ -77,7 +77,7 @@ SOURCES=(
 
 needs_build=0
 [[ -f "${WORK_DIR}/elogd" ]] || needs_build=1
-for file in "${SOURCES[@]}" "${ELOG_SRC}/src/elogd.h" "${ELOG_SRC}/src/history.h" "${ELOG_SRC}/src/elog-image.h" "${WORK_DIR}/git-revision.h" "$0"; do
+for file in "${SOURCES[@]}" "${ELOG_SRC}/src/elogd.h" "${ELOG_SRC}/src/history.h" "${ELOG_SRC}/src/elog-image.h" "${ELOG_SRC}/src/markdown.h" "${ELOG_SRC}/src/strlcpy.h" "${WORK_DIR}/git-revision.h" "$0"; do
     [[ "${file}" -nt "${WORK_DIR}/elogd" ]] && needs_build=1
 done
 

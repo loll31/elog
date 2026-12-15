@@ -2,9 +2,10 @@
 """Run basic normal-workflow and security checks against an isolated loopback daemon.
 
 Usage: python3 tests/security_server.py /path/to/build
-Build with BUILD_SECURITY_TESTS=ON; sanitizer builds are recommended.
+Works with a normal build; a build with -DUSE_ASAN=ON also finds memory errors.
 """
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -30,6 +31,47 @@ def check(condition, name):
     print("PASS:", name, flush=True)
 
 
+def sha256_crypt(key, salt=b""):
+    """SHA-256-crypt ($5$) as in src/crypt.cxx, returns the hash without "$5$<salt>$"."""
+    key = key.encode()
+    salt = salt[:16]
+    b = hashlib.sha256(key + salt + key).digest()
+    a = hashlib.sha256(key + salt)
+    a.update((b * (len(key) // 32 + 1))[:len(key)])
+    n = len(key)
+    while n:
+        a.update(b if n & 1 else key)
+        n >>= 1
+    a = a.digest()
+    p = hashlib.sha256(key * len(key)).digest()
+    p = (p * (len(key) // 32 + 1))[:len(key)]
+    t = hashlib.sha256(salt * (16 + a[0])).digest()
+    t = (t * (len(salt) // 32 + 1))[:len(salt)]
+    for i in range(5000):
+        c = hashlib.sha256()
+        c.update(p if i & 1 else a)
+        if i % 3:
+            c.update(t)
+        if i % 7:
+            c.update(p)
+        c.update(a if i & 1 else p)
+        a = c.digest()
+    chars = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    out = ""
+    def b64(b2, b1, b0, n):
+        nonlocal out
+        w = (b2 << 16) | (b1 << 8) | b0
+        for _ in range(n):
+            out += chars[w & 63]
+            w >>= 6
+    order = [(0, 10, 20), (21, 1, 11), (12, 22, 2), (3, 13, 23), (24, 4, 14), (15, 25, 5),
+             (6, 16, 26), (27, 7, 17), (18, 28, 8), (9, 19, 29)]
+    for i, j, k in order:
+        b64(a[i], a[j], a[k], 4)
+    b64(0, a[31], a[30], 3)
+    return out
+
+
 def multipart(fields, files=()):
     boundary = "elog-security-boundary-12345"
     parts = []
@@ -45,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix="elog-security-") as temp:
     books = directory / "logbooks"
     books.mkdir()
     users = directory / "users.xml"
-    hashed = subprocess.check_output([str(BUILD / "elogd_security_tests"), "--hash", "test-password"], text=True).strip()
+    hashed = sha256_crypt("test-password")
     def account(name, inactive, pending=""):
         return f'<user><name>{name}</name><password encoding="SHA256">{hashed}</password><full_name>{name}</full_name><email>test@example.invalid</email><inactive>{inactive}</inactive>{pending}</user>'
     users.write_text('<?xml version="1.0"?><list>' + account('admin', 0) + account('disabled', 1) + account('pending', 123456, '<activation_code>123456</activation_code>') + '</list>')
@@ -131,9 +173,16 @@ Hosts deny = 127.0.0.1
         check(request('/public/elog.css')[0] == 200, 'static file includes clickjacking header')
         check(request('/protected/')[0] == 200, 'login page available')
         status, headers, body = request('/protected/', [('uname', 'admin'), ('upassword', 'test-password')])
-        match = re.search(r'sid=([0-9a-f]{30})', headers.get('Set-Cookie', ''))
+        match = re.search(r'sid=([0-9A-Fa-f]{16,})', headers.get('Set-Cookie', ''))
         check(status == 302 and match is not None, 'password login works')
         cookie = 'sid=' + match.group(1)
+        for target in ['https://example.invalid/', '//example.invalid/', '/\\example.invalid/', 'javascript:alert(1)']:
+            status, headers, body = request('/protected/', [('uname', 'admin'), ('upassword', 'test-password'), ('redir', target)])
+            location = headers.get('Location', '')
+            check(status == 302 and 'example.invalid' not in location and 'javascript' not in location,
+                  'login does not redirect to ' + target)
+        status, headers, body = request('/protected/', [('uname', 'admin'), ('upassword', 'test-password'), ('redir', '?cmd=Config')])
+        check(headers.get('Location', '').endswith('/protected/?cmd=Config'), 'login redirects within the server')
         check(request('/protected/?cmd=Config', cookie=cookie)[0] == 200, 'authenticated configuration page works')
         status, headers, body = request('/public/', [('notignore', '1')], [('csvfile', 'input.csv', b'csv-success\r\n')])
         check('1 entries successfully imported' in body, 'CSV import works')
@@ -144,7 +193,14 @@ Hosts deny = 127.0.0.1
             status, headers, body = request('/public/', [('cmd', 'Preview'), ('Subject', 'preview'), ('encoding', encoding), ('Text', 'Basic preview :)')])
             check(status == 200, 'entry preview works for ' + encoding)
         status, headers, body = request('/public/', [('cmd', 'Preview'), ('Subject', 'table'), ('encoding', 'ELCode'), ('Text', '[table border="1" cellpadding="20" width=75%]cell[/table]')])
-        check('<table border="1" cellpadding="20" width="75%">' in body, 'table formatting preserved')
+        check('<table border="1" cellpadding="20" width=75%>' in body, 'table formatting preserved')
+        for attrib in ['border=1 onmouseover=alert(1)', 'border=1 /OnClick = alert(1)', 'border="1><script>alert(1)</script>']:
+            status, headers, body = request('/public/', [('cmd', 'Preview'), ('Subject', 'table'), ('encoding', 'ELCode'), ('Text', f'[table {attrib}]cell[/table]')])
+            tables = ' '.join(re.findall(r'<table[^>]*>', body, re.I))
+            check(status == 200 and not re.search(r'\bon\w+\s*=', tables, re.I) and '<script>alert(1)' not in body,
+                  'unsafe table attributes dropped: ' + attrib)
+        status, headers, body = request('/public/?cmd=New&js=https://example.invalid/x.js')
+        check(status == 200 and 'example.invalid' not in body, 'no foreign script through the js parameter')
         binary = b'\x00binary attachment\x00end'
         request('/public/', [('cmd', 'Upload')], [('attfile', 'example.txt', binary)])
         found = list(books.rglob('*example.txt'))

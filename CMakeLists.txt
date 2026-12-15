@@ -11,6 +11,7 @@ option(USE_SSL  "Use OpenSSL library for https" ON)
 option(USE_KRB5 "Use Kerberos library for authentication" OFF)
 option(USE_LDAP "Use LDAP library for authentication" OFF)
 option(USE_PAM  "Use PAM library for authentication" OFF)
+option(USE_ASAN "Compile with the address sanitizer to find memory errors" OFF)
 
 # install directory: programs in <prefix>/bin and sbin, data in <prefix>/elog
 if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
@@ -43,9 +44,13 @@ if (WIN32)
   add_link_options(-static -static-libgcc -static-libstdc++)
 endif()
 
-# optional address sanitizer, outcomment to turn on
-#add_compile_options(-fsanitize=address)
-#add_link_options(-fsanitize=address)
+# optional address sanitizer: cmake -DUSE_ASAN=ON, best in a separate build
+# directory. Errors are printed to stderr; with ASAN_OPTIONS=halt_on_error=0
+# elogd continues after an error and reports further ones.
+if (USE_ASAN)
+  add_compile_options(-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer -g)
+  add_link_options(-fsanitize=address)
+endif()
 
 # find git
 find_package(Git)
@@ -87,18 +92,18 @@ if (USE_PAM)
   include_directories(${PAM_INCLUDE_DIR})
 endif (USE_PAM)
 
-set(GIT_REVISION_TMP ${GIT_REVISION}.tmp)
-
+# src/git-revision.h with the date and hash of the last commit, updated on
+# every build, see cmake/git-revision.cmake
 add_custom_target(git_revision_h
-  COMMAND ${CMAKE_SOURCE_DIR}/makegit > ${GIT_REVISION_TMP}
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GIT_REVISION_TMP} ${GIT_REVISION}
-  COMMAND ${CMAKE_COMMAND} -E remove ${GIT_REVISION_TMP}
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/src/
+  COMMAND ${CMAKE_COMMAND} -DELOG_ROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/git-revision.cmake
+  BYPRODUCTS ${GIT_REVISION}
+  VERBATIM
 )
 
 add_executable(elogd 
   ${CMAKE_SOURCE_DIR}/src/elogd.cxx
   ${CMAKE_SOURCE_DIR}/src/elog-image.cxx
+  ${CMAKE_SOURCE_DIR}/src/markdown.cxx
   ${CMAKE_SOURCE_DIR}/src/auth.cxx
   ${CMAKE_SOURCE_DIR}/src/history.cxx
   ${CMAKE_SOURCE_DIR}/mxml/mxml.cxx
@@ -111,11 +116,6 @@ add_executable(elog
   ${CMAKE_SOURCE_DIR}/src/crypt.cxx
   ${CMAKE_SOURCE_DIR}/src/strlcpy.cxx
 )
-
-# elconv converts old logbook files, it uses Unix network functions
-if (NOT WIN32)
-  add_executable(elconv ${CMAKE_SOURCE_DIR}/src/elconv.cxx)
-endif()
 
 # "make loc" (or "cmake --build build --target loc") adds new strings from
 # elogd.cxx to all language files in resources/. locext has to run on the
@@ -133,6 +133,27 @@ if (NOT CMAKE_CROSSCOMPILING)
     COMMENT "Updating language files in resources/"
   )
 endif()
+
+# "make helppages" (or "cmake --build build --target helppages") creates the help pages
+# resources/eloghelp_*.html of all languages from helpgen/, see
+# helpgen/make_help.py
+find_program(PYTHON3_EXECUTABLE NAMES python3 python)
+if (PYTHON3_EXECUTABLE)
+  add_custom_target(helppages
+    COMMAND ${PYTHON3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/helpgen/make_help.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    COMMENT "Creating help pages in resources/"
+  )
+endif()
+
+# "make docs" (or "cmake --build build --target docs") creates the HTML
+# documentation from mkdocs/ in mkdocs/site and the PDF in mkdocs/site/pdf
+# with MkDocs, see cmake/docs.cmake
+add_custom_target(docs
+  COMMAND ${CMAKE_COMMAND} -DELOG_ROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/docs.cmake
+  VERBATIM
+  USES_TERMINAL
+)
 
 if (WIN32)
 target_sources(elogd PRIVATE
@@ -169,10 +190,6 @@ install(TARGETS elog DESTINATION bin)
 install(TARGETS elogd DESTINATION sbin)
 install(FILES ${CMAKE_SOURCE_DIR}/man/elog.1 DESTINATION man/man1)
 install(FILES ${CMAKE_SOURCE_DIR}/man/elogd.8 DESTINATION man/man8)
-if (NOT WIN32)
-  install(TARGETS elconv DESTINATION bin)
-  install(FILES ${CMAKE_SOURCE_DIR}/man/elconv.1 DESTINATION man/man1)
-endif()
 
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
                   ${CMAKE_SOURCE_DIR}/resources
@@ -184,6 +201,39 @@ install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
 install(FILES ${CMAKE_SOURCE_DIR}/logbooks/demo/2001/011108a.log
         DESTINATION elog/logbooks/demo/2001)
 install(FILES ${CMAKE_SOURCE_DIR}/elogd.cfg.example DESTINATION elog)
+
+# update the web files of a running server whose files are elsewhere, with
+#   cmake -S . -B build -DELOG_SERVER_DIR=/srv/elogs
+#   cd build; sudo make install-server
+# (or "sudo cmake --install build --component server"). This copies only
+# scripts/, resources/ and themes/ into ELOG_SERVER_DIR, leaving the
+# configuration, logbooks and the systemd service alone. A full
+# "make install" does not include it.
+set(ELOG_SERVER_DIR "" CACHE PATH "Directory of a running elogd, updated by \"make install-server\"")
+if (ELOG_SERVER_DIR)
+  add_custom_target(install-server
+    COMMAND ${CMAKE_COMMAND} --install ${CMAKE_BINARY_DIR} --component server
+    COMMENT "Updating the web files in ${ELOG_SERVER_DIR}"
+    VERBATIM
+  )
+else()
+  add_custom_target(install-server
+    COMMAND ${CMAKE_COMMAND} -E echo "Set the directory of the server first: cmake -DELOG_SERVER_DIR=<dir> .."
+    COMMAND ${CMAKE_COMMAND} -E false
+    VERBATIM
+  )
+endif()
+if (ELOG_SERVER_DIR)
+  install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
+                    ${CMAKE_SOURCE_DIR}/resources
+                    ${CMAKE_SOURCE_DIR}/themes
+          DESTINATION ${ELOG_SERVER_DIR}
+          COMPONENT server
+          EXCLUDE_FROM_ALL
+          MESSAGE_NEVER
+          PATTERN ".DS_Store" EXCLUDE
+          PATTERN "*~" EXCLUDE)
+endif()
 
 # scripts run after installation and before removal
 configure_file(${CMAKE_SOURCE_DIR}/packaging/postinst.in ${CMAKE_BINARY_DIR}/packaging/postinst @ONLY)
@@ -220,6 +270,7 @@ endif()
 # - on Linux: a Debian package (if dpkg is installed), an RPM package (if
 #   rpmbuild is installed) and a source archive elog-<version>-Source.tar.gz
 # - for Windows (MinGW-w64): the installer elog<version>.exe with NSIS
+# - on macOS: all of the above in build/dist, see packaging/dist-*.sh
 
 set(CPACK_PACKAGE_NAME "elog")
 set(CPACK_PACKAGE_VERSION ${ELOG_VERSION})
@@ -239,7 +290,7 @@ set(CPACK_STRIP_FILES ON)
 set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
 set(CPACK_RPM_PACKAGE_RELEASE ${ELOG_RELEASE})
 set(CPACK_RPM_PACKAGE_RELEASE_DIST ON)
-set(CPACK_RPM_PACKAGE_LICENSE "GPLv2")
+set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
 set(CPACK_RPM_PACKAGE_GROUP "Applications/Internet")
 set(CPACK_RPM_PACKAGE_URL ${CPACK_PACKAGE_HOMEPAGE_URL})
 set(CPACK_RPM_PACKAGE_DESCRIPTION ${CPACK_PACKAGE_DESCRIPTION})
@@ -264,9 +315,11 @@ set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA ${CMAKE_BINARY_DIR}/packaging/postinst ${
 # source archive, without build directories and local files
 set(CPACK_SOURCE_GENERATOR "TGZ")
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "elog-${ELOG_VERSION}-Source")
+# a literal dot is written as [.], because a backslash ends up unescaped in
+# CPackConfig.cmake and makes CPack warn about an invalid escape sequence
 set(CPACK_SOURCE_IGNORE_FILES
-    "/\\.git" "/\\.idea/" "/build.*/" "/cmake-build-.*/" "/xcode/" "/mkdocs/site/"
-    "\\.DS_Store$" "~$" "/src/git-revision\\.h$" "/compile_commands\\.json$")
+    "/[.]git" "/[.]idea/" "/build.*/" "/cmake-build-.*/" "/xcode/" "/mkdocs/site/"
+    "[.]DS_Store$" "~$" "/src/git-revision[.]h$" "/compile_commands[.]json$")
 
 if (CMAKE_SYSTEM_NAME MATCHES Linux)
   set(CPACK_GENERATOR "")
@@ -290,7 +343,7 @@ if (CMAKE_SYSTEM_NAME MATCHES Linux)
     COMMAND ${CMAKE_CPACK_COMMAND} --config CPackSourceConfig.cmake
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
     COMMENT "Creating packages in ${CMAKE_BINARY_DIR}")
-  add_dependencies(dist elogd elog elconv)
+  add_dependencies(dist elogd elog)
 elseif (WIN32)
   find_program(MAKENSIS makensis)
   if (MAKENSIS)
@@ -300,8 +353,31 @@ elseif (WIN32)
               -DOUTDIR=${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/elog.nsi
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
       COMMENT "Creating Windows installer in ${CMAKE_BINARY_DIR}")
-    add_dependencies(dist elogd elog)
+    # the installer contains the documentation built by "make docs"
+    add_dependencies(dist elogd elog docs)
   endif()
+elseif (APPLE)
+  # on macOS, "make dist" creates everything in ${CMAKE_BINARY_DIR}/dist:
+  # the source archive, the Windows installer (cross-compiled with MinGW-w64)
+  # and RPM and Debian packages for x86_64 and aarch64 (built with Lima)
+  option(ELOG_DIST_WINDOWS "Create the Windows installer with \"make dist\"" ON)
+  option(ELOG_DIST_LINUX "Create the Linux packages with Lima with \"make dist\"" ON)
+  include(CPack)
+  set(DIST_COMMANDS COMMAND ${CMAKE_CPACK_COMMAND} --config ${CMAKE_BINARY_DIR}/CPackSourceConfig.cmake
+                            -B ${CMAKE_BINARY_DIR}/dist)
+  if (ELOG_DIST_WINDOWS)
+    list(APPEND DIST_COMMANDS COMMAND sh packaging/dist-windows.sh ${CMAKE_BINARY_DIR} ${ELOG_VERSION})
+  endif()
+  if (ELOG_DIST_LINUX)
+    list(APPEND DIST_COMMANDS COMMAND ${CMAKE_COMMAND} -E env CMAKE=${CMAKE_COMMAND}
+                            sh packaging/dist-linux.sh ${CMAKE_BINARY_DIR} ${ELOG_VERSION})
+  endif()
+  add_custom_target(dist
+    ${DIST_COMMANDS}
+    COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/dist/_CPack_Packages
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    USES_TERMINAL
+    COMMENT "Creating packages in ${CMAKE_BINARY_DIR}/dist")
 else()
   include(CPack)
   add_custom_target(dist

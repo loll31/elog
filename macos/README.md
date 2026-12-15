@@ -118,7 +118,7 @@ With `Restore history = all`, restoring is an edit of the entry: a user who is n
 administrator also needs the right to edit it (`Edit` in `Menu commands`, `Allow Edit` /
 `Deny Edit`, `Restrict edit` for the author only, `Restrict edit time`). Administrators can
 always restore. Without a password file ELOG has no access control and all users count as
-administrators. Details: `Version history` in the [configuration guide](../doc/config.html).
+administrators. Details: `Version history` in the [configuration guide](../mkdocs/docs/config-editing.md#version-history).
 
 The history of entry *n* is stored in `.history/n.hist` in the logbook directory; the logbook
 files themselves are not changed.
@@ -282,7 +282,7 @@ pas administrateur doit aussi avoir le droit de la modifier (`Edit` dans `Menu c
 `Allow Edit` / `Deny Edit`, `Restrict edit` pour l'auteur seulement, `Restrict edit time`). Les
 administrateurs peuvent toujours restaurer. Sans fichier de mots de passe, ELOG n'a pas de
 contrôle d'accès et tous les utilisateurs sont considérés comme administrateurs. Détails :
-`Version history` dans le [guide de configuration](../doc/config.html) (en anglais).
+`Version history` dans le [guide de configuration](../mkdocs/docs/config-editing.md#version-history) (en anglais).
 
 L'historique de l'entrée *n* est enregistré dans `.history/n.hist` dans le dossier du logbook ;
 les fichiers du logbook eux-mêmes ne sont pas modifiés.
