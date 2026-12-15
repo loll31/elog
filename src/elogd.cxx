@@ -15815,6 +15815,75 @@ void show_import_page_xml(LOGBOOK *lbs) {
 
 /*------------------------------------------------------------------*/
 
+/* Parse a date or date/time in the format the logbook uses to display it, as
+   written by the CSV export. Not available under Windows (no strptime). */
+static time_t parse_formatted_date(LOGBOOK *lbs, int index, const char *value) {
+#ifdef OS_WINNT
+   (void) lbs; (void) index; (void) value;
+   return 0;
+#else
+   char str[NAME_LENGTH + 20], format[256];
+   const char *end;
+   struct tm tms;
+   BOOL datetime = (attr_flags[index] & AF_DATETIME) != 0;
+
+   snprintf(str, sizeof(str), "%s format %s", datetime ? "Time" : "Date", attr_list[index]);
+   if (!getcfg(lbs->name, str, format, sizeof(format)))
+      if (!getcfg(lbs->name, datetime ? "Time format" : "Date format", format, sizeof(format)))
+         strcpy(format, datetime ? DEFAULT_TIME_FORMAT : DEFAULT_DATE_FORMAT);
+
+   memset(&tms, 0, sizeof(tms));
+   end = strptime(value, format, &tms);
+   if (end == NULL)
+      return 0;
+   while (*end == ' ')
+      end++;
+   if (*end)
+      return 0;
+
+   if (datetime)
+      tms.tm_isdst = -1;
+   else {
+      /* noon without DST as in convert_date() */
+      struct tm date;
+      memset(&date, 0, sizeof(date));
+      date.tm_year = tms.tm_year;
+      date.tm_mon = tms.tm_mon;
+      date.tm_mday = tms.tm_mday;
+      date.tm_hour = 12;
+      tms = date;
+   }
+
+   return mktime(&tms);
+#endif
+}
+
+/* Convert an imported date or date/time attribute into Unix seconds. The
+   logbook's date and time format is tried first, then the formats of
+   convert_date() and convert_datetime(). An empty date stays empty: "", "-"
+   or "- [0]" as written by the CSV and XML export.
+   Returns FALSE if the value is not a valid date. */
+static BOOL convert_import_date(LOGBOOK *lbs, int index, char *value, int size) {
+   time_t ltime = 0;
+
+   if (strchr(value, '[') == NULL)
+      ltime = parse_formatted_date(lbs, index, value);
+   if (ltime <= 0)
+      ltime = (attr_flags[index] & AF_DATETIME) ? convert_datetime(value) : convert_date(value);
+
+   if (ltime <= 0) {
+      if (value[strspn(value, " -[0]")])
+         return FALSE;
+      value[0] = 0;
+      return TRUE;
+   }
+
+   snprintf(value, size, "%d", (int) ltime);
+   return TRUE;
+}
+
+/*------------------------------------------------------------------*/
+
 void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
    const char *p;
    char *line, *list;
@@ -15930,27 +15999,14 @@ void csv_import(LOGBOOK *lbs, const char *csv, const char *csvfile) {
       /* interpret date entries correctly */
       if (!(first && isparam("head"))) {
          for (i = attr_offset; i < n; i++) {
-            if (attr_flags[i - attr_offset] & AF_DATE) {
+            if (attr_flags[i - attr_offset] & (AF_DATE | AF_DATETIME)) {
                /* convert to seconds in Unix format */
-               ltime = convert_date(list + i * NAME_LENGTH);
-               if (ltime == 0) {
+               if (!convert_import_date(lbs, i - attr_offset, list + i * NAME_LENGTH, NAME_LENGTH)) {
                   show_error(loc("Invalid date format"));
                   xfree(line);
                   xfree(list);
                   return;
                }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
-            }
-            if (attr_flags[i - attr_offset] & AF_DATETIME) {
-               /* convert to seconds in Unix format */
-               ltime = convert_datetime(list + i * NAME_LENGTH);
-               if (ltime == 0) {
-                  show_error(loc("Invalid date format"));
-                  xfree(line);
-                  xfree(list);
-                  return;
-               }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
             }
          }
       }
@@ -16137,7 +16193,6 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
                                                                                                      *
                                                                                                      MAX_ATTACHMENTS];
    int i, j, index, n_attr, iline, n_imported, i_line, line_len, message_id, bedit;
-   time_t ltime;
    PMXML_NODE root, entry, tree;
 
    iline = n_imported = 0;
@@ -16339,27 +16394,14 @@ void xml_import(LOGBOOK *lbs, const char *xml, const char *xmlfile) {
 
          /* interprete date entries correctly */
          for (i = 0; i < n_attr; i++) {
-            if (attr_flags[i] & AF_DATE) {
+            if (attr_flags[i] & (AF_DATE | AF_DATETIME)) {
                /* convert to seconds in Unix format */
-               ltime = convert_date(list + i * NAME_LENGTH);
-               if (ltime == 0) {
+               if (!convert_import_date(lbs, i, list + i * NAME_LENGTH, NAME_LENGTH)) {
                   show_error(loc("Invalid date format"));
                   xfree(list);
                   mxml_free_tree(tree);
                   return;
                }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
-            }
-            if (attr_flags[i] & AF_DATETIME) {
-               /* convert to seconds in Unix format */
-               ltime = convert_datetime(list + i * NAME_LENGTH);
-               if (ltime == 0) {
-                  show_error(loc("Invalid date format"));
-                  xfree(list);
-                  mxml_free_tree(tree);
-                  return;
-               }
-               sprintf(list + i * NAME_LENGTH, "%d", (int) ltime);
             }
          }
 
