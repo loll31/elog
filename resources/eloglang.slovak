@@ -214,7 +214,7 @@ From = Z
 After = Po
 to = do
 Before = Pred 
-Previous Year = Minulý rok 
+Previous Year = Minulý rok
 Next Year = Budúci rok
 Please enter numeric value for '%s' = Prosím vložte číselnú hodnotu pre '%s'
 Error: Attribute <b>%s</b> must be numeric = Chyba: Atribút <b>%s</b> musí byť číslo
@@ -535,10 +535,7 @@ Normal text = Normálny text
 Really remove user \"%s\"? = Naozaj odstrániť používateľa \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonovanie nie je povolené. Na povolenie klonovania nastavte "Allow clone" na 1.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Dnes
+Clear = Vymazať
+Previous month = Predchádzajúci mesiac
+Next month = Nasledujúci mesiac

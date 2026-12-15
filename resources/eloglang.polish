@@ -325,7 +325,7 @@ winking = mruga
 big grin = duży zielony
 crying = płacze
 cool = spoko
-frowning = frowning
+frowning = zmartwiony
 confused = zawstydzony
 mad = zły
 pleased = spokojny
@@ -352,7 +352,7 @@ HelpELCode = PomocELCode
 Cannot retrieve file from URL "%s" = Nie można pobrać pliku z URL "%s"
 Enter name of hyperlink = Podaj nazwę dla łącza
 Enter URL of hyperlink = Podaj adres URL dla łącza
-astonished = astonished
+astonished = zdumiony
 Error in regular expression "%s" = Błąd w wyrażeniu regularnym "%s"
 File not found at URL "%s" = W adrsie "%s" URL plik nie został znaleziony
 Entry size too large for email notification = Rozmiar wpisu jest zbyt duży dla powiadomienia emailem
@@ -535,10 +535,7 @@ Normal text = Zwykły tekst
 Really remove user \"%s\"? = Czy na pewno usunąć użytkownika \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonowanie jest niedozwolone. Ustaw "Allow clone" na 1, aby włączyć klonowanie.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Dzisiaj
+Clear = Wyczyść
+Previous month = Poprzedni miesiąc
+Next month = Następny miesiąc

@@ -176,7 +176,7 @@ Received wrong entry id "%d" = Modtog forkert ID "%d"
 Entry #%d is locked on remote server = Indlæg #%d er låst på remote server
 Cannot save remote entry locally = Kan ikke gemme remote indlæg lokalt
 local = lokal
-remote = remote
+remote = fjern
 Please delete %s or %s entry to resolve conflict = Slet venligst indlæg %s eller %s indlæg for at løse problem
 Error sending local entry = Fejl ved afsending af lokalt indlæg
 Local entry submitted = Lokalt indlæg indlagt
@@ -217,7 +217,7 @@ From = Fra
 After = Efter
 to = Til
 Before = før 
-Previous Year = Forrige år 
+Previous Year = Forrige år
 Next Year = Næste år
 Please enter numeric value for '%s' = Indsæt numerisk værdi for '%s'
 Error: Attribute <b>%s</b> must be numeric = Felj: Attribut <b>%s</b> skal være en numerisk værdi
@@ -540,10 +540,7 @@ Normal text = Normal tekst
 Really remove user \"%s\"? = Vil du virkelig fjerne brugeren \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Kloning er ikke tilladt. Sæt "Allow clone" til 1 for at tillade kloning.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = I dag
+Clear = Ryd
+Previous month = Forrige måned
+Next month = Næste måned

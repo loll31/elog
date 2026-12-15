@@ -538,10 +538,7 @@ Normal text = 正文
 Really remove user \"%s\"? = 确实要删除用户 \"%s\" 吗?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = 不允许克隆。要启用克隆, 请将 "Allow clone" 设置为 1。
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = 今天
+Clear = 清除
+Previous month = 上个月
+Next month = 下个月

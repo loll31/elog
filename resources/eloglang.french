@@ -536,10 +536,7 @@ Normal text = Texte normal
 Really remove user \"%s\"? = Supprimer vraiment l'utilisateur \"%s\" ?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Clonage non autorisé. Mettez "Allow clone" à 1 pour autoriser le clonage.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Aujourd'hui
+Clear = Effacer
+Previous month = Mois précédent
+Next month = Mois suivant

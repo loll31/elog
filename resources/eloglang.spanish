@@ -43,7 +43,7 @@ Email notification suppressed = Se omitio la notificacion de Email
 please select = por favor elija
 Suppress Email notification = Omitir la notificacion por Email
 Resubmit as new entry = Reenviar como una nueva entrada
-Attachment = Attachment
+Attachment = Adjunto
 Reply to this = Responder a esto
 In reply to = En respuesta a
 Fields marked with = Campos marcados con
@@ -538,10 +538,7 @@ Normal text = Texto normal
 Really remove user \"%s\"? = ¿Realmente desea eliminar el usuario \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Clonación no permitida. Establezca "Allow clone" en 1 para permitir la clonación.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Hoy
+Clear = Limpiar
+Previous month = Mes anterior
+Next month = Mes siguiente

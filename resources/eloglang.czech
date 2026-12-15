@@ -16,7 +16,7 @@ Change password = Změna hesla
 Logout = Odhlášení
 Help = Pomoc
 Back = Zpět
-Submit = Submit
+Submit = Odeslat
 First = První
 Last = Poslední
 Previous = Předchozí
@@ -132,11 +132,11 @@ Mode = Mód
 Options = Volba
 Error: start date after end date = Chyba: počáteční datum a konečné datum
 and all their replies = a všechny jejich odpovědi 
-Upload = Odeslat
+Upload = Nahrát
 Requested = Požadovaný
 A new ELOG user wants to register on "%s" = Nový uživatel se chce registrovat na "%s"
 Search text also in attributes = Hledej text také v atributech
-Date = Date
+Date = Datum
 ID = ID
 Forgot password? = Zapoměl si heslo?
 ELOG password recovery = ELOG obnova hesla
@@ -216,7 +216,7 @@ From = Z
 After = Po
 to = do
 Before = Před 
-Previous Year = Minulý rok 
+Previous Year = Minulý rok
 Next Year = Příští rok
 Please enter numeric value for '%s' = Vložte číselnou hodnotu pro '%s'
 Error: Attribute <b>%s</b> must be numeric = Chyba: Atribut <b>%s</b> musí být číslo
@@ -537,10 +537,7 @@ Normal text = Normální text
 Really remove user \"%s\"? = Opravdu odstranit uživatele \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonování není povoleno. Pro povolení klonování nastavte "Allow clone" na 1.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Dnes
+Clear = Vymazat
+Previous month = Předchozí měsíc
+Next month = Následující měsíc

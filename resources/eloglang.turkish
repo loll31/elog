@@ -539,10 +539,7 @@ Normal text = Normal metin
 Really remove user \"%s\"? = \"%s\" kullanýcýsý gerçekten silinsin mi?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Klonlamaya izin verilmiyor. Klonlamayý etkinleþtirmek için "Allow clone" deðerini 1 yapýn.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Bugün
+Clear = Temizle
+Previous month = Önceki ay
+Next month = Sonraki ay

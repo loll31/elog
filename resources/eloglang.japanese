@@ -175,7 +175,7 @@ Last = 最後
 First = 最初
 Logbook is empty = 記事がありません
 This entry has been deleted = この記事は削除されました
-with = with
+with = 条件
 This is the last entry = これは最後の記事です
 This is the first entry = これは最初の記事です
 Email notification suppressed = 電子メール通知を行なわない
@@ -536,10 +536,7 @@ Normal text = 標準テキスト
 Really remove user \"%s\"? = ユーザー \"%s\" を本当に削除しますか?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = クローンは許可されていません。クローンを有効にするには "Allow clone" を 1 に設定してください。
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = 今日
+Clear = クリア
+Previous month = 前月
+Next month = 次月

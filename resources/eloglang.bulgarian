@@ -540,10 +540,7 @@ Normal text = Нормален текст
 Really remove user \"%s\"? = Наистина ли да бъде премахнат потребителят \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Клонирането не е разрешено. Задайте "Allow clone" на 1, за да разрешите клонирането.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Днес
+Clear = Изчистване
+Previous month = Предишен месец
+Next month = Следващ месец

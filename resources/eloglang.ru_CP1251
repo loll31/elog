@@ -90,7 +90,7 @@ ELOG password recovery = Восстановление пароля
 Enter your user name or email address = Введите ваш логин или адрес электронной почты
 Several logbooks are defined on this host = Несколько журналов определены на этом хосте
 Please select the one to connect to = Выберите один
-Last submission = Last submission
+Last submission = Последняя запись
 by = by
 This logbook requires authentication = Этот журнал требует авторизации
 List = Список
@@ -541,10 +541,7 @@ Normal text = Обычный текст
 Really remove user \"%s\"? = Действительно удалить пользователя \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Клонирование не разрешено. Установите "Allow clone" в 1, чтобы разрешить клонирование.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Сегодня
+Clear = Очистить
+Previous month = Предыдущий месяц
+Next month = Следующий месяц

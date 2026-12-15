@@ -217,7 +217,7 @@ From = Dari
 After = Setelah
 to = untuk
 Before = Sebelum 
-Previous Year = Tahun sebelumnya 
+Previous Year = Tahun sebelumnya
 Next Year = Tahun berikutnya
 Please enter numeric value for '%s' = Silahkan isi nilai numerik untuk '%s'
 Error: Attribute <b>%s</b> must be numeric = Kesalahan: Atribut <b>%s</b> harus numerik
@@ -538,10 +538,7 @@ Normal text = Teks normal
 Really remove user \"%s\"? = Benar-benar hapus pengguna \"%s\"?
 Cloning not allowed. Set "Allow clone" to 1 to enable cloning. = Kloning tidak diizinkan. Atur "Allow clone" ke 1 untuk mengizinkan kloning.
 
-#
-#---- please translate following items and then remove this comment ----#
-#
-Today = 
-Clear = 
-Previous month = 
-Next month = 
+Today = Hari ini
+Clear = Kosongkan
+Previous month = Bulan sebelumnya
+Next month = Bulan berikutnya
