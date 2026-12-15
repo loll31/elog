@@ -44,6 +44,23 @@ jobs:
           docker run --rm elog-ldap:test sh -c \
             'cat /etc/elogd.version; ldd /usr/local/sbin/elogd | grep -E "libldap|libssl"; /usr/local/sbin/elogd -h 2>&1 | head -1'
 
+      - name: Thumbnail of a PDF attachment
+        run: |
+          # default configuration of the image: logbook Test_Notes without password
+          docker run -d --name elog-pdf -p 8081:8080 elog-ldap:test
+          docker run --rm -v "$PWD:/out" elog-ldap:test \
+            gs -q -sDEVICE=pdfwrite -o /out/test.pdf -c "/Helvetica findfont 40 scalefont setfont 72 400 moveto (ELOG) show showpage"
+          sleep 2
+          curl -s -o /dev/null -w "submit: HTTP %{http_code}\n" \
+            --form-string cmd=Submit --form-string exp=Test_Notes --form-string suppress=1 \
+            --form-string Author=CI --form-string Type=Type1 --form-string Category=One \
+            --form-string Subject="PDF attachment" --form-string Text="PDF thumbnail test" \
+            -F "attfile1=@test.pdf;type=application/pdf" http://localhost:8081/Test_Notes/
+          docker logs elog-pdf
+          docker exec elog-pdf sh -c 'ls -R /usr/local/elog/logbooks/Test_Notes'
+          docker exec elog-pdf sh -c 'ls -R /usr/local/elog/logbooks/Test_Notes | grep -E "test\.pdf.*\.png$"'
+          echo "PDF thumbnail OK"
+
       - name: Log in with LDAP
         run: |
           mkdir -p test && cd test

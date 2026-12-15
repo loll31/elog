@@ -72,7 +72,22 @@ LABEL org.opencontainers.image.title="elog-ldap" \
       org.opencontainers.image.licenses="GPL-3.0-or-later" \
       org.opencontainers.image.version="${ELOG_VERSION}"
 
-RUN install_packages bash imagemagick openssl ca-certificates libldap2
+RUN install_packages bash imagemagick ghostscript openssl ca-certificates libldap2
+
+# Thumbnails of PDF and PostScript attachments: ImageMagick converts them with Ghostscript,
+# but the security policy of Debian forbids these formats. They are allowed again (only
+# logged-in users can upload attachments), and a test PDF must convert, or the build stops.
+RUN set -e; \
+    for policy in /etc/ImageMagick-*/policy.xml; do \
+        [ -f "${policy}" ] || continue; \
+        sed -i -E '/domain="coder"/{/PDF|"PS"|EPS/d}' "${policy}"; \
+    done; \
+    convert=$(command -v magick || command -v convert); \
+    gs -q -sDEVICE=pdfwrite -o /tmp/test.pdf -c "showpage"; \
+    "${convert}" "/tmp/test.pdf[0]" -thumbnail 100 /tmp/test.png; \
+    test -s /tmp/test.png; \
+    rm /tmp/test.pdf /tmp/test.png; \
+    echo "PDF thumbnails OK with ${convert}"
 
 COPY --from=builder /staging/usr/local/elog/ /usr/local/elog/
 COPY --from=builder /staging/usr/local/sbin/elogd /usr/local/sbin/elogd
