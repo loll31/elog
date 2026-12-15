@@ -1212,18 +1212,51 @@ textarea.md-drop {
 /* live preview of the Markdown and ELCode editors (preview.js) */
 .pv-split {
   display:flex;
-  gap:6px;
   align-items:flex-start;
+  --pv-left:50%;
 }
 
+/* width of the text side is set by dragging the divider (--pv-left) */
 .pv-split textarea {
-  flex:1 1 50%;
-  width:50% !important;
+  flex:0 0 auto;
+  width:calc(var(--pv-left) - 5px) !important;
   min-width:0;
 }
 
+.pv-divider {
+  flex:0 0 10px;
+  align-self:stretch;
+  cursor:col-resize;
+  touch-action:none;
+  position:relative;
+}
+
+.pv-divider::after {
+  content:"";
+  position:absolute;
+  top:0;
+  bottom:0;
+  left:4px;
+  width:2px;
+  border-radius:1px;
+  background-color:transparent;
+}
+
+.pv-divider:hover::after, .pv-divider:focus::after, .pv-split.pv-dragging .pv-divider::after {
+  background-color:#486090;
+}
+
+.pv-divider:focus {
+  outline:none;
+}
+
+.pv-split.pv-dragging, .pv-split.pv-dragging * {
+  cursor:col-resize !important;
+  user-select:none;
+}
+
 .pv-pane {
-  flex:1 1 50%;
+  flex:1 1 0;
   min-width:0;
   overflow:auto;
   box-sizing:border-box;
@@ -1248,6 +1281,10 @@ input.pv-toggle.pv-active {
 @media (max-width:700px) {
   .pv-split {
     flex-direction:column;
+    gap:6px;
+  }
+  .pv-divider {
+    display:none;
   }
   .pv-split textarea, .pv-pane {
     flex:none;

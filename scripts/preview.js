@@ -8,7 +8,8 @@
                view on and off: the text on the left, the rendered text
                on the right. Rendering is done by elogd ("jcmd=Render"),
                at most once per second while typing. Scrolling of both
-               sides is kept in step.
+               sides is kept in step. The divider between the two sides
+               can be dragged to change their widths.
 
  \********************************************************************/
 
@@ -18,10 +19,14 @@
 
    var INTERVAL = 1000;          // minimum time between two render requests in ms
    var STORE = 'elog_preview';   // remembers the switch across page reloads
+   var STORE_SPLIT = 'elog_preview_split'; // remembers the position of the divider
+   var MIN_SPLIT = 15;           // narrowest side in percent of the width
 
    var text = null;              // the textarea
    var split = null;             // flex container around textarea and pane
    var pane = null;              // rendered text
+   var divider = null;           // draggable bar between text and pane
+   var left = 50;                // width of the text side in percent
    var on = false;
    var busy = false;             // a request is running
    var last_sent = 0;            // time of the last request
@@ -220,6 +225,68 @@
       pane.style.height = text.offsetHeight + 'px';
    }
 
+   function set_split(p, save) {
+      left = Math.min(100 - MIN_SPLIT, Math.max(MIN_SPLIT, p));
+      split.style.setProperty('--pv-left', left + '%');
+      divider.setAttribute('aria-valuenow', Math.round(left));
+      if (save)
+         try {
+            localStorage.setItem(STORE_SPLIT, String(left));
+         } catch (e) {
+         }
+   }
+
+   /* drag the divider with mouse, pen or finger */
+   function on_divider_down(e) {
+      if (e.button !== undefined && e.button != 0)
+         return;
+      e.preventDefault();
+      divider.focus();
+      divider.setPointerCapture(e.pointerId);
+      split.classList.add('pv-dragging');
+      var rect = split.getBoundingClientRect();
+      // keep the offset between pointer and divider center while dragging
+      var d = divider.getBoundingClientRect();
+      var offset = e.clientX - (d.left + d.width / 2);
+
+      function move(ev) {
+         set_split((ev.clientX - offset - rect.left) / rect.width * 100, false);
+      }
+
+      function up(ev) {
+         divider.removeEventListener('pointermove', move);
+         divider.removeEventListener('pointerup', up);
+         divider.removeEventListener('pointercancel', up);
+         split.classList.remove('pv-dragging');
+         set_split(left, true);
+         sync_from(text);
+      }
+
+      divider.addEventListener('pointermove', move);
+      divider.addEventListener('pointerup', up);
+      divider.addEventListener('pointercancel', up);
+   }
+
+   function on_divider_key(e) {
+      var step = e.shiftKey ? 10 : 2;
+      if (e.key == 'ArrowLeft')
+         set_split(left - step, true);
+      else if (e.key == 'ArrowRight')
+         set_split(left + step, true);
+      else if (e.key == 'Home')
+         set_split(MIN_SPLIT, true);
+      else if (e.key == 'End')
+         set_split(100 - MIN_SPLIT, true);
+      else
+         return;
+      e.preventDefault();
+   }
+
+   /* double click puts the divider back in the middle */
+   function on_divider_dblclick() {
+      set_split(50, true);
+   }
+
    function set_buttons() {
       document.querySelectorAll('.pv-toggle').forEach(function (b) {
          b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -236,9 +303,26 @@
       pane = document.createElement('div');
       pane.className = 'pv-pane';
       pane.setAttribute('aria-live', 'polite');
+      divider = document.createElement('div');
+      divider.className = 'pv-divider';
+      divider.tabIndex = 0;
+      divider.setAttribute('role', 'separator');
+      divider.setAttribute('aria-orientation', 'vertical');
+      divider.setAttribute('aria-valuemin', MIN_SPLIT);
+      divider.setAttribute('aria-valuemax', 100 - MIN_SPLIT);
+      divider.addEventListener('pointerdown', on_divider_down);
+      divider.addEventListener('keydown', on_divider_key);
+      divider.addEventListener('dblclick', on_divider_dblclick);
       text.parentNode.insertBefore(split, text);
       split.appendChild(text);
+      split.appendChild(divider);
       split.appendChild(pane);
+      var stored = NaN;
+      try {
+         stored = parseFloat(localStorage.getItem(STORE_SPLIT));
+      } catch (e) {
+      }
+      set_split(isFinite(stored) ? stored : 50, false);
       fit_height();
       if (window.ResizeObserver) {
          resize_observer = new ResizeObserver(fit_height);
@@ -268,7 +352,7 @@
       }
       split.parentNode.insertBefore(text, split);
       split.parentNode.removeChild(split);
-      split = pane = null;
+      split = pane = divider = null;
       set_buttons();
    }
 
