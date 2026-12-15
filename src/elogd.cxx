@@ -29266,7 +29266,7 @@ void interprete(char *lbook, const char *path)
       strlcat(file_name, ".html", sizeof(file_name));
       f = fopen(file_name, "r");
       if (f == NULL)
-         redirect(lbs, "https://elog.psi.ch/elog/eloghelp_english.html");
+         redirect(lbs, "https://elog.psi.ch/elog/userguide.html");
       else {
          fclose(f);
          send_file_direct(file_name, true);

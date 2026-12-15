@@ -1,51 +1,249 @@
-<!--
-$Revision$
--->
-
-<html><head>
-<title>ELOG Electronic Logbook Help</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="ISO-8859-1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ELOG Help</title>
+<style>
+  :root {
+    --blue: #486090;
+    --blue-light: #EEF1F6;
+    --line: #D5DCE8;
+    --text: #222;
+    --muted: #5A6478;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text);
+    background: #F5F7FA;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    background: var(--blue);
+    color: white;
+    padding: 18px 24px;
+  }
+  header .inner, main, footer .inner { max-width: 920px; margin: 0 auto; }
+  header .inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { font-weight: 400; opacity: 0.8; }
+  header a.back {
+    color: white;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  header a.back:hover { background: rgba(255,255,255,0.15); text-decoration: none; }
+  main { padding: 24px; }
+  .intro { font-size: 16px; color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--blue);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+  dt { font-weight: 600; white-space: nowrap; }
+  dd { margin: 0; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  kbd, code {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+    background: var(--blue-light);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .grid a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 12px;
+    background: var(--blue-light);
+    color: var(--text);
+  }
+  .grid a:hover { border-color: var(--blue); text-decoration: none; }
+  .grid a b { display: block; color: var(--blue); }
+  .grid a small { color: var(--muted); }
+  form.lookup { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  form.lookup input[type=text] {
+    flex: 1;
+    min-width: 200px;
+    padding: 7px 10px;
+    font-size: 15px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  form.lookup input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+  form.lookup button {
+    padding: 7px 16px;
+    font-size: 15px;
+    color: white;
+    background: var(--blue);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: 13px; }
+  footer {
+    border-top: 1px solid var(--line);
+    background: white;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 16px 24px;
+  }
+  footer .inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    dl { grid-template-columns: 1fr; }
+    dt { margin-top: 6px; }
+  }
+</style>
 </head>
 
 <body>
 
-<table border=0 width=100%% bgcolor=#486090 cellpadding=1 cellspacing=0 align=center>
+<header>
+  <div class="inner">
+    <h1>ELOG <span>Electronic Logbook Help</span></h1>
+    <a class="back" href="./">&larr; Back to the logbook</a>
+  </div>
+</header>
 
-<tr><td><table cellpadding=5 cellspacing=0 border=0 width=100%% bgcolor=#486090>
+<main>
 
-<tr><td align=center bgcolor=#486090>
-<font face=verdana,arial,helvetica,sans-serif size=5 color=#FFFFFF>
-ELOG Electronic Logbook Help<br></font></td></tr>
+<p class="intro">
+ELOG stores logbook entries and their attachments and makes them accessible
+through the web browser. A server can host several logbooks, which may be
+organized in groups and shown as tabs at the top of the page.
+</p>
 
-<tr><td bgcolor=#FFFFFF><br>The Electronic Logbook (<i>ELog</i>) can be used to store and retrieve
-messages through a Web interface. Depending on the configuration, the ELog system can host one or
-more <i>logbooks</i> which are stored in separate sections on the server.<p></td></tr>
+<section>
+  <h2>Reading entries</h2>
+  <dl>
+    <dt>List</dt>
+    <dd>The start page of a logbook lists its latest entries. Click on an
+      entry to see its complete content and its attachments.</dd>
+    <dt>Full, Summary, Threaded</dt>
+    <dd>Show the list with the complete text of each entry, one line per
+      entry, or with replies indented below the entry they answer.</dd>
+    <dt>Browsing</dt>
+    <dd>On a single entry, the arrow buttons go to the first, previous, next
+      and last entry.</dd>
+    <dt>Quick filter</dt>
+    <dd>If the logbook has quick filters, the fields above the list restrict
+      it immediately, for example to the entries of the last week or of one
+      type.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFFF><b>Quick overview</b></font></td></tr>
+<section>
+  <h2>Writing entries</h2>
+  <dl>
+    <dt>New</dt>
+    <dd>Creates a new entry. Fields marked with <b>*</b> are required.</dd>
+    <dt>Reply</dt>
+    <dd>Creates an answer to the shown entry, like the reply to an email.
+      Replies are linked to the original entry.</dd>
+    <dt>Edit</dt>
+    <dd>Changes an existing entry, if the logbook allows it.</dd>
+    <dt>Duplicate</dt>
+    <dd>Starts a new entry with the attributes and text of the shown
+      entry.</dd>
+    <dt>Attachments</dt>
+    <dd>Add files with the upload button or by dragging them onto the edit
+      form. Images are shown with a thumbnail.</dd>
+    <dt>Text formats</dt>
+    <dd>Depending on the logbook, the text can be written as plain text, in
+      <a href="?cmd=HelpMarkdown">Markdown</a>, in
+      <a href="?cmd=HelpELCode">ELCode</a> or with the HTML editor. The
+      buttons above the text field help with the formatting, and
+      <b>Preview</b> shows the result before submitting.</dd>
+  </dl>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>Per default, a page containing the the last entries from a logbook is
-displayed. By clicking on an entry, its complete contents is displayed. One can use the browser buttons
-to display the first, previous, next and last message.<p>
+<section>
+  <h2>Finding entries</h2>
+  <dl>
+    <dt>Find</dt>
+    <dd>Opens a search page. Every filled field is a condition, and an
+      entry must fulfill all of them. With all fields empty, all entries
+      are shown. Text fields are
+      <a href="https://en.wikipedia.org/wiki/Regular_expression">regular
+      expressions</a>, so <code>beam|magnet</code> finds either word.</dd>
+    <dt>Select</dt>
+    <dd>Shows check boxes in the list to edit, delete, copy or move several
+      entries at once, if the logbook allows it.</dd>
+    <dt>RSS feed</dt>
+    <dd>The new entries of a logbook are available as a news feed under
+      <code>elog.rdf</code> in the logbook address.</dd>
+  </dl>
+</section>
 
-The <b>New</b> button creates a new entry. With the <b>Edit</b> button one can edit an existing
-message, if this is allowed in the configuration file. The <b>Reply</b> button creates a reply to an
-existing message, similar like a reply to an email.<p>
+<section>
+  <h2>Configuration</h2>
+  <p>Each logbook is configured in the file <code>elogd.cfg</code> on the
+  server. Look up an option directly in the documentation:</p>
 
-The <b>Find</b> button opens a query page, where messages from a logbook can be displayed based on
-filter rules. Each non-empty field works like an additional filter, which is and-ed with the other
-rules. If no filter is selected, all messages from a logbook are displayed.<p>
+  <form class="lookup" action="https://elog.psi.ch/elog/config-az.html" method="get">
+    <input type="text" name="q" placeholder="Option name, e.g. Attributes, Quick filter, Theme" aria-label="Option name">
+    <button type="submit">Look up</button>
+  </form>
+  <p class="hint">Opens the documentation and searches for the option. The
+  <a href="https://elog.psi.ch/elog/config-az.html">option index A&ndash;Z</a>
+  lists all options.</p>
 
-</td></tr>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/config.html"><b>Syntax of elogd.cfg</b><small>Notation and where to find an option</small></a>
+    <a href="https://elog.psi.ch/elog/config-global.html"><b>Global options</b><small>Port, URL, SSL, language, ...</small></a>
+    <a href="https://elog.psi.ch/elog/config-groups.html"><b>Logbook groups</b><small>Groups, top groups and tabs</small></a>
+    <a href="https://elog.psi.ch/elog/config-logbook.html"><b>General logbook options</b><small>Menus, pages, help, text</small></a>
+    <a href="https://elog.psi.ch/elog/config-attributes.html"><b>Attributes</b><small>Fields, options, required values</small></a>
+    <a href="https://elog.psi.ch/elog/config-conditions.html"><b>Conditional attributes</b><small>Fields that depend on other fields</small></a>
+    <a href="https://elog.psi.ch/elog/config-subst.html"><b>Substitution and formatting</b><small>Presets, $-variables, date formats</small></a>
+    <a href="https://elog.psi.ch/elog/config-lists.html"><b>Lists, search and browsing</b><small>List display, quick filter, find</small></a>
+    <a href="https://elog.psi.ch/elog/config-editing.html"><b>Entries and attachments</b><small>Editing, encodings, thumbnails</small></a>
+    <a href="https://elog.psi.ch/elog/config-access.html"><b>Access control</b><small>Passwords, users, guest access</small></a>
+    <a href="https://elog.psi.ch/elog/config-email.html"><b>Email notification</b><small>SMTP, recipients, mail contents</small></a>
+    <a href="https://elog.psi.ch/elog/config-themes.html"><b>Themes</b><small>Colors, CSS, icons</small></a>
+    <a href="https://elog.psi.ch/elog/config-mirroring.html"><b>Mirroring</b><small>Synchronize logbooks between servers</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#486090><font color=#FFFFF><b>More information</b></font></td></tr>
+<section>
+  <h2>More information</h2>
+  <div class="grid">
+    <a href="https://elog.psi.ch/elog/userguide.html"><b>User guide</b><small>Using ELOG and the elog command line client</small></a>
+    <a href="https://elog.psi.ch/elog/adminguide.html"><b>Admin guide</b><small>Installation and running the server</small></a>
+    <a href="https://elog.psi.ch/elog/faq.html"><b>FAQ</b><small>Frequently asked questions</small></a>
+    <a href="https://elog.psi.ch/elogs/Forum/"><b>Forum</b><small>Questions and discussions</small></a>
+  </div>
+</section>
 
-<tr><td bgcolor=#FFFFFF><br>For more information, especially about the configuration of ELog, refer
-to the <A HREF="http://elog.psi.ch/elog">ELOG home page</A>.<P>
+</main>
 
-</td></tr></table></td></tr></table>
+<footer>
+  <div class="inner">
+    <span>ELOG by <a href="https://en.wikipedia.org/wiki/Stefan_Ritt">Stefan Ritt</a>,
+      <a href="https://www.psi.ch">Paul Scherrer Institute</a>, Switzerland</span>
+    <a href="https://elog.psi.ch/elog/">elog.psi.ch/elog</a>
+  </div>
+</footer>
 
-<hr>
-<address>
-<a href="https://www.psi.ch/ltp-muon-physics/stefan-ritt">S. Ritt</a>, 28 August 2001
-</address>
-
-</body></html>
+</body>
+</html>

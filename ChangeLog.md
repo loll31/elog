@@ -30,6 +30,8 @@ New features
 - Import dates written by the CSV and XML export
 - Substitute attributes in "Edit Page title"
 - Answer HTTP HEAD requests with the headers of the matching GET
+- Redesigned English help page with direct links to the configuration
+  documentation and an option lookup
 
 Bug fixes
 
