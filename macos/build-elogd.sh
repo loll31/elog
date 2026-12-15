@@ -162,4 +162,14 @@ fi
 if [[ "${CODE_SIGNING_ALLOWED:-YES}" == "YES" ]]; then
     codesign --force --options runtime --timestamp=none \
         --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "${BINARY_DEST}"
+
+    # Xcode does not track the files copied by this script: in an incremental build where
+    # only they changed, it skips its CodeSign step and the existing signature no longer
+    # matches the bundle. So a bundle Xcode signed before is signed again here, keeping
+    # its flags and entitlements (a Debug build loads ELOG.debug.dylib, which the hardened
+    # runtime would reject). A bundle not signed yet is signed by Xcode after this script.
+    if codesign -d "${TARGET_BUILD_DIR}/${WRAPPER_NAME}" > /dev/null 2>&1; then
+        codesign --force --timestamp=none --preserve-metadata=identifier,entitlements,flags,runtime \
+            --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "${TARGET_BUILD_DIR}/${WRAPPER_NAME}"
+    fi
 fi
