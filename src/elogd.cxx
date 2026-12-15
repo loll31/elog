@@ -17219,7 +17219,6 @@ void receive_config(LOGBOOK *lbs, char *server, char *error_str) {
          *strchr(str, '?') = 0;
          sprintf(error_str, "Received invalid response from elogd server at http%s://%s", ssl ? "s" : "",
                  str);
-         xfree(buffer);
          return;
       }
       p++;
@@ -17405,7 +17404,6 @@ void receive_pwdfile(LOGBOOK *lbs, char *server, char *error_str) {
          xfree(buffer);
          *strchr(str, '?') = 0;
          sprintf(error_str, "Received invalid response from elogd server at http://%s", str);
-         xfree(buffer);
          return;
       }
       p++;
