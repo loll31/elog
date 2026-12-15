@@ -97,14 +97,17 @@ the web files:
 $ cmake -S . -B build -DELOG_SERVER_DIR=/srv/elogs
 $ cd build
 $ make
-$ sudo make install-server
+$ sudo make resources
+$ make restart
 ```
 
 This copies **`scripts`**, **`resources`** and **`themes`** into
 **`/srv/elogs`** and leaves the configuration, the logbooks and the
 service alone. Without make, the same is done by
-**`sudo cmake --install build --component server`**. elogd itself has
-to be restarted to use a new binary.
+**`sudo cmake --install build --component server`**.
+**`make restart`** restarts elogd with
+**`sudo systemctl restart elogd`**, which is also needed to use a new
+binary.
 
 The build system has the following additional targets, which are built
 with **`cmake --build build --target <target>`** (or
@@ -124,8 +127,10 @@ with **`cmake --build build --target <target>`** (or
   the Material theme and the to-pdf plugin (for example
   **`uv tool install mkdocs --with mkdocs-material --with mkdocs-to-pdf`**)
   and the Pango library.
-- **`install-server`** copies the web files into the directory set
+- **`resources`** copies the web files into the directory set
   with **`-DELOG_SERVER_DIR`**, see above.
+- **`restart`** restarts the elogd service with
+  **`sudo systemctl restart elogd`**.
 - **`loc`** adds new strings from **`src/elogd.cxx`** to all language
   files **`resources/eloglang.*`**, which can then be translated.
 

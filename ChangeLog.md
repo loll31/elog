@@ -72,8 +72,9 @@ New features
 - Redesigned help pages in all languages with direct links to the
   configuration documentation and an option lookup, created by
   helpgen/make_help.py ("make helppages")
-- "make install-server" updates the web files of a server in another
-  directory, set with -DELOG_SERVER_DIR
+- "make resources" updates the web files of a server in another
+  directory, set with -DELOG_SERVER_DIR, and "make restart" restarts
+  the elogd service
 - Live preview for Markdown and ELCode: the Preview button shows the
   result beside the text, updated while typing, with synchronized
   scrolling

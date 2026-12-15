@@ -203,20 +203,20 @@ install(FILES ${CMAKE_SOURCE_DIR}/elogd.cfg.example DESTINATION elog)
 
 # update the web files of a running server whose files are elsewhere, with
 #   cmake -S . -B build -DELOG_SERVER_DIR=/srv/elogs
-#   cd build; sudo make install-server
+#   cd build; sudo make resources
 # (or "sudo cmake --install build --component server"). This copies only
 # scripts/, resources/ and themes/ into ELOG_SERVER_DIR, leaving the
 # configuration, logbooks and the systemd service alone. A full
-# "make install" does not include it.
-set(ELOG_SERVER_DIR "" CACHE PATH "Directory of a running elogd, updated by \"make install-server\"")
+# "make install" does not include it. "make restart" then restarts elogd.
+set(ELOG_SERVER_DIR "" CACHE PATH "Directory of a running elogd, updated by \"make resources\"")
 if (ELOG_SERVER_DIR)
-  add_custom_target(install-server
+  add_custom_target(resources
     COMMAND ${CMAKE_COMMAND} --install ${CMAKE_BINARY_DIR} --component server
     COMMENT "Updating the web files in ${ELOG_SERVER_DIR}"
     VERBATIM
   )
 else()
-  add_custom_target(install-server
+  add_custom_target(resources
     COMMAND ${CMAKE_COMMAND} -E echo "Set the directory of the server first: cmake -DELOG_SERVER_DIR=<dir> .."
     COMMAND ${CMAKE_COMMAND} -E false
     VERBATIM
@@ -233,6 +233,13 @@ if (ELOG_SERVER_DIR)
           PATTERN ".DS_Store" EXCLUDE
           PATTERN "*~" EXCLUDE)
 endif()
+
+# restart the elogd systemd service, e.g. after "make resources"
+add_custom_target(restart
+  COMMAND sudo systemctl restart elogd
+  COMMENT "Restarting elogd"
+  VERBATIM
+)
 
 # scripts run after installation and before removal
 configure_file(${CMAKE_SOURCE_DIR}/packaging/postinst.in ${CMAKE_BINARY_DIR}/packaging/postinst @ONLY)

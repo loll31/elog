@@ -8106,6 +8106,10 @@ void show_http_header(LOGBOOK *lbs, BOOL expires, const char *cookie, int code) 
    rsprintf("\r\n");
 }
 
+int exist_theme_file(const char *path);
+const char *theme_srcset(const char *path);
+const char *icon_srcset(const char *icon);
+
 void show_plain_header(int size, const char *file_name) {
    /* header */
    rsprintf("HTTP/1.1 200 Document follows\r\n");
@@ -8209,7 +8213,12 @@ void show_html_header(LOGBOOK *lbs, BOOL expires, const char *title, BOOL close_
 
    if (!embed_css) {
       rsprintf("<link rel=\"shortcut icon\" href=\"favicon.ico\" />\n");
-      rsprintf("<link rel=\"icon\" href=\"favicon.png\" type=\"image/png\" />\n");
+      rsprintf("<link rel=\"icon\" href=\"favicon.png\" type=\"image/png\" sizes=\"32x32\" />\n");
+      /* vector icon, sharp at any size and pixel density */
+      if (exist_theme_file("favicon.svg"))
+         rsprintf("<link rel=\"icon\" href=\"favicon.svg\" type=\"image/svg+xml\" sizes=\"any\" />\n");
+      if (exist_theme_file("apple-touch-icon.png"))
+         rsprintf("<link rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\" />\n");
    }
 
    if (rss_feed && !embed_css) {
@@ -8559,9 +8568,6 @@ void add_logbook_to_group(LOGBOOK *lbs, char *new_name) {
 }
 
 /*------------------------------------------------------------------*/
-
-const char *theme_srcset(const char *path);
-const char *icon_srcset(const char *icon);
 
 void show_standard_title(LOGBOOK *lbs, const char *text, int printable) {
    char str[NAME_LENGTH], ref[256], sclass[32], comment[256], full_name[256], url[256], logbook[256];
@@ -9002,6 +9008,24 @@ int exist_file(char *file_name) {
 
 /*------------------------------------------------------------------*/
 
+/* check if the file <path> (e.g. "icons/icon1.gif") exists in the directory of the current theme */
+int exist_theme_file(const char *path) {
+   char file_name[MAX_PATH_LENGTH * 2];
+
+   strlcpy(file_name, resource_dir, sizeof(file_name));
+   strlcat(file_name, "themes", sizeof(file_name));
+   strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
+   if (theme_name[0]) {
+      strlcat(file_name, theme_name, sizeof(file_name));
+      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
+   }
+   strlcat(file_name, path, sizeof(file_name));
+
+   return exist_file(file_name);
+}
+
+/*------------------------------------------------------------------*/
+
 /* srcset attribute pointing to a double resolution "<name>@2x.png" next to the theme file
    <path> (e.g. "icons/icon1.gif" -> "icons/icon1@2x.png"), so that the image looks sharp
    on high-DPI screens. Returns an empty string if the theme has no such file. The result
@@ -9009,7 +9033,7 @@ int exist_file(char *file_name) {
 const char *theme_srcset(const char *path) {
    static char buf[4][MAX_PATH_LENGTH + 20];
    static int ibuf = 0;
-   char name[MAX_PATH_LENGTH], file_name[MAX_PATH_LENGTH * 2];
+   char name[MAX_PATH_LENGTH];
    char *p, *r;
 
    r = buf[ibuf];
@@ -9026,16 +9050,7 @@ const char *theme_srcset(const char *path) {
       *p = 0;
    strlcat(name, "@2x.png", sizeof(name));
 
-   strlcpy(file_name, resource_dir, sizeof(file_name));
-   strlcat(file_name, "themes", sizeof(file_name));
-   strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-   if (theme_name[0]) {
-      strlcat(file_name, theme_name, sizeof(file_name));
-      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
-   }
-   strlcat(file_name, name, sizeof(file_name));
-
-   if (exist_file(file_name))
+   if (exist_theme_file(name))
       snprintf(r, MAX_PATH_LENGTH + 20, " srcset=\"%s 2x\"", name);
    return r;
 }
