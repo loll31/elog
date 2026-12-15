@@ -481,7 +481,12 @@ create a self-signed certificate for the host in
 **`/usr/local/elog/ssl`**; the source code contains an example
 certificate in the **`ssl`** subdirectory. Replace them with a
 certificate from a certification authority to avoid browser warnings
-about the self-signed certificate.
+about the self-signed certificate. If that certificate is signed by an
+intermediate certificate, put the intermediate certificates into
+**`ssl/chain.crt`**, otherwise clients like the **`elog`** program
+cannot verify the certificate. The same applies to an Apache in front
+of elogd, which needs the intermediate certificates in its own
+configuration.
 
 ### Using Apache
 

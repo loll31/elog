@@ -402,6 +402,14 @@ given on the command line or with **`-m`**. With **`-w <id>`** or
 **`-w last`**, the entry is downloaded and printed together with its
 attributes.
 
+With **`-s`**, **`elog`** checks the certificate of the server against
+the certification authorities installed on the system and the host name
+given with **`-h`**. If the check fails, for example for a self-signed
+certificate or if the server does not send its intermediate
+certificates, it prints the warning "Possibly invalid certificate" with
+the reason and continues. Additional CA certificates can be given in
+the environment variable **`SSL_CERT_FILE`**.
+
 **`elog`** exits with status 0 on success and 1 on any error, for
 example if elogd cannot be reached or reports a missing required
 attribute, so scripts can check whether an entry was submitted.

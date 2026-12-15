@@ -117,7 +117,8 @@ is not displayed on the logbook selection page.
 
 When using top groups, the root of the elogd server is not accessible
 any more, to avoid cases where one group can "see" the logbooks of the
-other groups. If this is unwanted, the flag **`Show top groups`** can be
+other groups. elogd then answers requests for the root with "404 Not
+Found". If this is unwanted, the flag **`Show top groups`** can be
 set to **`1`**, in which case a list of the available top groups is
 shown.
 

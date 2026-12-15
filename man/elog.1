@@ -69,7 +69,12 @@ Subdirectory under which elogd is reachable, if it runs behind a web
 server (for example a proxy at \fIhttps://host/elog/\fR).
 .TP
 .B \-s
-Use SSL (HTTPS) to communicate with elogd.
+Use SSL (HTTPS) to communicate with elogd. The certificate of the server
+is checked against the certification authorities of the system and the
+host name given with \fB\-h\fR. If the check fails, \fBelog\fR prints the
+warning "Possibly invalid certificate" with the reason and continues.
+Additional CA certificates can be given in the environment variable
+\fBSSL_CERT_FILE\fR.
 .TP
 .BI \-l " logbook"
 Name of the logbook.

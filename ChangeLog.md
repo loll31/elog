@@ -54,6 +54,15 @@ Bug fixes
 - Fixed NULL logbook access in mail functions
 - elog client reports "Attribute must be numeric" errors correctly and
   exits with status 1 if elogd reports an error
+- elog client verifies the server certificate against the system CA
+  certificates and the host name, sends the host name (SNI) and a Host
+  header also for downloads, and shows the reason of a failed check
+- "Suppress Email notification" keeps its state after preview, upload,
+  changing the encoding or adding an option
+- With hidden top groups, the server root answers "404 Not Found"
+  instead of closing the connection, which a proxy reported as error
+- CKEditor and icons installed while elogd is running are used without
+  a restart
 
 Build and packaging
 

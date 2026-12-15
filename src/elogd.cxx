@@ -9928,7 +9928,7 @@ const char *svg_icon_body(const char *name) {
    if (body == NULL && !strieq(theme_name, "default"))
       body = svg_read_body("default", name);
    if (body == NULL)
-      body = xstrdup("");
+      return "";                /* not cached, so that an icon added later is found */
 
    if (n_svg_cache < N_SVG_CACHE) {
       strlcpy(svg_cache[n_svg_cache].name, name, sizeof(svg_cache[0].name));
@@ -10218,6 +10218,21 @@ int check_edit_time(LOGBOOK *lbs, int message_id) {
 }
 
 /*------------------------------------------------------------------*/
+
+/* CKEditor 5 is available: checked again as long as it is missing, so that it is used
+   when installed while elogd is running */
+BOOL ckeditor_available(void) {
+   char str[MAX_PATH_LENGTH];
+
+   if (!ckedit_exist) {
+      strlcpy(str, resource_dir, sizeof(str));
+      strlcat(str, "scripts", sizeof(str));
+      strlcat(str, DIR_SEPARATOR_STR, sizeof(str));
+      strlcat(str, "ckeditor/ckeditor5.umd.js", sizeof(str));
+      ckedit_exist = exist_file(str);
+   }
+   return ckedit_exist;
+}
 
 void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL bupload, BOOL breedit,
                     BOOL bduplicate, BOOL bpreview) {
@@ -11164,7 +11179,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    show_text = !getcfg(lbs->name, "Show text", str, sizeof(str)) || atoi(str) == 1;
    fixed_text = getcfg(lbs->name, "Fix text", str, sizeof(str)) && atoi(str) == 1 && bedit && message_id;
 
-   if (enc_selected == 2 && ckedit_exist && show_text && !fixed_text) {
+   if (enc_selected == 2 && ckeditor_available() && show_text && !fixed_text) {
       rsprintf("<script type=\"text/javascript\" charset=\"utf-8\" src=\"../ckeditor/ckeditor5.umd.js?v=%s\"></script>\n", script_version());
       rsprintf("<link rel=\"stylesheet\" type=\"text/css\" href=\"../ckeditor/ckeditor5.css?v=%s\">\n", script_version());
    }
@@ -12527,11 +12542,14 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
    else
       getcfg(lbs->name, "Suppress default", str, sizeof(str));
 
-   if (atoi(str) == 0) {
-      rsprintf("<input type=\"checkbox\" name=\"suppress\" id=\"suppress\" value=\"1\">");
-      rsprintf("<label for=\"suppress\">%s</label>\n", loc("Suppress Email notification"));
-   } else if (atoi(str) == 1) {
-      rsprintf("<input type=\"checkbox\" checked name=\"suppress\" id=\"suppress\" value=\"1\">");
+   if (atoi(str) == 0 || atoi(str) == 1) {
+      /* when the form is shown again (preview, upload, encoding change, ...), keep the
+         state the user has chosen instead of the default */
+      if (breedit || bupload)
+         i = isparam("suppress") && atoi(getparam("suppress")) == 1;
+      else
+         i = atoi(str) == 1;
+      rsprintf("<input type=\"checkbox\"%s name=\"suppress\" id=\"suppress\" value=\"1\">", i ? " checked" : "");
       rsprintf("<label for=\"suppress\">%s</label>\n", loc("Suppress Email notification"));
    } else if (atoi(str) == 2) {
       rsprintf("<input type=\"hidden\" name=\"suppress\" id=\"suppress\" value=\"2\">");
@@ -27788,8 +27806,15 @@ void show_selection_page(void) {
       if (getcfg("global", "show top groups", str, sizeof(str)) && atoi(str) == 1) {
          show_top_selection_page();
          return;
-      } else
-         return;                /* abort connection */
+      }
+
+      /* top groups are hidden: answer like an unknown page, so that a proxy in front of
+         elogd does not wait for an answer and then report a server error */
+      show_html_header(NULL, FALSE, "404 Not Found", TRUE, FALSE, NULL, FALSE, 0, 404);
+      rsprintf("<body><h1>&nbsp;&nbsp;404 Not Found</h1>\r\n");
+      rsprintf("&nbsp;&nbsp;&nbsp;&nbsp;The requested page was not found on this server<p>\r\n");
+      rsprintf("</body></html>\r\n");
+      return;
    }
 
    /* if selection page protected, check password */

@@ -119,6 +119,9 @@ Configuration file.
 .I ssl/server.crt\fR, \fIssl/server.key
 Certificate and private key in the resource directory, used with
 \fBSSL = 1\fR.
+.TP
+.I ssl/chain.crt
+Optional intermediate certificates sent together with the certificate.
 .SH NOTES
 When started as root, elogd switches to the user and group given by the
 \fBUsr\fR and \fBGrp\fR options, by default \fIelog\fR. The configuration

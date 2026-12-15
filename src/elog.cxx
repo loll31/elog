@@ -295,13 +295,13 @@ int elog_connect(char *host, int port)
 /*------------------------------------------------------------------*/
 
 #ifdef HAVE_SSL
-int ssl_connect(int sock, SSL ** ssl_con)
+int ssl_connect(int sock, const char *host, SSL ** ssl_con)
 {
    SSL_METHOD *meth;
    SSL_CTX *ctx;
    X509 *cert = NULL;
-   int i;
-   
+   long result;
+
    SSL_library_init();
    SSL_load_error_strings();
 
@@ -311,20 +311,41 @@ int ssl_connect(int sock, SSL ** ssl_con)
    meth = (SSL_METHOD *) TLSv1_2_method();
 #endif
    ctx = SSL_CTX_new(meth);
-   
+   if (ctx == NULL)
+      return -1;
+
+   /* trust the certificate authorities of the system */
+   SSL_CTX_set_default_verify_paths(ctx);
+
    *ssl_con = SSL_new(ctx);
+   SSL_CTX_free(ctx);           /* still referenced by ssl_con */
+   if (*ssl_con == NULL)
+      return -1;
+
+#if OPENSSL_VERSION_NUMBER > 0x1010000fL
+   /* check that the certificate belongs to the host, send the host name (SNI) */
+   if (strspn(host, "0123456789.") == strlen(host) || strchr(host, ':'))   /* IPv4 or IPv6 address */
+      X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(*ssl_con), host);
+   else {
+      SSL_set_tlsext_host_name(*ssl_con, host);
+      SSL_set1_host(*ssl_con, host);
+   }
+#endif
+
    SSL_set_fd(*ssl_con, sock);
    if (SSL_connect(*ssl_con) <= 0)
       return -1;
-   
+
    cert = SSL_get_peer_certificate(*ssl_con);
    if (cert == NULL)
       return -1;
-   
-   i = SSL_get_verify_result(*ssl_con);
-   if (i != X509_V_OK)
-      printf("Possibly invalid certificate, continue on your own risk!\n");
-   
+   X509_free(cert);
+
+   result = SSL_get_verify_result(*ssl_con);
+   if (result != X509_V_OK)
+      printf("Possibly invalid certificate (%s), continue on your own risk!\n",
+             X509_verify_cert_error_string(result));
+
    return 0;
 }
 #endif
@@ -374,7 +395,7 @@ INT retrieve_elog(char *host, int port, char *subdir, int ssl, char *experiment,
 
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, host, &ssl_con) < 0) {
          printf("elogd server does not run SSL protocol\n");
          return -1;
       }
@@ -392,6 +413,11 @@ INT retrieve_elog(char *host, int port, char *subdir, int ssl, char *experiment,
       sprintf(request + strlen(request), "%s/%d?cmd=download", str, message_id);
    strcat(request, " HTTP/1.0\r\n");
 
+   if (port != 80)
+      sprintf(str, "%s:%d", host, port);
+   else
+      sprintf(str, "%s", host);
+   sprintf(request + strlen(request), "Host: %s\r\n", str);
    sprintf(request + strlen(request), "User-Agent: ELOG\r\n");
 
    first = 1;
@@ -756,7 +782,7 @@ INT submit_elog(char *host, int port, int ssl, char *subdir, char *experiment,
 
 #ifdef HAVE_SSL
    if (ssl)
-      if (ssl_connect(sock, &ssl_con) < 0) {
+      if (ssl_connect(sock, host, &ssl_con) < 0) {
          printf("elogd server does not run SSL protocol\n");
          return -1;
       }
