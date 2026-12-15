@@ -11,6 +11,7 @@ option(USE_SSL  "Use OpenSSL library for https" ON)
 option(USE_KRB5 "Use Kerberos library for authentication" OFF)
 option(USE_LDAP "Use LDAP library for authentication" OFF)
 option(USE_PAM  "Use PAM library for authentication" OFF)
+option(USE_ASAN "Compile with the address sanitizer to find memory errors" OFF)
 
 # install directory: programs in <prefix>/bin and sbin, data in <prefix>/elog
 if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
@@ -43,9 +44,13 @@ if (WIN32)
   add_link_options(-static -static-libgcc -static-libstdc++)
 endif()
 
-# optional address sanitizer, outcomment to turn on
-#add_compile_options(-fsanitize=address)
-#add_link_options(-fsanitize=address)
+# optional address sanitizer: cmake -DUSE_ASAN=ON, best in a separate build
+# directory. Errors are printed to stderr; with ASAN_OPTIONS=halt_on_error=0
+# elogd continues after an error and reports further ones.
+if (USE_ASAN)
+  add_compile_options(-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer -g)
+  add_link_options(-fsanitize=address)
+endif()
 
 # find git
 find_package(Git)
