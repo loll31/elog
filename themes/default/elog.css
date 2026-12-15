@@ -899,6 +899,15 @@ input.primary:active, button.primary:active {
   background-color:#2F4370;
 }
 
+/* keep the colours of a disabled primary button, e.g. Submit showing "Please wait..." */
+input.primary:disabled, button.primary:disabled,
+input.primary:disabled:hover, button.primary:disabled:hover {
+  background-color:#486090;
+  border-color:#486090;
+  color:white;
+  opacity:0.75;
+}
+
 input.danger, button.danger {
   color:#B42318;
 }
@@ -1085,6 +1094,56 @@ a.menucmd:focus-visible {
 
 .toolbtn.danger {
   color:#B42318;
+}
+
+/* icons of an "IOptions" attribute: toolbar-like buttons around a hidden radio button */
+.iconopt {
+  position:relative;
+  display:inline-block;
+  margin:1px;
+  vertical-align:middle;
+  cursor:pointer;
+}
+
+.iconopt input {
+  position:absolute;
+  opacity:0;
+  width:1px;
+  height:1px;
+  margin:0;
+  pointer-events:none;
+}
+
+.iconbtn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:28px;
+  height:28px;
+  padding:0 2px;
+  box-sizing:border-box;
+  border:1px solid transparent;
+  border-radius:5px;
+}
+
+.iconbtn img {
+  display:block;
+}
+
+.iconopt:hover .iconbtn {
+  background-color:white;
+  border-color:#A8B4CC;
+}
+
+.iconopt input:checked + .iconbtn {
+  background-color:#D8DEEA;
+  border-color:#486090;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,0.15);
+}
+
+.iconopt input:focus-visible + .iconbtn {
+  outline:2px solid #486090;
+  outline-offset:1px;
 }
 
 .toolsep {

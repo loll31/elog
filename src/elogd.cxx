@@ -10299,6 +10299,21 @@ void rtoolsep() {
 
 /*------------------------------------------------------------------*/
 
+/* icon of an "IOptions" attribute, shown as a toolbar-like button which can be selected. It
+   contains a hidden radio button, which keeps the form submission and keyboard operation.
+   Clicking the selected icon again deselects it. */
+void rsicon_option(const char *name, const char *value, const char *icon, const char *title, int checked,
+                   const char *onchange) {
+   rsprintf("<label class=\"iconopt\" title=\"%s\"", title);
+   rsprintf(" onpointerdown=\"this.firstChild.dataset.was=this.firstChild.checked\">");
+   rsprintf("<input type=\"radio\" name=\"%s\" value=\"%s\"%s", name, value, checked ? " checked" : "");
+   rsprintf(" onclick=\"if(this.dataset.was=='true')this.checked=false;this.dataset.was='';%s\">", onchange);
+   rsprintf("<span class=\"iconbtn\"><img src=\"icons/%s\"%s alt=\"%s\"></span></label>", icon, icon_srcset(icon),
+            title);
+}
+
+/*------------------------------------------------------------------*/
+
 /* smiley button of the ELCode editor */
 void rsicon(const char *name, const char *comment, const char *elcode) {
    rsprintf("<button type=\"button\" class=\"toolbtn\" title=\"%s\" aria-label=\"%s\"", comment, comment);
@@ -12198,26 +12213,14 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                   rsprintf("<table cellpadding=\"0\" cellspacing=\"0\"><tr>\n");
 
                   for (i = 0; i < MAX_N_LIST && attr_options[index][i][0]; i++) {
-                     if (strstr(attrib[index], attr_options[index][i]))
-                        rsprintf
-                                ("<td><input type=radio checked name=\"%s\" value=\"%s\" onChange=\"mod();\">",
-                                 ua, attr_options[index][i]);
-                     else
-                        rsprintf("<td><input type=radio name=\"%s\" value=\"%s\" onChange=\"mod();\">", ua,
-                                 attr_options[index][i]);
-
                      sprintf(str, "Icon comment %s", attr_options[index][i]);
                      getcfg(lbs->name, str, comment, sizeof(comment));
+                     if (comment[0] == 0)
+                        strlcpy(comment, attr_options[index][i], sizeof(comment));
 
-                     if (comment[0])
-                        rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
-                                 icon_srcset(attr_options[index][i]),
-                                 comment, comment);
-                     else
-                        rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
-                                 icon_srcset(attr_options[index][i]),
-                                 attr_options[index][i], attr_options[index][i]);
-
+                     rsprintf("<td>");
+                     rsicon_option(ua, attr_options[index][i], attr_options[index][i], comment,
+                                   strstr(attrib[index], attr_options[index][i]) != NULL, "mod();");
                      rsprintf("</td>\n");
                      if ((format_flags[index] & AFF_MULTI_LINE) && attr_options[index][i + 1][0]) {
                         rsprintf("</tr><tr>\n");
@@ -13530,10 +13533,8 @@ void show_find_form(LOGBOOK *lbs) {
                if (comment[0] == 0)
                   strcpy(comment, option);
 
-               rsprintf("<nobr><input type=radio name=\"%s\" value=\"%s\">", attr_list[i], comment);
-
-               rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\"></nobr>\n", option,
-                        icon_srcset(option), comment, comment);
+               rsicon_option(attr_list[i], comment, option, comment, FALSE, "");
+               rsprintf("\n");
             }
          }
 
