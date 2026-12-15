@@ -1,5 +1,35 @@
 # ELOG ChangeLog
 
+## Version 3.2.1, not yet released
+
+Improvements
+
+- Searching is much faster in large logbooks, a full text search in
+  100'000 entries takes about one second instead of half a minute
+
+Bug fixes
+
+- Fixed memory leaks on invalid regular expressions in searches, in the
+  SVG icon cache, of password files on each configuration reload, when
+  sending the configuration to a mirror server and in error paths of
+  cloning, password file conversion and SSL setup
+- The session table no longer grows without limit with
+  "Authentication = Webserver" when clients send no session cookie
+- The network buffer shrinks back after a large upload instead of
+  keeping that memory for the lifetime of the server
+- Fixed a crash when deleting a logbook that is missing from the
+  configuration file, and memory leaks in mirroring and image rotation
+- Moving or resubmitting an entry with replies no longer cuts the text
+  of the replies to seven characters
+- Uploading an attachment without file extension whose name already
+  exists no longer hangs the server
+- Fixed crashes in mirroring when the remote server cannot be reached
+- Fixed the colour of filled dots in SVG icons, which dropped the
+  character after the attribute and could overflow the icon buffer
+- Fixed buffer overflows in the elog client with long texts from stdin
+  and with long texts together with many attributes, and fixed its memory
+  and socket leaks on errors
+
 ## Version 3.2.0, released December 15th, 2026
 
 Security
@@ -42,8 +72,9 @@ New features
 - Redesigned help pages in all languages with direct links to the
   configuration documentation and an option lookup, created by
   helpgen/make_help.py ("make helppages")
-- "make install-server" updates the web files of a server in another
-  directory, set with -DELOG_SERVER_DIR
+- "make resources" updates the web files of a server in another
+  directory, set with -DELOG_SERVER_DIR, and "make restart" restarts
+  the elogd service
 - Live preview for Markdown and ELCode: the Preview button shows the
   result beside the text, updated while typing, with synchronized
   scrolling

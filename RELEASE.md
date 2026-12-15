@@ -89,8 +89,6 @@ git tag -a v3.2.0 -m "Release 3.2.0"
 git push && git push --tags
 ```
 
-- Merge master into the develop branch.
-
 ## 7. Update the demo server elog.psi.ch
 
 elogd runs there from the checkout, as `~ritt/elog/build/elogd -D -c
@@ -119,19 +117,20 @@ make docs
 ```
 
 ```bash
-sudo make install-server
+sudo make resources
 ```
 
 ```bash
-sudo systemctl restart elogd
+make restart
 ```
 
-- `make install-server` copies only `scripts/`, `resources/` and `themes/`
+- `make resources` copies only `scripts/`, `resources/` and `themes/`
   into `/srv/elogs`. Configuration, logbooks and password files stay as
   they are. Don't use a plain `make install` there: it would install its
   own `elogd.service` for `/usr/local/elog` and restart elogd with it.
 - Files that were removed from the repository stay in `/srv/elogs`; they
   do no harm.
+- `make restart` runs `sudo systemctl restart elogd`.
 - `make docs` updates the documentation at https://elog.psi.ch/elog/:
   Apache serves `~ritt/elog/mkdocs/site` there (`Alias /elog
   /home/ritt/elog/mkdocs/site`). MkDocs empties that directory before

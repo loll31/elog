@@ -292,11 +292,11 @@ char *stristr(const char *str, const char *pattern) {
       return (char *) str;
 
    for (; *str; str++) {
-      if (toupper(*str) == toupper(*pattern)) {
+      if (toupper((unsigned char) *str) == toupper((unsigned char) *pattern)) {
          for (i = 1;; i++) {
             if (!pattern[i])
                return (char *) str;
-            if (toupper(str[i]) != toupper(pattern[i]))
+            if (toupper((unsigned char) str[i]) != toupper((unsigned char) pattern[i]))
                break;
          }
       }
@@ -626,7 +626,7 @@ int xvasprintf(char **ptr, const char *format, va_list ap) {
 #ifdef va_copy
    va_copy(save, ap);
 #else
-                                                                                                                           #ifdef __va_copy
+#ifdef __va_copy
    __va_copy(save, ap);
 #else
    save = ap;
@@ -634,6 +634,7 @@ int xvasprintf(char **ptr, const char *format, va_list ap) {
 #endif
 
    n = vasprintf(ptr, format, save);
+   va_end(save);
 
    if (n == -1 || !*ptr) {
       printf("Not enough memory");
@@ -932,7 +933,7 @@ int my_shell(char *cmd, char *result, int size) {
       /* read back result */
       memset(result, 0, size);
       fh = open(tmp_filename, O_RDONLY);
-      if (fh > 0) {
+      if (fh >= 0) {
          read(fh, result, size - 1);
          close(fh);
       }
@@ -1898,6 +1899,8 @@ int recv_string(int sock, char *buffer, int buffer_size, int millisec) {
 
 /*-------------------------------------------------------------------*/
 
+#define MAX_SESSIONS 10000      /* upper limit of concurrent sessions */
+
 SESSION_ID *_sid = NULL;
 int _n_sid;
 
@@ -1955,15 +1958,21 @@ int sid_new(LOGBOOK *lbs, const char *user, const char *host, char *sid) {
       if (exp < 24)
          exp = 24;              /* one day minimum for dangling edit pages */
 
-      /* search for expired sid */
+      /* search for expired sid, remember least recently used one */
+      int lru_i = 0;
       for (i = 0; i < _n_sid; i++) {
          if (_sid[i].time + exp * 3600 < now) {
             new_i = i;
             break;
          }
+         if (_sid[i].time < _sid[lru_i].time)
+            lru_i = i;
       }
 
-      if (i == _n_sid) {
+      if (i == _n_sid && _n_sid >= MAX_SESSIONS) {
+         /* table full, replace least recently used session */
+         new_i = lru_i;
+      } else if (i == _n_sid) {
          _sid = (SESSION_ID *) xrealloc(_sid, sizeof(SESSION_ID) * (_n_sid + 1));
          new_i = _n_sid;
          _n_sid++;
@@ -4226,6 +4235,16 @@ int el_index_logbooks() {
                   lb_list[j].el_index = NULL;
             }
          }
+
+         if (lb_list[i].pwd_xml_tree != NULL) {
+            mxml_free_tree(lb_list[i].pwd_xml_tree);
+
+            /* check if other logbook uses same password file */
+            for (j = i + 1; lb_list[j].name[0]; j++) {
+               if (lb_list[j].pwd_xml_tree == lb_list[i].pwd_xml_tree)
+                  lb_list[j].pwd_xml_tree = NULL;
+            }
+         }
       }
       xfree(lb_list);
    }
@@ -4501,6 +4520,39 @@ void strip_markers(char *str) {
          *str = ' ';
 }
 
+/* While a search reads many entries of the same day file, el_retrieve()
+   keeps that file open. This is switched on only around the search loop,
+   in which no entry is written. */
+static BOOL _retrieve_keep_open = FALSE;
+static int _retrieve_fh = -1;
+static char _retrieve_file[MAX_PATH_LENGTH * 3];
+
+static void el_retrieve_keep_open(BOOL keep) {
+   if (_retrieve_fh >= 0)
+      close(_retrieve_fh);
+   _retrieve_fh = -1;
+   _retrieve_file[0] = 0;
+   _retrieve_keep_open = keep;
+}
+
+static int el_retrieve_open(const char *file_name) {
+   if (_retrieve_keep_open && _retrieve_fh >= 0 && strcmp(file_name, _retrieve_file) == 0)
+      return _retrieve_fh;
+
+   el_retrieve_keep_open(_retrieve_keep_open);
+   int fh = open(file_name, O_RDONLY | O_BINARY, 0644);
+   if (_retrieve_keep_open && fh >= 0) {
+      _retrieve_fh = fh;
+      strlcpy(_retrieve_file, file_name, sizeof(_retrieve_file));
+   }
+   return fh;
+}
+
+static void el_retrieve_close(int fh) {
+   if (fh != _retrieve_fh)
+      close(fh);
+}
+
 int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_ATTR][NAME_LENGTH],
                 char attrib[MAX_N_ATTR][NAME_LENGTH], int n_attr, char *text, int *textsize,
                 char *in_reply_to, char *reply_to, char attachment[MAX_ATTACHMENTS][MAX_PATH_LENGTH],
@@ -4541,6 +4593,8 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
    int i, index, size, fh;
    char str[NAME_LENGTH], file_name[MAX_PATH_LENGTH * 3], *p;
    char *message, attachment_all[64 * MAX_ATTACHMENTS];
+   static LOGBOOK *last_lbs = NULL;
+   static int last_index = 0;
 
    if (message_id == 0)
       /* open most recent message */
@@ -4549,16 +4603,30 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
    if (message_id == 0)
       return EL_EMPTY;
 
-   for (index = 0; index < *lbs->n_el_index; index++)
-      if (lbs->el_index[index].message_id == message_id)
-         break;
+   /* a search reads the entries in the order of the index, so look next to
+      the entry of the last call first, before searching the whole index */
+   index = *lbs->n_el_index;
+   if (lbs == last_lbs)
+      for (i = last_index - 1; i <= last_index + 1; i++)
+         if (i >= 0 && i < *lbs->n_el_index && lbs->el_index[i].message_id == message_id) {
+            index = i;
+            break;
+         }
+
+   if (index == *lbs->n_el_index)
+      for (index = 0; index < *lbs->n_el_index; index++)
+         if (lbs->el_index[index].message_id == message_id)
+            break;
 
    if (index == *lbs->n_el_index)
       return EL_NO_MSG;
 
+   last_lbs = lbs;
+   last_index = index;
+
    snprintf(file_name, sizeof(file_name), "%s%s%s", lbs->data_dir, lbs->el_index[index].subdir,
             lbs->el_index[index].file_name);
-   fh = open(file_name, O_RDONLY | O_BINARY, 0644);
+   fh = el_retrieve_open(file_name);
    if (fh < 0) {
       /* file might have been deleted, rebuild index */
       el_build_index(lbs, TRUE);
@@ -4572,19 +4640,17 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
    i = my_read(fh, message, TEXT_SIZE + 1000 - 1);
    if (i <= 0) {
       xfree(message);
-      close(fh);
+      el_retrieve_close(fh);
       return EL_FILE_ERROR;
    }
 
    message[i] = 0;
-   close(fh);
-
-   /* remove search highlighting markers, which would be rendered as HTML */
-   strip_markers(message);
+   el_retrieve_close(fh);
 
    if (strncmp(message, "$@MID@$:", 8) != 0) {
       xfree(message);
       /* file might have been edited, rebuild index */
+      el_retrieve_keep_open(_retrieve_keep_open);
       el_build_index(lbs, TRUE);
       return el_retrieve(lbs, message_id, date, attr_list, attrib, n_attr, text, textsize, in_reply_to,
                          reply_to, attachment, encoding, locked_by, draft);
@@ -4604,6 +4670,9 @@ int el_retrieve(LOGBOOK *lbs, int message_id, char *date, char attr_list[MAX_N_A
       size = p - message;
 
    message[size] = 0;
+
+   /* remove search highlighting markers, which would be rendered as HTML */
+   strip_markers(message);
 
    /* decode message */
    if (date)
@@ -4749,17 +4818,24 @@ int el_submit_attachment(LOGBOOK *lbs, const char *afilename, const char *buffer
          strlcat(str, ext_file_name, sizeof(str));
 
          fh = open(str, O_RDONLY, 0644);
-         if (fh > 0) {
+         if (fh >= 0) {
             close(fh);
             strlcpy(str, ext_file_name, sizeof(str));
             if (strchr(str, '.')) {
                *strchr(str, '.') = 0;
                strlcat(str, "_1", sizeof(str));
                strlcat(str, strchr(ext_file_name, '.'), sizeof(str));
-               strlcpy(ext_file_name, str, sizeof(ext_file_name));
+            } else
+               strlcat(str, "_1", sizeof(str));
+
+            /* stop if the name cannot get longer, otherwise this loops forever */
+            if (strcmp(str, ext_file_name) == 0) {
+               show_error("Cannot find a unique file name for the attachment");
+               return -1;
             }
+            strlcpy(ext_file_name, str, sizeof(ext_file_name));
          }
-      } while (fh > 0);
+      } while (fh >= 0);
 
       if (full_name)
          strlcpy(full_name, ext_file_name, MAX_PATH_LENGTH);
@@ -5544,7 +5620,7 @@ int el_correct_links(LOGBOOK *lbs, int old_id, int new_id)
    /* go through reply_to list */
    n = strbreak(reply_to, list, MAX_N_ATTR, ",", FALSE);
    for (i = 0; i < n; i++) {
-      size = sizeof(text);
+      size = TEXT_SIZE;
       el_retrieve(lbs, atoi(list[i]), date, attr_list, (char (*)[1500]) attrib, lbs->n_attr, text, &size,
                   in_reply_to, reply_to, (char (*)[256]) att_file, encoding, locked_by, draft);
 
@@ -6451,27 +6527,27 @@ typedef struct {
 PATTERN_LIST pattern_list[] = {
 
         /* smileys */
-        {":))",          "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\">"},
-        {":-))",         "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\">"},
-        {":)",           "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\">"},
-        {":-)",          "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\">"},
-        {":(",           "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\">"},
-        {":-(",          "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\">"},
-        {";)",           "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\">"},
-        {";-)",          "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\">"},
-        {":d",           "<img alt=\"Big grin\" title=\"Big grin\" src=\"%sicons/biggrin.png\">"},
-        {"?-)",          "<img alt=\"Confused\" title=\"Confused\" src=\"%sicons/confused.png\">"},
-        {";(",           "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\">"},
-        {";-(",          "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\">"},
-        {":]",           "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\">"},
-        {":-]",          "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\">"},
-        {":o",           "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\">"},
-        {":-o",          "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\">"},
-        {"8-)",          "<img alt=\"Cool\" title=\"Cool\" src=\"%sicons/cool.png\">"},
-        {"8o",           "<img alt=\"Astonished\" title=\"Astonished\" src=\"%sicons/astonished.png\">"},
-        {"x-(",          "<img alt=\"Mad\" title=\"Mad\" src=\"%sicons/mad.png\">"},
-        {":p",           "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\">"},
-        {":-p",          "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\">"},
+        {":))",          "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\" srcset=\"%sicons/happy@2x.png 2x\">"},
+        {":-))",         "<img alt=\"Happy\" title=\"Happy\" src=\"%sicons/happy.png\" srcset=\"%sicons/happy@2x.png 2x\">"},
+        {":)",           "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\" srcset=\"%sicons/smile@2x.png 2x\">"},
+        {":-)",          "<img alt=\"Smile\" title=\"Smile\" src=\"%sicons/smile.png\" srcset=\"%sicons/smile@2x.png 2x\">"},
+        {":(",           "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\" srcset=\"%sicons/frown@2x.png 2x\">"},
+        {":-(",          "<img alt=\"Frown\" title=\"Frown\" src=\"%sicons/frown.png\" srcset=\"%sicons/frown@2x.png 2x\">"},
+        {";)",           "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\" srcset=\"%sicons/wink@2x.png 2x\">"},
+        {";-)",          "<img alt=\"Wink\" title=\"Wink\" src=\"%sicons/wink.png\" srcset=\"%sicons/wink@2x.png 2x\">"},
+        {":d",           "<img alt=\"Big grin\" title=\"Big grin\" src=\"%sicons/biggrin.png\" srcset=\"%sicons/biggrin@2x.png 2x\">"},
+        {"?-)",          "<img alt=\"Confused\" title=\"Confused\" src=\"%sicons/confused.png\" srcset=\"%sicons/confused@2x.png 2x\">"},
+        {";(",           "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\" srcset=\"%sicons/crying@2x.png 2x\">"},
+        {";-(",          "<img alt=\"Crying\" title=\"Crying\" src=\"%sicons/crying.png\" srcset=\"%sicons/crying@2x.png 2x\">"},
+        {":]",           "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\" srcset=\"%sicons/pleased@2x.png 2x\">"},
+        {":-]",          "<img alt=\"Pleased\" title=\"Pleased\" src=\"%sicons/pleased.png\" srcset=\"%sicons/pleased@2x.png 2x\">"},
+        {":o",           "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\" srcset=\"%sicons/yawn@2x.png 2x\">"},
+        {":-o",          "<img alt=\"Yawn\" title=\"Yawn\" src=\"%sicons/yawn.png\" srcset=\"%sicons/yawn@2x.png 2x\">"},
+        {"8-)",          "<img alt=\"Cool\" title=\"Cool\" src=\"%sicons/cool.png\" srcset=\"%sicons/cool@2x.png 2x\">"},
+        {"8o",           "<img alt=\"Astonished\" title=\"Astonished\" src=\"%sicons/astonished.png\" srcset=\"%sicons/astonished@2x.png 2x\">"},
+        {"x-(",          "<img alt=\"Mad\" title=\"Mad\" src=\"%sicons/mad.png\" srcset=\"%sicons/mad@2x.png 2x\">"},
+        {":p",           "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\" srcset=\"%sicons/tongue@2x.png 2x\">"},
+        {":-p",          "<img alt=\"Tongue\" title=\"Tongue\" src=\"%sicons/tongue.png\" srcset=\"%sicons/tongue@2x.png 2x\">"},
 
         /* formatting */
         {"[b]",          "<b>"},
@@ -6926,7 +7002,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                            compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                         else
                            base_url[0] = 0;
-                        sprintf(link, tmp, base_url);
+                        sprintf(link, tmp, base_url, base_url);
                      }
 
                      strcpy(return_buffer + j, link);
@@ -6948,7 +7024,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                         compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                      else
                         base_url[0] = 0;
-                     sprintf(link, tmp, base_url);
+                     sprintf(link, tmp, base_url, base_url);
                   }
 
                   strcpy(return_buffer + j, link);
@@ -6969,7 +7045,7 @@ void rsputs_elcode(LOGBOOK *lbs, BOOL email_notify, const char *str) {
                      compose_base_url(lbs, base_url, sizeof(base_url), TRUE);
                   else
                      base_url[0] = 0;
-                  sprintf(link, tmp, base_url);
+                  sprintf(link, tmp, base_url, base_url);
                }
 
                strcpy(return_buffer + j, link);
@@ -8037,6 +8113,10 @@ void show_http_header(LOGBOOK *lbs, BOOL expires, const char *cookie, int code) 
    rsprintf("\r\n");
 }
 
+int exist_theme_file(const char *path);
+const char *theme_srcset(const char *path);
+const char *icon_srcset(const char *icon);
+
 void show_plain_header(int size, const char *file_name) {
    /* header */
    rsprintf("HTTP/1.1 200 Document follows\r\n");
@@ -8140,7 +8220,12 @@ void show_html_header(LOGBOOK *lbs, BOOL expires, const char *title, BOOL close_
 
    if (!embed_css) {
       rsprintf("<link rel=\"shortcut icon\" href=\"favicon.ico\" />\n");
-      rsprintf("<link rel=\"icon\" href=\"favicon.png\" type=\"image/png\" />\n");
+      rsprintf("<link rel=\"icon\" href=\"favicon.png\" type=\"image/png\" sizes=\"32x32\" />\n");
+      /* vector icon, sharp at any size and pixel density */
+      if (exist_theme_file("favicon.svg"))
+         rsprintf("<link rel=\"icon\" href=\"favicon.svg\" type=\"image/svg+xml\" sizes=\"any\" />\n");
+      if (exist_theme_file("apple-touch-icon.png"))
+         rsprintf("<link rel=\"apple-touch-icon\" href=\"apple-touch-icon.png\" />\n");
    }
 
    if (rss_feed && !embed_css) {
@@ -8653,7 +8738,7 @@ void show_standard_title(LOGBOOK *lbs, const char *text, int printable) {
 
       rsprintf("%s", str);
    } else
-      rsprintf("<img border=0 src=\"elog.png\" alt=\"ELOG logo\" title=\"ELOG logo\">");
+      rsprintf("<img border=0 src=\"elog.png\"%s alt=\"ELOG logo\" title=\"ELOG logo\">", theme_srcset("elog.png"));
 
    if (getcfg(logbook, "Title image URL", str, sizeof(str)))
       rsprintf("</a>\n");
@@ -8921,11 +9006,71 @@ int exist_file(char *file_name) {
    int fh;
 
    fh = open(file_name, O_RDONLY | O_BINARY);
-   if (fh > 0) {
+   if (fh >= 0) {
       close(fh);
       return 1;
    }
    return 0;
+}
+
+/*------------------------------------------------------------------*/
+
+/* check if the file <path> (e.g. "icons/icon1.gif") exists in the directory of the current theme */
+int exist_theme_file(const char *path) {
+   char file_name[MAX_PATH_LENGTH * 2];
+
+   strlcpy(file_name, resource_dir, sizeof(file_name));
+   strlcat(file_name, "themes", sizeof(file_name));
+   strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
+   if (theme_name[0]) {
+      strlcat(file_name, theme_name, sizeof(file_name));
+      strlcat(file_name, DIR_SEPARATOR_STR, sizeof(file_name));
+   }
+   strlcat(file_name, path, sizeof(file_name));
+
+   return exist_file(file_name);
+}
+
+/*------------------------------------------------------------------*/
+
+/* srcset attribute pointing to a double resolution "<name>@2x.png" next to the theme file
+   <path> (e.g. "icons/icon1.gif" -> "icons/icon1@2x.png"), so that the image looks sharp
+   on high-DPI screens. Returns an empty string if the theme has no such file. The result
+   lives in a small ring of buffers, so several calls can be passed to one rsprintf() */
+const char *theme_srcset(const char *path) {
+   static char buf[4][MAX_PATH_LENGTH + 20];
+   static int ibuf = 0;
+   char name[MAX_PATH_LENGTH];
+   char *p, *r;
+
+   r = buf[ibuf];
+   ibuf = (ibuf + 1) % 4;
+   r[0] = 0;
+
+   if (path == NULL || path[0] == 0 || strlen(path) >= MAX_PATH_LENGTH - 8 || strstr(path, "..") ||
+       strpbrk(path, "\"'<>&\\"))
+      return r;
+
+   strlcpy(name, path, sizeof(name));
+   p = strrchr(name, '.');
+   if (p && strchr(p, '/') == NULL)
+      *p = 0;
+   strlcat(name, "@2x.png", sizeof(name));
+
+   if (exist_theme_file(name))
+      snprintf(r, MAX_PATH_LENGTH + 20, " srcset=\"%s 2x\"", name);
+   return r;
+}
+
+/* srcset attribute for an attribute or smiley icon in themes/<theme>/icons/ */
+const char *icon_srcset(const char *icon) {
+   char path[MAX_PATH_LENGTH];
+
+   if (icon == NULL || strlen(icon) >= MAX_PATH_LENGTH - 16)
+      return "";
+   strlcpy(path, "icons/", sizeof(path));
+   strlcat(path, icon, sizeof(path));
+   return theme_srcset(path);
 }
 
 /*------------------------------------------------------------------*/
@@ -8936,7 +9081,7 @@ void send_file_direct(char *file_name, bool allow_html) {
 
    getcwd(dir, sizeof(dir));
    fh = open(file_name, O_RDONLY | O_BINARY);
-   if (fh > 0) {
+   if (fh >= 0) {
       lseek(fh, 0, SEEK_END);
       length = TELL(fh);
       lseek(fh, 0, SEEK_SET);
@@ -9961,13 +10106,15 @@ void attrib_from_param(int n_attr, char attrib[MAX_N_ATTR][NAME_LENGTH]) {
 /* SVG icons from themes/<theme>/icons/svg/<name>.svg, put inline into the page
    so that their colour can be set with CSS (stroke="currentColor") */
 
-#define N_SVG_CACHE 128
-
-static struct {
+/* the cache grows as needed: it is bounded by the number of icon files on disk,
+   and the bodies are handed out as borrowed pointers, so they are never freed */
+typedef struct {
    char name[40];
    char theme[80];
    char *body;
-} svg_cache[N_SVG_CACHE];
+} SVG_CACHE;
+
+static SVG_CACHE *svg_cache = NULL;
 static int n_svg_cache = 0;
 
 static char *svg_read_body(const char *theme, const char *name) {
@@ -9984,7 +10131,8 @@ static char *svg_read_body(const char *theme, const char *name) {
    fseek(f, 0, SEEK_END);
    size = TELL(fileno(f));
    fseek(f, 0, SEEK_SET);
-   buf = (char *) xmalloc(size + 1);
+   /* twice the size, since replacing the colour below makes the text longer */
+   buf = (char *) xmalloc(2 * size + 1);
    size = (int) fread(buf, 1, size, f);
    buf[size] = 0;
    fclose(f);
@@ -10001,7 +10149,7 @@ static char *svg_read_body(const char *theme, const char *name) {
 
    /* the colour of filled dots follows the stroke colour */
    while ((p = strstr(buf, "\"#606060\"")) != NULL) {
-      memmove(p + 13, p + 9, strlen(p + 9) + 1);
+      memmove(p + 14, p + 9, strlen(p + 9) + 1);
       memcpy(p, "\"currentColor\"", 14);
    }
    return buf;
@@ -10010,6 +10158,10 @@ static char *svg_read_body(const char *theme, const char *name) {
 const char *svg_icon_body(const char *name) {
    int i;
    char *body;
+
+   /* names which do not fit into the cache would be read again on every call */
+   if (strlen(name) >= sizeof(svg_cache[0].name) || strlen(theme_name) >= sizeof(svg_cache[0].theme))
+      return "";
 
    for (i = 0; i < n_svg_cache; i++)
       if (strcmp(svg_cache[i].name, name) == 0 && strcmp(svg_cache[i].theme, theme_name) == 0)
@@ -10021,12 +10173,11 @@ const char *svg_icon_body(const char *name) {
    if (body == NULL)
       return "";                /* not cached, so that an icon added later is found */
 
-   if (n_svg_cache < N_SVG_CACHE) {
-      strlcpy(svg_cache[n_svg_cache].name, name, sizeof(svg_cache[0].name));
-      strlcpy(svg_cache[n_svg_cache].theme, theme_name, sizeof(svg_cache[0].theme));
-      svg_cache[n_svg_cache].body = body;
-      n_svg_cache++;
-   }
+   svg_cache = (SVG_CACHE *) xrealloc(svg_cache, sizeof(SVG_CACHE) * (n_svg_cache + 1));
+   strlcpy(svg_cache[n_svg_cache].name, name, sizeof(svg_cache[0].name));
+   strlcpy(svg_cache[n_svg_cache].theme, theme_name, sizeof(svg_cache[0].theme));
+   svg_cache[n_svg_cache].body = body;
+   n_svg_cache++;
    return body;
 }
 
@@ -10155,13 +10306,27 @@ void rtoolsep() {
 
 /*------------------------------------------------------------------*/
 
+/* icon of an "IOptions" attribute, shown as a toolbar-like button which can be selected. It
+   contains a hidden radio button, which keeps the form submission and keyboard operation.
+   Clicking the selected icon again deselects it. */
+void rsicon_option(const char *name, const char *value, const char *icon, const char *title, int checked,
+                   const char *onchange) {
+   rsprintf("<label class=\"iconopt\" title=\"%s\"", title);
+   rsprintf(" onpointerdown=\"this.firstChild.dataset.was=this.firstChild.checked\">");
+   rsprintf("<input type=\"radio\" name=\"%s\" value=\"%s\"%s", name, value, checked ? " checked" : "");
+   rsprintf(" onclick=\"if(this.dataset.was=='true')this.checked=false;this.dataset.was='';%s\">", onchange);
+   rsprintf("<span class=\"iconbtn\"><img src=\"icons/%s\"%s alt=\"%s\"></span></label>", icon, icon_srcset(icon),
+            title);
+}
+
+/*------------------------------------------------------------------*/
+
+/* smiley button of the ELCode editor */
 void rsicon(const char *name, const char *comment, const char *elcode) {
-   rsprintf("<img align=\"middle\" name=\"%s\" src=\"icons/elc_%s.png\" alt=\"%s\" title=\"%s\" border=\"0\"",
-            name, name, comment, comment);
-   rsprintf(" onclick=\"elcode(document.form1.Text, '','%s')\"", elcode);
-   rsprintf(" onmousedown=\"document.images.%s.src='icons/eld_%s.png'\"", name, name);
-   rsprintf(" onmouseup=\"document.images.%s.src='icons/elc_%s.png'\"", name, name);
-   rsprintf(" onmouseover=\"this.style.cursor='pointer';\" />");
+   rsprintf("<button type=\"button\" class=\"toolbtn\" title=\"%s\" aria-label=\"%s\"", comment, comment);
+   rsprintf(" onclick=\"elcode(document.form1.Text, '','%s')\">", elcode);
+   rsprintf("<img src=\"icons/%s.png\"%s width=\"20\" height=\"20\" alt=\"\"></button>\n", name,
+            icon_srcset(name));
 }
 
 /*------------------------------------------------------------------*/
@@ -12055,24 +12220,14 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
                   rsprintf("<table cellpadding=\"0\" cellspacing=\"0\"><tr>\n");
 
                   for (i = 0; i < MAX_N_LIST && attr_options[index][i][0]; i++) {
-                     if (strstr(attrib[index], attr_options[index][i]))
-                        rsprintf
-                                ("<td><input type=radio checked name=\"%s\" value=\"%s\" onChange=\"mod();\">",
-                                 ua, attr_options[index][i]);
-                     else
-                        rsprintf("<td><input type=radio name=\"%s\" value=\"%s\" onChange=\"mod();\">", ua,
-                                 attr_options[index][i]);
-
                      sprintf(str, "Icon comment %s", attr_options[index][i]);
                      getcfg(lbs->name, str, comment, sizeof(comment));
+                     if (comment[0] == 0)
+                        strlcpy(comment, attr_options[index][i], sizeof(comment));
 
-                     if (comment[0])
-                        rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
-                                 comment, comment);
-                     else
-                        rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">\n", attr_options[index][i],
-                                 attr_options[index][i], attr_options[index][i]);
-
+                     rsprintf("<td>");
+                     rsicon_option(ua, attr_options[index][i], attr_options[index][i], comment,
+                                   strstr(attrib[index], attr_options[index][i]) != NULL, "mod();");
                      rsprintf("</td>\n");
                      if ((format_flags[index] & AFF_MULTI_LINE) && attr_options[index][i + 1][0]) {
                         rsprintf("</tr><tr>\n");
@@ -12575,7 +12730,7 @@ void show_edit_form(LOGBOOK *lbs, int message_id, BOOL breply, BOOL bedit, BOOL 
 
             /* check if file exists */
             fh = open(file_name, O_RDONLY | O_BINARY);
-            if (fh > 0) {
+            if (fh >= 0) {
                length = lseek(fh, 0, SEEK_END);
                lseek(fh, 0, SEEK_SET);
                buffer = (char *)xmalloc(length + 1);
@@ -13385,9 +13540,8 @@ void show_find_form(LOGBOOK *lbs) {
                if (comment[0] == 0)
                   strcpy(comment, option);
 
-               rsprintf("<nobr><input type=radio name=\"%s\" value=\"%s\">", attr_list[i], comment);
-
-               rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\"></nobr>\n", option, comment, comment);
+               rsicon_option(attr_list[i], comment, option, comment, FALSE, "");
+               rsprintf("\n");
             }
          }
 
@@ -13956,6 +14110,12 @@ int delete_logbook(LOGBOOK *lbs, char *error) {
 
    /* find logbook config */
    p1 = (char *) find_section(buf, lbs->name);
+   if (p1 == NULL) {
+      sprintf(error, loc("Logbook \"%s\" not found in configuration file"), lbs->name);
+      close(fh);
+      xfree(buf);
+      return 0;
+   }
    p2 = (char *) find_next_section(p1 + 1);
 
    if (p2) {
@@ -16863,7 +17023,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
          strlcat(file_name, attachment[i], sizeof(file_name));
 
          fh = open(file_name, O_RDONLY | O_BINARY);
-         if (fh > 0) {
+         if (fh >= 0) {
             lseek(fh, 0, SEEK_END);
             size = TELL(fh);
             close(fh);
@@ -16930,7 +17090,7 @@ int submit_message(LOGBOOK *lbs, char *host, int message_id, char *error_str) {
          strlcat(file_name, attachment[i], sizeof(file_name));
 
          fh = open(file_name, O_RDONLY | O_BINARY);
-         if (fh > 0) {
+         if (fh >= 0) {
             lseek(fh, 0, SEEK_END);
             size = TELL(fh);
             lseek(fh, 0, SEEK_SET);
@@ -17183,8 +17343,8 @@ int receive_message(LOGBOOK *lbs, char *url, int message_id, char *error_str, BO
             strlcat(str, str2, sizeof(str));
 
             size = retrieve_url(lbs, str, ssl, &message, TRUE);
-            p = strstr(message, "\r\n\r\n");
-            if (p == NULL) {
+            p = message ? strstr(message, "\r\n\r\n") : NULL;
+            if (size < 0 || p == NULL) {
                xfree(message);
                sprintf(error_str, loc("Cannot receive \"%s\""), str);
                return -1;
@@ -17329,6 +17489,7 @@ void submit_config(LOGBOOK *lbs, char *server, char *buffer, char *error_str) {
 #endif
 
    closesocket(sock);
+   xfree(content);
 
    /* check response status */
    if (strstr(response, "302 Found")) {
@@ -17490,6 +17651,8 @@ int adjust_config(char *url) {
       p1 = strstr(buf, "[global]");
       if (p1 == NULL) {
          eputs("Cannot find [global] section in config file.");
+         close(fh);
+         xfree(buf);
          return 0;
       }
       p1 = strchr(p1, '\n');
@@ -17634,6 +17797,10 @@ void receive_pwdfile(LOGBOOK *lbs, char *server, char *error_str) {
          do_crypt(str, pwd, sizeof(pwd));
          setparam("upwd", pwd);
          status = 0;
+
+         /* the next pass retrieves a new buffer */
+         xfree(buffer);
+         buffer = NULL;
       }
 
    } while (status != 200);
@@ -17644,6 +17811,7 @@ void receive_pwdfile(LOGBOOK *lbs, char *server, char *error_str) {
       sprintf(error_str, loc("Cannot open file <b>%s</b>"), str);
       strcat(error_str, ": ");
       strcat(error_str, strerror(errno));
+      xfree(buffer);
       return;
    }
 
@@ -17994,6 +18162,12 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
             sprintf(str, loc("Logbook \"%s\" does not exist on remote server"), lbs->name);
 
             mprint(lbs, mode, str);
+
+            if (buffer)
+               xfree(buffer);
+            xfree(md5_remote);
+            if (md5_cache)
+               xfree(md5_cache);
             continue;
 
          }
@@ -18499,12 +18673,12 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
                         if (!getcfg(lbs->name, "Mirror simulate", str, sizeof(str)) || atoi(str) == 0) {
                            retrieve_url(lbs, url, ssl, &buffer, TRUE);
 
-                           if (strstr(buffer, "Location: ")) {
+                           if (buffer && strstr(buffer, "Location: ")) {
                               if (mode == SYNC_HTML)
                                  rsprintf("ID%d:\t%s\n", message_id, loc("Entry deleted remotely"));
                            } else {
 
-                              if (mode == SYNC_HTML && isparam("debug"))
+                              if (mode == SYNC_HTML && isparam("debug") && buffer)
                                  rsputs(buffer);
 
                               mprint(lbs, mode, loc("Error deleting remote entry"));
@@ -18533,7 +18707,7 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
             rsprintf("%s\n", error_str);
 
          /* keep conflicting messages in cache */
-         for (i = 0; i < n_cache; i++)
+         for (i = 0; i < n_cache && n_remote > 0; i++)
             if (md5_cache[i].message_id != -1) {
 
                if (i == 0)
@@ -18546,7 +18720,7 @@ void synchronize_logbook(LOGBOOK *lbs, int mode, BOOL sync_all) {
                      }
             }
 
-         if (!getcfg(lbs->name, "Mirror simulate", str, sizeof(str)) || atoi(str) == 0)
+         if (n_remote >= 0 && (!getcfg(lbs->name, "Mirror simulate", str, sizeof(str)) || atoi(str) == 0))
             save_md5(lbs, list[index], md5_remote, n_remote);
 
          if (md5_remote)
@@ -18769,7 +18943,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
          rsprintf("\n<a href=\"%s\">", ref);
 
       if (attr_icon[0])
-         rsprintf("\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">\n&nbsp;", attr_icon, attr_icon,
+         rsprintf("\n<img border=0 src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">\n&nbsp;", attr_icon,
+                  icon_srcset(attr_icon), attr_icon,
                   attr_icon);
       else {
          /* display standard icons */
@@ -19015,8 +19190,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         strlcpy(comment, attrib[i], sizeof(comment));
 
                      if (attrib[i][0])
-                        rsprintf("&nbsp;\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">&nbsp;",
-                                 attrib[i], comment, comment);
+                        rsprintf("&nbsp;\n<img border=0 src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">&nbsp;",
+                                 attrib[i], icon_srcset(attrib[i]), comment, comment);
                   } else {
                      if (skip_comma) {
                         rsprintf(" ");
@@ -19085,7 +19260,8 @@ void display_line(LOGBOOK *lbs, int message_id, int number, const char *mode, in
                         strlcpy(comment, attrib[i], sizeof(comment));
 
                      if (attrib[i][0])
-                        rsprintf("\n<img border=0 src=\"icons/%s\" alt=\"%s\" title=\"%s\">", attrib[i],
+                        rsprintf("\n<img border=0 src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">", attrib[i],
+                                 icon_srcset(attrib[i]),
                                  comment, comment);
 
                      rsprintf("&nbsp;</td>");
@@ -20981,6 +21157,28 @@ time_t search_last_reply(LOGBOOK *lbs, int *message_id) {
 
 /*------------------------------------------------------------------*/
 
+/* check if a search text has no special characters of regular expressions,
+   so that a plain substring search gives the same result as regexec() */
+static BOOL is_literal_pattern(const char *pattern) {
+   const unsigned char *p;
+
+   if (!*pattern)
+      return FALSE;
+   for (p = (const unsigned char *) pattern; *p; p++)
+      if (*p < ' ' || *p > '~' || strchr(".[]()*+?{}|^$\\", *p))
+         return FALSE;
+   return TRUE;
+}
+
+/* search text in a string, as substring if the search text is literal */
+static BOOL subtext_match(regex_t *re, const char *literal, BOOL case_sensitive, const char *str) {
+   regmatch_t pmatch[10];
+
+   if (literal)
+      return (case_sensitive ? strstr(str, literal) : stristr(str, literal)) != NULL;
+   return regexec(re, str, 10, pmatch, 0) != REG_NOMATCH;
+}
+
 void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL default_page, char *info) {
    int i, j, n, index, size, status, d1, m1, y1, h1, n1, c1, d2, m2, y2, h2, n2, c2, n_line, flags,
            printable, n_logbook, n_display, reverse, numeric,
@@ -21001,6 +21199,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
    MSG_LIST *msg_list;
    LOGBOOK *lbs_cur;
    regex_t re_buf[MAX_N_ATTR + 1];
+   const char *subtext_literal = NULL;
    regmatch_t pmatch[10];
 
    /* redirect if empty parameters */
@@ -21483,6 +21682,11 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
       if (!isparam("casesensitive"))
          flags |= REG_ICASE;
       status = regcomp(re_buf, str, flags);
+
+      /* plain words are found faster without the regex engine */
+      if (status == 0 && is_literal_pattern(getparam("subtext")))
+         subtext_literal = getparam("subtext");
+
       if (status) {
          sprintf(line, loc("Error in regular expression \"%s\""), str);
          strlcat(line, ": ", sizeof(line));
@@ -21490,6 +21694,14 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
          strlcat(line, str, sizeof(line));
          strencode2(str, line, sizeof(str));
          show_error(str);
+         regfree(re_buf);
+         xfree(slist);
+         xfree(svalue);
+         xfree(gattr);
+         xfree(list);
+         xfree(msg_list);
+         xfree(text);
+         xfree(text1);
          return;
       }
    }
@@ -21523,6 +21735,16 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             strlcat(line, str, sizeof(line));
             strencode2(str, line, sizeof(str));
             show_error(str);
+            regfree(re_buf);
+            for (j = 0; j <= i; j++)
+               regfree(re_buf + 1 + j);
+            xfree(slist);
+            xfree(svalue);
+            xfree(gattr);
+            xfree(list);
+            xfree(msg_list);
+            xfree(text);
+            xfree(text1);
             return;
          }
       }
@@ -21536,7 +21758,8 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
    sort_attributes = getcfg(lbs->name, "Sort Attributes", str, sizeof(str));
 
-   /* do filtering */
+   /* do filtering, keep the day files open while reading their entries */
+   el_retrieve_keep_open(TRUE);
    for (index = 0; index < n_msg; index++) {
       if (!msg_list[index].lbs)
          continue;
@@ -21692,13 +21915,12 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
 
          if (isparam("subtext")) {
 
-            status = regexec(re_buf, text, 10, pmatch, 0);
-            if (isparam("sall") && atoi(getparam("sall")) && status == REG_NOMATCH) {
+            found = subtext_match(re_buf, subtext_literal, isparam("casesensitive"), text);
+            if (isparam("sall") && atoi(getparam("sall")) && !found) {
 
                // search text in attributes
                for (i = 0; i < lbs->n_attr; i++) {
-                  status = regexec(re_buf, attrib[i], 10, pmatch, 0);
-                  if (status != REG_NOMATCH)
+                  if (subtext_match(re_buf, subtext_literal, isparam("casesensitive"), attrib[i]))
                      break;
                }
 
@@ -21706,7 +21928,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
                   msg_list[index].lbs = NULL;
                   continue;
                }
-            } else if (status == REG_NOMATCH) {
+            } else if (!found) {
                msg_list[index].lbs = NULL;
                continue;
             }
@@ -21776,6 +21998,7 @@ void show_elog_list(LOGBOOK *lbs, int past_n, int last_n, int page_n, BOOL defau
             reverse = 0;
       }
    }
+   el_retrieve_keep_open(FALSE);
 
    /*---- in threaded mode, set date of latest entry of thread ----*/
 
@@ -23014,7 +23237,7 @@ int max_attachment_size(LOGBOOK *lbs, int message_id) {
       }
 
       fh = open(file_name, O_RDONLY | O_BINARY);
-      if (fh > 0) {
+      if (fh >= 0) {
          off_t size = lseek(fh, 0L, SEEK_END);
          max_size = size > max_size ? size : max_size;
          close(fh);
@@ -23095,7 +23318,7 @@ void format_email_attachments(LOGBOOK *lbs, int message_id, int attachment_type,
 
       fh = open(file_name, O_RDONLY | O_BINARY);
       length = strlen(mail_text);
-      if (fh > 0) {
+      if (fh >= 0) {
          do {
             n = my_read(fh, buffer, 45);
             if (n <= 0)
@@ -25024,7 +25247,7 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
             strlcat(file_name, attachment + i * MAX_PATH_LENGTH, sizeof(file_name));
 
             fh = open(file_name, O_RDONLY | O_BINARY);
-            if (fh > 0) {
+            if (fh >= 0) {
                lseek(fh, 0, SEEK_END);
                size = TELL(fh);
                lseek(fh, 0, SEEK_SET);
@@ -25052,7 +25275,7 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
 
             if (thumb_status == 1) {
                fh = open(thumb_name, O_RDONLY | O_BINARY);
-               if (fh > 0) {
+               if (fh >= 0) {
                   lseek(fh, 0, SEEK_END);
                   size = TELL(fh);
                   lseek(fh, 0, SEEK_SET);
@@ -25077,7 +25300,7 @@ void copy_to(LOGBOOK *lbs, int src_id, const char *dest_logbook, int move, int o
                   get_thumb_name(file_name, thumb_name, sizeof(thumb_name), j);
                   if (thumb_name[0]) {
                      fh = open(thumb_name, O_RDONLY | O_BINARY);
-                     if (fh > 0) {
+                     if (fh >= 0) {
                         lseek(fh, 0, SEEK_END);
                         size = TELL(fh);
                         lseek(fh, 0, SEEK_SET);
@@ -26252,9 +26475,11 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
                getcfg(lbs->name, str, comment, sizeof(comment));
 
                if (comment[0])
-                  rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">", attrib[i], comment, comment);
+                  rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">", attrib[i],
+                           icon_srcset(attrib[i]), comment, comment);
                else
-                  rsprintf("<img src=\"icons/%s\" alt=\"%s\" title=\"%s\">", attrib[i], attrib[i], attrib[i]);
+                  rsprintf("<img src=\"icons/%s\"%s alt=\"%s\" title=\"%s\">", attrib[i],
+                           icon_srcset(attrib[i]), attrib[i], attrib[i]);
             }
             rsprintf("&nbsp;</td>\n");
          } else if ((attr_flags[i] & (AF_MULTI | AF_MUSERLIST | AF_MUSEREMAIL)) && (format_flags[i]
@@ -26451,7 +26676,7 @@ void show_elog_entry(LOGBOOK *lbs, char *dec_path, char *command) {
 
                length = 0;
                fh = open(file_name, O_RDONLY | O_BINARY);
-               if (fh > 0) {
+               if (fh >= 0) {
                   lseek(fh, 0, SEEK_END);
                   length = TELL(fh);
                   close(fh);
@@ -26722,7 +26947,7 @@ BOOL convert_password_file(char *file_name) {
    strlcpy(name, file_name, sizeof(name));
    strlcat(name, "_bak", sizeof(name));
    fh = open(name, O_WRONLY | O_BINARY | O_CREAT | O_TRUNC, 0644);
-   if (fh > 0) {
+   if (fh >= 0) {
       write(fh, buf, len);
       close(fh);
    }
@@ -26745,6 +26970,7 @@ BOOL convert_password_file(char *file_name) {
          name[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26753,6 +26979,7 @@ BOOL convert_password_file(char *file_name) {
          password[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26761,6 +26988,7 @@ BOOL convert_password_file(char *file_name) {
          full_name[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26769,6 +26997,7 @@ BOOL convert_password_file(char *file_name) {
          email[i] = 0;
          if (*p++ != ':') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -26777,6 +27006,7 @@ BOOL convert_password_file(char *file_name) {
          email_notify[i] = 0;
          if (*p && *p != '\n' && *p != '\r') {
             xfree(buf);
+            mxml_free_tree(root);
             return FALSE;
          }
 
@@ -31122,6 +31352,7 @@ SSL_CTX *init_ssl(void) {
    if (SSL_CTX_set_cipher_list(ctx,
            "ECDH+AESGCM:ECDH+AES256:ECDH+AES:DH+AESGCM:DH+AES256:DH+AES:!aNULL:!ADH:!DSS:!kDH:!kECDH") <= 0) {
       eprintf("Error setting the cipher list.\n");
+      SSL_CTX_free(ctx);
       return NULL;
    }
 #endif
@@ -31134,16 +31365,19 @@ SSL_CTX *init_ssl(void) {
    ssl_file_name("SSL certificate", "server.crt", str, sizeof(str));
    if (!file_exist(str)) {
       eprintf("Cerificate file \"%s\" not found, aborting\n", str);
+      SSL_CTX_free(ctx);
       return NULL;
    }
    if (SSL_CTX_use_certificate_file(ctx, str, SSL_FILETYPE_PEM) == 0) {
       eprintf("Cannot read certificate file \"%s\"\n", str);
+      SSL_CTX_free(ctx);
       return NULL;
    }
 
    ssl_file_name("SSL key", "server.key", str, sizeof(str));
    if (!file_exist(str)) {
       eprintf("Key file \"%s\" not found, aborting\n", str);
+      SSL_CTX_free(ctx);
       return NULL;
    }
 
@@ -31151,11 +31385,13 @@ SSL_CTX *init_ssl(void) {
    if (SSL_CTX_use_PrivateKey_file(ctx, str, SSL_FILETYPE_PEM) == 0) {
       eprintf("Cannot use key file \"%s\": it does not match the certificate, or \"SSL Passphrase\" is wrong\n",
               str);
+      SSL_CTX_free(ctx);
       return NULL;
    }
    /* returns 1 if the key matches the certificate, 0 otherwise */
    if (SSL_CTX_check_private_key(ctx) != 1) {
       eprintf("Key file \"%s\" does not match the certificate\n", str);
+      SSL_CTX_free(ctx);
       return NULL;
    }
 
@@ -31163,10 +31399,12 @@ SSL_CTX *init_ssl(void) {
    if (ssl_file_name("SSL chain", "chain.crt", str, sizeof(str)) || file_exist(str)) {
       if (!file_exist(str)) {
          eprintf("Certificate chain file \"%s\" not found, aborting\n", str);
+         SSL_CTX_free(ctx);
          return NULL;
       }
       if (SSL_CTX_use_certificate_chain_file(ctx, str) == 0) {
          eprintf("Cannot read certificate chain file \"%s\"\n", str);
+         SSL_CTX_free(ctx);
          return NULL;
       }
    }
@@ -31632,6 +31870,12 @@ void server_loop(void) {
          /* receive data */
          if (_sock > 0) {
 
+            /* give back memory of a previous large request */
+            if (net_buffer_size > 100000) {
+               net_buffer_size = 100000;
+               net_buffer = (char *)xrealloc(net_buffer, net_buffer_size);
+            }
+
             memset(net_buffer, 0, net_buffer_size);
             len = 0;
             more_requests = 0;
@@ -31687,17 +31931,17 @@ void server_loop(void) {
 
                         /* check if net_buffer needs to be increased */
                         if (len >= net_buffer_size - 1) {
+                           if (net_buffer_size >= 1024*1024*1024) {
+                              sprintf(str, "Error: Request extends 1 GB, dropped");
+                              show_error(str);
+                              break;
+                           }
+
                            net_buffer = (char *)xrealloc(net_buffer, net_buffer_size + 100000);
                            if (net_buffer == NULL) {
                               sprintf(str,
                                       "Error: Cannot increase net_buffer, out of memory, net_buffer_size = %d",
                                       net_buffer_size);
-                              show_error(str);
-                              break;
-                           }
-
-                           if (net_buffer_size >= 1024*1024*1024) {
-                              sprintf(str, "Error: Request extends 1 GB, dropped");
                               show_error(str);
                               break;
                            }
@@ -32633,7 +32877,7 @@ int main(int argc, char *argv[]) {
 
       /* check if local config file exists */
       fh = open(config_file, (O_RDONLY | O_BINARY));
-      if (fh > 0) {
+      if (fh >= 0) {
          close(fh);
          eprintf("Overwrite local \"%s\"? [y]/n:  ", CFGFILE);
          fgets(str, sizeof(str), stdin);
