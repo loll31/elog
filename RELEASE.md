@@ -115,6 +115,10 @@ make
 ```
 
 ```bash
+make docs
+```
+
+```bash
 sudo make install-server
 ```
 
@@ -128,7 +132,16 @@ sudo systemctl restart elogd
   own `elogd.service` for `/usr/local/elog` and restart elogd with it.
 - Files that were removed from the repository stay in `/srv/elogs`; they
   do no harm.
-- Check https://elog.psi.ch/elogs/ and the version on the help page.
+- `make docs` updates the documentation at https://elog.psi.ch/elog/:
+  Apache serves `~ritt/elog/mkdocs/site` there (`Alias /elog
+  /home/ritt/elog/mkdocs/site`). MkDocs empties that directory before
+  it builds the pages, so other files under https://elog.psi.ch/elog/
+  need their own `Alias`, like `Alias /elog/download
+  /home/ritt/html/elog/download`. This also holds for the talks linked
+  from the start page (https://elog.psi.ch/elog/talks/). It needs MkDocs
+  with the Material theme and the to-pdf plugin, see `cmake/docs.cmake`.
+- Check https://elog.psi.ch/elogs/ and the version on the help page, and
+  https://elog.psi.ch/elog/ and its PDF.
 
 ## 8. Publish
 
@@ -140,7 +153,6 @@ Releases are published at https://gitea.psi.ch/ritt/elog/releases:
 - Attach all files from `build/dist`: the source archive, the Windows
   installer and the RPM and Debian packages.
 - Check that the files can be downloaded from the release page.
-- Copy `mkdocs/site` to the documentation at https://elog.psi.ch/elog/.
 - Announce the new version in the forum.
 
 Older versions are at https://elog.psi.ch/elog/download/ (packages in
