@@ -18,6 +18,8 @@ these files:
   **`CSS = <filename>`** option
 - **`*.png`**, **`favicon.ico`** - images like the ELOG logo
   (**`elog.png`**), buttons and the browser icon
+- **`elog.svg`** - the source of the logo **`elog.png`** (92 x 31
+  pixels), which can be edited and rendered again for an own theme
 - **`icons/`** - images for attribute icons and emoticons
 - **`icons/svg/`** - SVG icons which elogd puts inline into the pages
   for menu commands, buttons and the editor toolbar (see

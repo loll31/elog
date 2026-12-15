@@ -32,7 +32,7 @@ repo_url: https://gitea.psi.ch/ritt/elog
 
 theme:
   name: material
-  logo: img/elog.png
+  logo: img/elog.svg
   favicon: img/favicon.png
   icon:
     repo: simple/gitea
