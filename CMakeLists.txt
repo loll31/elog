@@ -201,6 +201,25 @@ install(FILES ${CMAKE_SOURCE_DIR}/logbooks/demo/2001/011108a.log
         DESTINATION elog/logbooks/demo/2001)
 install(FILES ${CMAKE_SOURCE_DIR}/elogd.cfg.example DESTINATION elog)
 
+# update the web files of a running server whose files are elsewhere, with
+#   cmake -S . -B build -DELOG_SERVER_DIR=/srv/elogs
+#   sudo cmake --install build --component server
+# This copies only scripts/, resources/ and themes/ into ELOG_SERVER_DIR,
+# leaving the configuration, logbooks and the systemd service alone. A full
+# "make install" does not include it.
+set(ELOG_SERVER_DIR "" CACHE PATH "Directory of a running elogd, updated by \"cmake --install build --component server\"")
+if (ELOG_SERVER_DIR)
+  install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
+                    ${CMAKE_SOURCE_DIR}/resources
+                    ${CMAKE_SOURCE_DIR}/themes
+          DESTINATION ${ELOG_SERVER_DIR}
+          COMPONENT server
+          EXCLUDE_FROM_ALL
+          MESSAGE_NEVER
+          PATTERN ".DS_Store" EXCLUDE
+          PATTERN "*~" EXCLUDE)
+endif()
+
 # scripts run after installation and before removal
 configure_file(${CMAKE_SOURCE_DIR}/packaging/postinst.in ${CMAKE_BINARY_DIR}/packaging/postinst @ONLY)
 configure_file(${CMAKE_SOURCE_DIR}/packaging/prerm.in ${CMAKE_BINARY_DIR}/packaging/prerm @ONLY)

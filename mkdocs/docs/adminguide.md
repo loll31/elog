@@ -89,6 +89,20 @@ configuration. On Linux it also installs the systemd service
 **`ch.psi.elogd.plist`**. Another directory can be chosen with
 **`-DCMAKE_INSTALL_PREFIX=<dir>`**.
 
+To update a server that keeps its files in another directory, for
+example after **`git pull`**, set that directory once and install only
+the web files:
+
+``` text
+$ cmake -S . -B build -DELOG_SERVER_DIR=/srv/elogs
+$ cmake --build build
+$ sudo cmake --install build --component server
+```
+
+This copies **`scripts`**, **`resources`** and **`themes`** into
+**`/srv/elogs`** and leaves the configuration, the logbooks and the
+service alone. elogd itself has to be restarted to use a new binary.
+
 The build system has the following additional targets, which are built
 with **`cmake --build build --target <target>`** (or
 **`make <target>`** in the directory **`build`**):

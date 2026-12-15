@@ -35,6 +35,8 @@ New features
 - Redesigned help pages in all languages with direct links to the
   configuration documentation and an option lookup, created by
   helpgen/make_help.py ("make helppages")
+- "cmake --install build --component server" updates the web files of
+  a server in another directory, set with -DELOG_SERVER_DIR
 
 Bug fixes
 
